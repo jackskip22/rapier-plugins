@@ -1,11 +1,11 @@
 {
-  "release": "1.2.81",
-  "snapshotId": "1.2.81+skills.84ab392dc6006caeb3296b61d85e5acc5084c2d6de2fe4ad7df4215d1900f597",
+  "release": "1.3.1",
+  "snapshotId": "1.3.1+skills.dc1b5e7a312c1bbf32acfd2ee468a9a813b135e03183b78c0bd9666d0a0068b4",
   "endpoint": "https://mcp.rapier.website/door/mcp",
-  "packageVersion": "1.2.81",
-  "skillsSha256": "61c0f5160224e5b4644f6166c9ec8f787645c6638e1569f5d91aec9580404afa",
-  "filesSha256": "30310e86553a51d2eab6e0ba87f2643233e9f399fb8d846b2437cb6e881071dc",
-  "serverSourceSha256": "a8a964ac57a18bbfdc98c2faf1e3f7eba6eddd21ad593f28837004f5f395ae54",
+  "packageVersion": "1.3.1",
+  "skillsSha256": "5be3fd0e45ec168d6a758ce4ef6bb5c877f6852b28cf0ba4f8c668856b8b9369",
+  "filesSha256": "f4f72f8aabed333475074919aae5be93584865a878645963ec5fc4a308c564ae",
+  "serverSourceSha256": "07590ae27532f3029cd13706a95b1f9a313f5277dc7541d4b50fcb4e2c9e4ead",
   "packages": {
     "rapier-html": "1.2.74",
     "rapier-embed": "1.2.74",
@@ -14,7 +14,7 @@
   "skills": [
     {
       "path": "skills/embed-rapier/SKILL.md",
-      "sha256": "61ff5e5d52ffe976d695104f57849617283aa1d1676b3fbd6d5cd29ad7395348"
+      "sha256": "d508aa037baf499ab5601c629bd5ffaa076dbb746622a06145cc5856c19870b9"
     },
     {
       "path": "skills/rapier-agent-door/SKILL.md",
@@ -36,11 +36,11 @@
     },
     {
       "path": "skills/embed-rapier/rapier-plugins.json",
-      "sha256": "c71002b45cbfc602e18e38bd2943f599a5c8586461c95258de204307619e4cea"
+      "sha256": "4531f55543eb78c01c1a52c2f7f45cf60bd33f907b900bc65b9d036756ff29e0"
     },
     {
       "path": "skills/embed-rapier/README.md",
-      "sha256": "77e0256c273ce8fbc84a991dc94c27d67aa39aa297dccbfa2ef985657c2f57d5"
+      "sha256": "d3234e0eab6460e446c71a48412959da9e0298cfdebccf63ed47b8632cc34830"
     },
     {
       "path": "skills/embed-rapier/references/embed-contract.md",
@@ -48,11 +48,11 @@
     },
     {
       "path": "skills/embed-rapier/SKILL.md",
-      "sha256": "61ff5e5d52ffe976d695104f57849617283aa1d1676b3fbd6d5cd29ad7395348"
+      "sha256": "d508aa037baf499ab5601c629bd5ffaa076dbb746622a06145cc5856c19870b9"
     },
     {
       "path": "skills/embed-rapier/SNAPSHOT.json",
-      "sha256": "212d231455dcab10440e665add5270363b98b349c77103a107bb29e4cb5f5ec2"
+      "sha256": "df7a0673b2a4a6e7e5a3641df216ae4ba402c63c657eb8b940e202169fec4c7e"
     },
     {
       "path": "skills/rapier-agent-door/agents/openai.yaml",
@@ -60,11 +60,11 @@
     },
     {
       "path": "skills/rapier-agent-door/references/AGENT-TOOLS-editor.json",
-      "sha256": "382e429943dc9a245e51eb6c554814737a2458ca8e27e117d1d52080336df230"
+      "sha256": "3f4bb178e10e947a7e772a6b1e85203a75f6f82190ffc0994df3ac0d3f3b3a51"
     },
     {
       "path": "skills/rapier-agent-door/references/AGENT-TOOLS.json",
-      "sha256": "855524f026e6e6bd30d951c3628cc426498bda014c26a22c01f1788ebfd6d5f6"
+      "sha256": "1a9b156ef8f9a290e1ea445bce9dd430746f24acf4efe4552b4161a299c0de9d"
     },
     {
       "path": "skills/rapier-agent-door/references/collaboration.md",
@@ -80,7 +80,7 @@
     },
     {
       "path": "skills/rapier-agent-door/SNAPSHOT.json",
-      "sha256": "777d8c6f23d3cc933a726fa99be9008413cda3e9da4d680952bf0ee575e350d3"
+      "sha256": "9db141d9ff2862db4e66f6d5bde0113eb0d656ffa6c007dfbcb9b0e7a14ded12"
     },
     {
       "path": "skills/rapier-html/agents/openai.yaml",
@@ -96,7 +96,7 @@
     },
     {
       "path": "skills/rapier-html/SNAPSHOT.json",
-      "sha256": "076fd5f961d2a1204803b8c0f1f0539fe8abbb1addd33b60e3c6b6c28760dabc"
+      "sha256": "c9cc829176b707a87034097a5d56b9dc85f81a72c9824a063cdfd7c47517a825"
     },
     {
       "path": "skills/rapier-markdown/agents/openai.yaml",
@@ -108,7 +108,7 @@
     },
     {
       "path": "skills/rapier-markdown/references/markdown-standard.md",
-      "sha256": "5d90fe3c68c900b6e4f953c15eaa055ef655336a8533b426d7b3ffa8e713fdf0"
+      "sha256": "08ac25a2c749e337cdda05d84a838e0b29d81467fe2ed2123c46b1c93e21e765"
     },
     {
       "path": "skills/rapier-markdown/references/repo/LICENSE",
@@ -132,7 +132,7 @@
     },
     {
       "path": "skills/rapier-markdown/SNAPSHOT.json",
-      "sha256": "55c83988cddabf2a1d763880fb3a7b426028d0706749e40843263d9a3ef4bc5a"
+      "sha256": "f0a3df8049bce7c2231c8d635c9bea70217fae4337b07dc5b638cbd59e0b3032"
     }
   ]
 }

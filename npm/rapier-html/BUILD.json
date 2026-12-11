@@ -1,10 +1,10 @@
 {
   "package": "rapier-html",
-  "version": "1.2.81",
+  "version": "1.3.1",
   "path": "dist/rapier.html",
-  "bytes": 7931345,
-  "sha256": "072a5e08c411a4205aa2a6062981fa2a1016df4b8ef4398ede52128e2d6e862f",
-  "builtAt": "2026-11-28T11:06:39.461Z",
+  "bytes": 8065819,
+  "sha256": "321cef355a4b04060bb491ff0836ebed0c82a92453fdcbcb7aa17406edfddce8",
+  "builtAt": "2026-12-11T03:16:40.168Z",
   "node": "v22.23.4",
   "canonical": true,
   "packing": "zopfli",
@@ -15,7 +15,7 @@
       "kind": "script",
       "element": "rapier-plugin-math",
       "bytes": 742684,
-      "packedBytes": 453271,
+      "packedBytes": 456141,
       "files": [
         {
           "id": "rapier-math",
@@ -32,7 +32,7 @@
       "kind": "files",
       "element": "rapier-plugin-mermaid",
       "bytes": 722820,
-      "packedBytes": 241155,
+      "packedBytes": 243500,
       "files": [
         {
           "id": "rapier-mermaid-core",
@@ -49,7 +49,7 @@
       "kind": "files",
       "element": "rapier-plugin-mermaid-zenuml",
       "bytes": 421169,
-      "packedBytes": 111122,
+      "packedBytes": 112578,
       "files": [
         {
           "id": "rapier-mermaid-zenuml",
@@ -66,7 +66,7 @@
       "kind": "files",
       "element": "rapier-plugin-letters",
       "bytes": 1308148,
-      "packedBytes": 540491,
+      "packedBytes": 541562,
       "files": [
         {
           "id": "rapier-letters-field",
@@ -146,7 +146,7 @@
       "kind": "files",
       "element": "rapier-plugin-font-subset",
       "bytes": 1196706,
-      "packedBytes": 434976,
+      "packedBytes": 436075,
       "files": [
         {
           "id": "rapier-font-subset",
