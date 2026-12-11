@@ -19,7 +19,7 @@ export function rapierMarkdown(md) {
     for (let i = 1; i < state.tokens.length; i++) {
       const inline = state.tokens[i];
       if (inline.type !== 'inline') continue;
-      const children = inline.children, marker = children[children.length - 1];
+      const children = inline.children, marker = children.at(-1);
       if (marker?.type !== 'html_inline') continue;
       const owner = state.tokens[i - 1];
       if (owner.type !== 'paragraph_open' && owner.type !== 'heading_open') continue;

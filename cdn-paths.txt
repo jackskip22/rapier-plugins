@@ -7,8 +7,4 @@ pdf/
 pdfjs-dist-
 docx/
 runtime/
-elements/
-templates/
-lettersets/
-letters/
 assets/

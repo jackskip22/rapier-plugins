@@ -12,6 +12,8 @@ Essential cookies remember the browser that approved connected apps for up to 90
 
 Hosted exports keep an unchanged file copy. A download link lasts up to 24 hours within the workspace's lifetime, and is revoked when you delete the workspace or disconnect agents. Expired copies are cleared on the next workspace update or deletion.
 
+A signing link stores only the locked signature on rapier.website for the chosen time, and nobody, Rapier included, can read it.
+
 Cloudflare serves the page and door and sees what web requests show.
 
 ## terms
