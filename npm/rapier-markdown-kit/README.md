@@ -348,12 +348,13 @@ The existing comment expresses the paragraph's intent without storing font-depen
 Words stay in their original source. <!--md-layout:v1 align=justify hyphens=auto hanging=on-->
 ```
 
-`align=justify` alone keeps native justification. With `hyphens=auto`, the browser adapter chooses a paragraph-wide
-plan using the same pinned Pretext analysis, shaping and actual-font authority as picture wrapping. It prefers
-whole words, bounds ordinary spaces to 60–180% of their natural advance, permits at most two consecutive
-discretionary endings, and starts the final line with a whole word. A short final line costs more. The final line
-is never stretched. Authored compound hyphens are ordinary break opportunities, distinct from discretionary ones.
-In very narrow measures, bounded spaces can leave some ragged edges. There is no paragraph-length switch.
+`align=justify` alone keeps native justification. With `hyphens=auto`, Rapier Justifier (MIT, part of this kit)
+chooses a paragraph-wide plan using the same pinned Pretext analysis, shaping and actual-font authority as picture
+wrapping. It prefers whole words, bounds ordinary spaces to 60–180% of their natural advance, permits at most two
+consecutive discretionary endings, and starts the final line with a whole word. A short final line costs more.
+The final line is never stretched. Authored compound hyphens are ordinary break opportunities, distinct from
+discretionary ones. In very narrow measures, bounded spaces can leave some ragged edges. There is no paragraph-length
+switch.
 
 Automatic cuts keep at least three graphemes on each side, with at most one automatic split per word. ASCII words
 under `en` and `en-US` use the included Kuiken/Plain TeX pattern data and exceptions. Other English regions,
@@ -364,8 +365,9 @@ not a promise of identical opportunities in every browser. No language or font d
 
 The projection displays a hyphen-minus from the affected text face, measured by Pretext as part of the whole
 prefix. It never adds a source hyphen. Explicit authored `hyphenate-character` stays native. With `hanging=on`,
-measured punctuation extends only into available unclipped margins, by at most half an em. Refinement adds no
-letter tracking. Authored supported letter spacing remains part of its shaping contract.
+measured punctuation extends only into available unclipped margins, by at most half an em. A justified Latin, Greek or
+Cyrillic line moves its letters by at most a sixtieth of an em, tighter or looser, before its spaces. Authored letter
+spacing stays as written, and such a paragraph takes none.
 
 Here `root` is your rendered document element in a browser. Keep the event handlers and scheduled work with that element’s lifetime.
 
