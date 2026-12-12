@@ -1,6 +1,6 @@
 {
   "schema": "rapier-reader-plugin-source/1",
-  "version": "1.3.3",
+  "version": "1.3.4",
   "sources": [
     {
       "path": "LICENSE",
@@ -985,9 +985,9 @@
     {
       "path": "interchange/pdf-plugin.js",
       "bytes": 15019,
-      "sha256": "08960ab6cf56aaaccaf6eaa5a494e3125b5b1e8953059b10ff4876f74e6caf9e",
-      "sha384": "6a2a873138575de7b7e5ed144e5f068b3564c1214721ebf8828ecd56eed67a740575cce5e2cbf64ffb7480a800828a06",
-      "gitBlob": "22f85e315846d33f0a4531fa1f0609b7a30a304f"
+      "sha256": "6514f9cbc549eed417c6bc0cbb56c4b38180ee92fe96cf64762822f2cba1f45b",
+      "sha384": "00cd945d9ae12169302f0ad1e91104d5438bdc809b078c4d5356c7150597d011c540641578a4ebf7c0f046d2d176c9b2",
+      "gitBlob": "2035948d5637d92f39987e4c5446f95d86ebaadd"
     },
     {
       "path": "interchange/pdf-resources.mjs",
@@ -1237,9 +1237,9 @@
     {
       "path": "shell/font-subset-resources.json",
       "bytes": 441,
-      "sha256": "10f77144e41b415e0bf96fff390f89a921a30238bb214d3d3bbb8ec724e9a5ed",
-      "sha384": "79c55cf19bf9bd7ee064c2b9c88a68ff2f2912c4b724fe71f380ce034d308f4d062d31ab084668d52a5b2027db2156f6",
-      "gitBlob": "099a7d725333b1487aa1bf9389c348bb7f7b2f2d"
+      "sha256": "1e5803975e584b56e96f115abcf6dc072edef58ba72d50818296853e7d70779d",
+      "sha384": "c4fbc48009efe3deacb3ededfa45105cdf54aca2f39dca7138315effe6b5b83aee958c486c0d8bc522ae1ce250645478",
+      "gitBlob": "9c6d7d703c2de7a4bea7fdc2aaf29adbdc684654"
     },
     {
       "path": "shell/fonts/Geist.original.woff2",
@@ -1286,9 +1286,9 @@
     {
       "path": "shell/mermaid-resources.json",
       "bytes": 876,
-      "sha256": "c35ddb6cace46f624555f7b015dd2db7be2bdb07a10cc255b74143b22586170d",
-      "sha384": "90e9cc00b6aad59282a90bfcbdcd7f2f70915e98101835d64fb9309230accdcebb401b9dd81d6a2c1acefbb0b9ade27c",
-      "gitBlob": "8224f09bbd5c0bb7f5a22d7a1c51130770820ad7"
+      "sha256": "31ff260598ae38300b9f75cd6b202429b0c0d84ea9d5ac0469ff08ec02f40b75",
+      "sha384": "8043dcaa1480f62c276684751c6560351ca5812bb89a4095f9d0d5e6ba7b65db75aafbbe3f6d9a5e6415a920ca74e67d",
+      "gitBlob": "d732bee901528af525fd109b546d43862bf5fbaf"
     },
     {
       "path": "shell/vendor/PROVENANCE.json",
@@ -1685,29 +1685,29 @@
     {
       "path": "version.mjs",
       "bytes": 527,
-      "sha256": "e2ed03392ad5d88832775832721b3a2ad58b495107fc023813e8cb4683a84bb0",
-      "sha384": "ab37594d16f479a470f17ea3342b2ec00bfc6e6ff013d447a837ee79a684114f72e01973603ba78de4be52f02f1a9b9a",
-      "gitBlob": "d97f79d04b2393d9fe242a11f70971c8f2725b52"
+      "sha256": "e7069575ee9e78a2eda9298323735541ee2dcd5cd8dca4fbb47f362a81246751",
+      "sha384": "ba64f0b5cda9afa1cedc0f00654d2a998d9a59fb9c6bdf08e9677871a35c66e552d3ef0471ff4ac5335b8d70605b8bd6",
+      "gitBlob": "1610eccd26fd7f1e5e96732674fef1b4960631f0"
     }
   ],
   "outputs": {
-    "rapier-docx-1.3.3.js": {
+    "rapier-docx-1.3.4.js": {
       "bytes": 881049,
       "sha256": "5d8d5281163388d42aef2c401dd800e585fbc1aa450858466b5cd1fe219e9240",
       "sha384": "4075d9c1fb87ef4618bc84b3635eba2dd9c6fcb4879f9dcf47f4db37a05395c456ec2d1e510ffe79c2a19d383a1952ed",
       "gitBlob": "4c483de5df61c9f67f8ddf198e07c51d28051d38"
     },
-    "rapier-flowchart-1.3.3.js": {
+    "rapier-flowchart-1.3.4.js": {
       "bytes": 385725,
       "sha256": "d3f00f44332f36d27226981d69221476390ef93101a797548f3bee8d1fc843f0",
       "sha384": "eeb1ec095a3dca96a346f91ea29161d7b5f35968dbf7486640eb0fc328d0359785259312de4c07029a026b7bc5d03bfe",
       "gitBlob": "637fa80c652cfa38983c51566ebac9534197892d"
     },
-    "rapier-pdf-1.3.3.js": {
+    "rapier-pdf-1.3.4.js": {
       "bytes": 54435,
-      "sha256": "90182460d7cedf2b216209591a019103578ce5e5669c31686cc50745d3f0f133",
-      "sha384": "ca9adf5ffd64c59d2b8eb92a40b37dbe9b459716035de1c81db459b7f0ae859599bfcd8f0c3a017339d3109fb068f8aa",
-      "gitBlob": "85269f67cef25e90359e45d9a3374387146ba9d1"
+      "sha256": "02bde0099f56c4f487513199e96661e5bdba835f66e213a28b14234c677ae207",
+      "sha384": "124a45ed85af35e6ee224199c26b86fb3646a43abfd74c6b8be60bd1f942c5e772c5db055a80220598b3a907a5fa2c22",
+      "gitBlob": "a898a7c7981c775a37af026f7a5649ec0ae5be1d"
     }
   }
 }
