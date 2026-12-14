@@ -9,6 +9,7 @@ import {dirname, join, resolve} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {runInNewContext} from 'node:vm';
+import {EFFORT, SLOW_WORDS, STILL_EFFORT} from '../jxl/choices.mjs';
 
 const here = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -35,26 +36,59 @@ before(async () => {
   } finally { await rm(rootDir, {recursive: true, force: true}); }
 });
 
-function host(imageDecoder) {
-  const state = {imageDecoder, created: [], revoked: [], scripts: [], workers: [], constructorError: null, postError: null,
+function host(imageDecoder, customDate) {
+  const state = {imageDecoder, Date: customDate, created: [], revoked: [], scripts: [], workers: [], constructorError: null, postError: null,
     dom: 0, notices: [], views: new Map(), layout: [], frames: new Map(), canceledFrames: [], observers: [],
     registered: [], modals: [], reads: 0, resourcePaths: 0, writes: 0, editorWrites: 0, nextFrame: 1, pathCalls: 0,
     attachmentPath: async name => name,
     loadData: async () => null, readBinary: async () => new Uint8Array([1, 2, 3]).buffer,
     probe: async () => { throw new Error('no native decoder'); }};
   class Element {
-    constructor(tag = 'div') { this.tag = tag; this.dataset = {}; this.children = []; this.attrs = new Map(); }
-    empty() { state.dom++; this.children = []; }
+    constructor(tag = 'div', opts = {}) {
+      this.tag = tag; this.dataset = {}; this.children = []; this.attrs = new Map();
+      this.classes = new Set(opts?.cls ? String(opts.cls).split(/\s+/).filter(Boolean) : []);
+      this.text = typeof opts === 'string' ? opts : opts?.text ?? '';
+      for (const [k, v] of Object.entries(opts?.attr ?? {})) this.attrs.set(k, String(v));
+      this.listeners = new Map();
+      this.styles = new Map();
+      this.style = {setProperty: (k, v) => { this.styles.set(k, String(v)); }, getPropertyValue: k => this.styles.get(k) ?? ''};
+      this.classList = {
+        add: (...cs) => { for (const c of cs) this.classes.add(c); },
+        remove: (...cs) => { for (const c of cs) this.classes.delete(c); },
+        contains: c => this.classes.has(c),
+        toggle: (c, force) => {
+          const on = force === undefined ? !this.classes.has(c) : Boolean(force);
+          if (on) this.classes.add(c); else this.classes.delete(c);
+          return on;
+        },
+      };
+    }
+    empty() { state.dom++; this.children = []; this.text = ''; }
     append(...nodes) { for (const n of nodes) { if (typeof n === 'object' && n) n.parent = this; this.children.push(n); } }
     appendChild(n) { this.append(n); return n; }
+    before(...nodes) {
+      if (!this.parent) return;
+      const i = this.parent.children.indexOf(this);
+      if (i < 0) return;
+      for (const n of nodes) if (typeof n === 'object' && n) n.parent = this.parent;
+      this.parent.children.splice(i, 0, ...nodes);
+    }
+    after(...nodes) {
+      if (!this.parent) return;
+      const i = this.parent.children.indexOf(this);
+      if (i < 0) return;
+      for (const n of nodes) if (typeof n === 'object' && n) n.parent = this.parent;
+      this.parent.children.splice(i + 1, 0, ...nodes);
+    }
     remove() { if (this.parent) this.parent.children = this.parent.children.filter(c => c !== this); }
-    addEventListener() {}
-    removeEventListener() {}
-    addClass() { state.dom++; }
-    addClasses() { state.dom++; }
-    createEl(tag) { state.dom++; const child = tag === 'img' ? new Image() : new Element(tag); this.children.push(child); return child; }
-    createSpan() { return this.createEl('span'); }
-    createDiv() { return this.createEl('div'); }
+    addEventListener(type, fn) { (this.listeners.get(type) ?? this.listeners.set(type, []).get(type)).push(fn); }
+    removeEventListener(type, fn) { const list = this.listeners.get(type); if (list) this.listeners.set(type, list.filter(f => f !== fn)); }
+    dispatch(type) { for (const fn of this.listeners.get(type) ?? []) fn({target: this}); }
+    addClass(c) { state.dom++; for (const p of String(c).split(/\s+/).filter(Boolean)) this.classes.add(p); }
+    addClasses(cs) { state.dom++; for (const c of cs) this.addClass(c); }
+    createEl(tag, opts) { state.dom++; const child = tag === 'img' ? new Image() : new Element(tag, opts); child.ownerDocument = this.ownerDocument; this.append(child); return child; }
+    createSpan(opts) { return this.createEl('span', opts); }
+    createDiv(opts) { return this.createEl('div', opts); }
     setAttribute(name, value) { state.dom++; this.attrs.set(name, value); }
     getAttribute(name) { return this.attrs.get(name) ?? null; }
     removeAttribute(name) { state.dom++; this.attrs.delete(name); }
@@ -62,13 +96,30 @@ function host(imageDecoder) {
     querySelectorAll(selector) { return selector === '.internal-embed[src]' ? this.embeds ?? [] : []; }
     contains(child) { return this.children.includes(child); }
     set textContent(value) { state.dom++; this.text = value; }
+    get textContent() { return this.text + this.children.map(c => c.textContent ?? '').join(''); }
     set src(value) { state.dom++; this.source = value; }
     get src() { return this.source ?? ''; }
   }
   class Image extends Element {
-    constructor() { super('img'); this.shown = []; }
-    set src(value) { this.shown.push(value); this._src = value; }
-    get src() { return this._src; }
+    constructor() {
+      super('img');
+      this.shown = [];
+      this.nodeName = 'IMG';
+      this.isConnected = true;
+      this.styleProps = new Map();
+      this.classes = new Set();
+      this.style = {
+        setProperty: (k, v) => { this.styleProps.set(k, v); },
+        removeProperty: k => { this.styleProps.delete(k); },
+      };
+      this.classList = {
+        add: (...cs) => { for (const c of cs) this.classes.add(c); },
+        remove: (...cs) => { for (const c of cs) this.classes.delete(c); },
+        contains: c => this.classes.has(c),
+      };
+    }
+    set src(value) { this.shown.push(value); this._src = value; this.attrs.set('src', value); }
+    get src() { return this._src ?? ''; }
   }
   class Worker {
     constructor(url) {
@@ -109,7 +160,7 @@ function host(imageDecoder) {
     workspace: {
       onLayoutReady(callback) { state.layout.push(callback); }, on(name, cb) { (state.workspaceEvents ||= {})[name] = cb; return name; },
       getLeavesOfType: type => (type === 'markdown' ? state.openLeaves : []),
-      getActiveFile: () => null, getActiveViewOfType: type => (state.activeView && (!type || state.activeView instanceof type) ? state.activeView : null),
+      getActiveFile: () => state.activeFile ?? null, getActiveViewOfType: type => (state.activeView && (!type || state.activeView instanceof type) ? state.activeView : null),
     },
     vault: {
       getAbstractFileByPath: p => state.vaultFiles.get(normalizePath(p)) ?? null,
@@ -139,6 +190,7 @@ function host(imageDecoder) {
         file.stat = {...file.stat, size: raw.byteLength};
         return next;
       },
+      adapter: {getResourcePath: p => 'vault:/' + p},
       getResourcePath(file) { state.resourcePaths++; return 'vault:' + file.path; },
       async createBinary(path, buf) {
         state.writes++;
@@ -170,10 +222,10 @@ function host(imageDecoder) {
     },
   };
   class Plugin {
-    constructor() { this.app = app; }
+    constructor() { this.app = app; this.manifest = {version: '1.3.1'}; }
     loadData() { return state.loadData(); }
     saveData(d) { return state.saveData(d); }
-    addSettingTab() { state.registered.push('settings'); }
+    addSettingTab(tab) { state.registered.push('settings'); (state.settingTabs ||= []).push(tab); }
     registerView(type, factory) { state.views.set(type, factory); }
     registerExtensions() { state.registered.push('extensions'); }
     registerMarkdownPostProcessor(callback) { state.markdown = callback; }
@@ -189,10 +241,18 @@ function host(imageDecoder) {
     Plugin, normalizePath, editorLivePreviewField, editorInfoField,
     TFile: class {}, TFolder: class { constructor(path = '') { this.path = path; this.name = path.split('/').pop() || ''; } isRoot() { return !this.path; } }, MarkdownView: class {},
     FileView: class { constructor(leaf) { this.contentEl = leaf.contentEl; } },
-    Modal: class { constructor() { this.contentEl = new Element(); state.modals.push(this); } setTitle() {} open() { this.onOpen(); } close() { this.onClose(); } },
-    PluginSettingTab: class {}, Platform: {isMobile: false},
+    Modal: class { constructor() { this.titleText = ''; this.contentEl = new Element(); this.buttons = []; state.modals.push(this); } setTitle(t) { this.titleText = t; return this; } open() { this.onOpen(); } close() { this.onClose(); } },
+    ButtonComponent: class {
+      constructor(container) { this.buttonEl = container.createEl('button'); this.cta = false; }
+      setButtonText(t) { this.text = t; this.buttonEl.text = t; return this; }
+      setCta() { this.cta = true; this.buttonEl.cta = true; this.buttonEl.addClass('mod-cta'); return this; }
+      setDisabled(d) { this.disabled = this.buttonEl.disabled = !!d; return this; }
+      onClick(fn) { this.onClickFn = this.buttonEl.onClickFn = this.buttonEl.onclick = fn; return this; }
+    },
+    PluginSettingTab: class { constructor(a, p) { this.app = a; this.plugin = p; this.containerEl = new Element(); } }, Platform: {isMobile: false},
     Setting: class { addButton(callback) { const button = {setButtonText() { return this; }, onClick() { return this; }, setCta() { return this; }, setDisabled() { return this; }}; callback(button); return this; } },
-    Notice: class { constructor(text) { this.text = text; state.notices.push(this); } hide() { this.hidden = true; } },
+    setIcon(el, name) { el.icon = name; },
+    Notice: class { constructor(text) { if (state.noticeError) throw state.noticeError; this.text = text; state.notices.push(this); } hide() { this.hidden = true; } },
   };
   class WidgetType { eq() { return false; } ignoreEvent() { return false; } destroy() {} }
   const Decoration = {
@@ -216,7 +276,17 @@ function host(imageDecoder) {
   const module = {exports: {}}, body = new Element(), head = new Element('head');
   state.head = head;
   state.obsidian = obsidian;
-  runInNewContext(bundle, {
+  const activeDocument = {
+    body, head,
+    getElementById(id) { return [...this.head.children, ...this.body.children].find(c => c.id === id || c.attrs?.get('id') === id) ?? null; },
+    addEventListener() {}, removeEventListener() {},
+    createDocumentFragment: () => { const el = new Element('fragment'); el.ownerDocument = activeDocument; return el; },
+    createElement: tag => { const el = tag === 'img' ? new Image() : new Element(tag); el.ownerDocument = activeDocument; return el; },
+    createElementNS: (_ns, tag) => { const el = new Element(tag); el.ownerDocument = activeDocument; return el; },
+  };
+  body.ownerDocument = activeDocument;
+  head.ownerDocument = activeDocument;
+  const ctx = {
     module, exports: module.exports,
     require: name => {
       state.requiredModules.push(name);
@@ -225,15 +295,8 @@ function host(imageDecoder) {
       if (name === '@codemirror/view') return cmView;
       throw new Error('Unexpected require: ' + name);
     },
-    Worker, Blob, File, TextDecoder, TextEncoder, Uint8Array, ArrayBuffer, Error, DOMException, AbortController, atob, btoa, crypto: globalThis.crypto,
-    ImageDecoder: state.imageDecoder, HTMLImageElement: Image, activeDocument: {
-      body, head,
-      getElementById(id) { return [...this.head.children, ...this.body.children].find(c => c.id === id || c.attrs?.get('id') === id) ?? null; },
-      addEventListener() {}, removeEventListener() {},
-      createDocumentFragment: () => new Element('fragment'),
-      createElement: tag => tag === 'img' ? new Image() : new Element(tag),
-      createElementNS: (_ns, tag) => new Element(tag),
-    }, createImageBitmap: (...args) => state.probe(...args),
+    Date: state.Date ?? Date, Worker, Blob, File, TextDecoder, TextEncoder, Uint8Array, ArrayBuffer, Error, DOMException, AbortController, atob, btoa, crypto: globalThis.crypto,
+    ImageDecoder: state.imageDecoder, HTMLImageElement: Image, activeDocument, document: activeDocument, createImageBitmap: (...args) => state.probe(...args),
     MutationObserver: class {
       constructor(callback) { this.callback = callback; state.observers.push(this); }
       observe(_target, options) { this.observing = true; this.options = options; } disconnect() { this.observing = false; }
@@ -242,14 +305,16 @@ function host(imageDecoder) {
       setTimeout: (f, ms) => globalThis.setTimeout(f, ms), clearTimeout: id => globalThis.clearTimeout(id),
       requestAnimationFrame(callback) { const id = state.nextFrame++; state.frames.set(id, callback); return id; },
       cancelAnimationFrame(id) { state.canceledFrames.push(id); state.frames.delete(id); },
+      open(url) { (state.opened ||= []).push(url); return {}; },
     },
     URL: {
       createObjectURL(blob) { const url = `blob:worker-${state.created.length}`; state.created.push(url); state.scripts.push(blob); return url; },
       revokeObjectURL(url) { state.revoked.push(url); },
     },
-  }, {filename: 'main.js'});
+  };
+  runInNewContext(bundle, ctx, {filename: 'main.js'});
   const plugin = new module.exports.default();
-  return {state, plugin, body, head, Element, engine: plugin.engine, unload: () => plugin.onunload()};
+  return {state, plugin, body, head, Element, activeDocument, ctx, engine: plugin.engine, unload: () => plugin.onunload()};
 }
 const bytes = () => new Uint8Array([1, 2, 3]);
 const settled = promise => promise.then(value => ({value}), error => ({error}));
@@ -370,7 +435,6 @@ test('a failed worker settles all jobs and its late error cannot stop its replac
   clean(h);
 });
 
-
 const deferred = () => { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return {promise, resolve, reject}; };
 const turn = () => new Promise(resolve => setImmediate(resolve));
 const file = () => ({path: 'picture.jxl', basename: 'picture', stat: {mtime: 1, size: 3}});
@@ -485,7 +549,6 @@ test('a pasted file read after unload cannot restart conversion or publish a not
   assert.equal(h.state.notices.length, 1); assert.equal(h.state.notices[0].hidden, true);
 });
 
-
 test('a deferred attachment path cannot start a vault write after unload', async () => {
   const h = host(), path = deferred(), input = {name: 'picture.png', type: 'image/png', arrayBuffer: async () => bytes().buffer};
   h.state.attachmentPath = () => path.promise;
@@ -507,7 +570,6 @@ for (const closePlugin of [true, false]) test(`late modal analysis cannot redraw
   await turn();
   assert.equal(h.state.workers.length, 0); assert.equal(h.state.dom, dom);
 });
-
 
 test('a live display publishes the same bytes, reuses its cache and releases both URLs on unload', async () => {
   const h = host(), picture = file(), png = bytes();
@@ -584,7 +646,6 @@ test('a live file view plays an animation with the package decoder', async t => 
   await loading;
   assert.match(contentEl.children[0].src, /^blob:/);
 });
-
 
 for (const stage of ['convert', 'verify']) test(`a completed import reply cannot acquire an attachment path after unload (${stage})`, async () => {
   const h = host(), input = {name: 'picture.png', type: 'image/png', arrayBuffer: async () => bytes().buffer};
@@ -790,4 +851,452 @@ test('file-menu on a folder and files-menu on a selection convert only the chose
   h.state.workspaceEvents['files-menu'](multiMenu, [a, b]);
   const multiItem = multiMenu.items.find(i => i.title === 'Convert 2 pictures to JPEG XL');
   assert.ok(multiItem, 'files-menu offers Convert 2 pictures to JPEG XL');
+});
+
+test('convert-note resolves the active MarkdownView note when getActiveFile returns null', async t => {
+  const h = host(); t.after(h.unload);
+  const pic = h.state.putVaultFile('Pictures/shot.png', new Uint8Array([137, 80, 78, 71]));
+  const note = h.state.putVaultFile('Note.md', '![[Pictures/shot.png]]');
+  h.state.resolvedLinks = {'Note.md': {'Pictures/shot.png': 1}};
+  await h.plugin.onload();
+
+  const cmd = h.state.commands.find(c => c.id === 'convert-note');
+  assert.equal(cmd.checkCallback(true), false);
+
+  h.state.activeView = Object.assign(new h.state.obsidian.MarkdownView(), {file: note});
+  assert.equal(h.plugin.app.workspace.getActiveFile(), null);
+  assert.equal(cmd.checkCallback(true), true);
+  cmd.checkCallback(false);
+  await turn();
+  assert.equal(h.state.modals.length, 1);
+  assert.deepEqual([...h.state.modals[0].files.map(f => f.path)], [pic.path]);
+  h.state.modals[0].close();
+});
+
+test('JxlSettingTab declares native Obsidian setting groups with no text under controls and round-trips values', async t => {
+  const h = host(); t.after(h.unload);
+  await h.plugin.onload();
+  assert.equal(h.state.settingTabs.length, 1);
+  const tab = h.state.settingTabs[0];
+  const groups = tab.getSettingDefinitions();
+  assert.equal(groups.length, 4);
+  assert.deepEqual([...groups.map(g => g.heading ?? null)], [null, 'Other devices', 'Videos', 'Feedback']);
+
+  const firstItems = groups[0].items;
+  assert.deepEqual([...firstItems.map(i => i.name)], [
+    'Convert pasted and dropped pictures',
+    'Remove originals',
+    'Quality',
+    'Screenshots and diagrams stay lossless with any quality level selected.',
+    'Effort',
+    'You can test effort level and quality settings on rapier.website/jxl',
+    'Treat pictures as',
+  ]);
+  assert.deepEqual(JSON.parse(JSON.stringify(firstItems[2].control)), {
+    type: 'dropdown',
+    key: 'quality',
+    options: {'90': 'High', '95': 'Very high', '100': 'Lossless'},
+  });
+
+  const classes = [];
+  let toggleChange = null;
+  let toggleVal = null;
+  const fakeSetting = {
+    settingEl: {addClass(c) { classes.push(c); }},
+    setName(n) { this.renderedName = n; return this; },
+    addToggle(cb) {
+      const tg = {
+        setValue(v) { toggleVal = v; return this; },
+        onChange(fn) { toggleChange = fn; return this; },
+      };
+      cb(tg);
+      return this;
+    },
+  };
+  firstItems[3].render(fakeSetting);
+  assert.deepEqual(classes, ['jxl-sub-setting']);
+  assert.equal(toggleVal, false);
+  await toggleChange(true);
+  assert.equal(h.plugin.settings.exactScreenshots, true);
+
+  assert.equal(tab.getControlValue('quality'), '90');
+  await tab.setControlValue('quality', '95');
+  assert.equal(h.plugin.settings.quality, 95);
+  assert.equal(tab.getControlValue('quality'), '95');
+
+  await tab.setControlValue('feedbackKind', 'idea');
+  await tab.setControlValue('feedbackText', 'Works well on phone');
+  assert.equal(tab.getControlValue('feedbackKind'), 'idea');
+  assert.equal(tab.getControlValue('feedbackText'), 'Works well on phone');
+  assert.equal('feedbackText' in (h.state.savedData ?? {}), false);
+});
+
+test('a .jxl cover in a base block inside a note is found in reading view and in Live Preview (rapier-plugins#4)', () => {
+  const h = host();
+  const entry = {file: {path: 'Trip.md'}};
+  const controller = coverEl => ({get view() { return {items: [{entry, coverEl}], config: {get: () => 'note.cover'}}; }});
+  const leaves = [];
+  h.plugin.app.workspace.iterateAllLeaves = callback => leaves.forEach(callback);
+  const tab = {closest: () => null};
+  leaves.splice(0, Infinity, {view: {controller: controller(tab)}});
+  assert.equal(h.plugin.coverView(tab)?.item.entry, entry);
+  const read = {closest: () => null};
+  leaves.splice(0, Infinity, {view: {_children: [{_children: [{_children: [controller(read)]}]}]}});
+  assert.equal(h.plugin.coverView(read)?.item.entry, entry);
+  const live = {closest: selector => selector === '.cm-preview-code-block' ? {cmTile: {widget: {children: [{_children: [controller(live)]}]}}} : null};
+  leaves.splice(0, Infinity, {view: {_children: []}});
+  assert.equal(h.plugin.coverView(live)?.item.entry, entry);
+  assert.equal(h.plugin.coverView({closest: () => null}), undefined);
+});
+
+test('saved effort defaults to 7 when absent and honors saved values', async t => {
+  for (const [data, expected] of [[null, STILL_EFFORT.start], [{quality: 95}, STILL_EFFORT.start], [{effort: 4}, 4], [{effort: 10}, 10]]) {
+    const h = host(); t.after(h.unload); h.state.loadData = async () => data;
+    await h.plugin.onload();
+    assert.equal(h.plugin.settings.effort, expected);
+  }
+});
+
+test('Effort setting uses STILL_EFFORT (1 to 10 starting at 7) with Fast/Small, marks 9 and 10, asks SLOW_WORDS on 10, and Cancel restores prior effort', async t => {
+  const h = host(); t.after(h.unload);
+  await h.plugin.onload();
+  const tab = h.state.settingTabs[0];
+  const effortItem = tab.getSettingDefinitions()[0].items.find(i => i.name === 'Effort');
+  assert.ok(effortItem);
+  assert.equal(effortItem.desc, undefined, 'Effort has no explanatory description');
+
+  const settingEl = h.activeDocument.createElement('div');
+  const controlEl = settingEl.createDiv({cls: 'setting-item-control'});
+  let limits = null, instant = null, value = null, changeFn = null, sliderEl = null;
+  const fakeSetting = {
+    settingEl, controlEl,
+    setName(n) { this.renderedName = n; return this; },
+    addSlider(cb) {
+      sliderEl = controlEl.createEl('input');
+      const slider = {
+        sliderEl,
+        setLimits(min, max, step) { limits = {min, max, step}; return this; },
+        setInstant(v) { instant = v; return this; },
+        setValue(v) { value = v; sliderEl.value = String(v); return this; },
+        onChange(fn) { changeFn = fn; return this; },
+      };
+      cb(slider);
+      return this;
+    },
+  };
+  effortItem.render(fakeSetting);
+  assert.equal(fakeSetting.renderedName, 'Effort');
+  assert.deepEqual(limits, {min: STILL_EFFORT.min, max: STILL_EFFORT.max, step: 1});
+  assert.equal(instant, false);
+  assert.equal(value, STILL_EFFORT.start);
+  const idx = controlEl.children.indexOf(sliderEl);
+  assert.equal(controlEl.children[idx - 1]?.text, 'Fast');
+  assert.equal(controlEl.children[idx + 1]?.text, 'Small');
+  assert.equal(settingEl.classList.contains('jxl-effort--long'), false);
+  assert.equal(settingEl.classList.contains('jxl-effort--slow'), false);
+
+  await changeFn(5);
+  assert.equal(h.plugin.settings.effort, 5);
+  assert.equal(h.state.savedData.effort, 5);
+  assert.equal(h.state.modals.length, 0);
+
+  const canceling = changeFn(STILL_EFFORT.slow);
+  assert.equal(h.state.modals.length, 1);
+  const cancelModal = h.state.modals[0];
+  assert.equal(cancelModal.titleText, `Effort ${STILL_EFFORT.slow}`);
+  assert.equal(cancelModal.contentEl.children.find(c => c.tag === 'p')?.text, SLOW_WORDS);
+  assert.equal(h.plugin.settings.effort, 5, 'effort does not save 10 before confirmation');
+  const cancelBtn = cancelModal.contentEl.children.find(c => c.classes.has('modal-button-container')).children[0];
+  assert.equal(cancelBtn.text, 'Cancel');
+  cancelBtn.onClickFn();
+  await canceling;
+  assert.equal(h.plugin.settings.effort, 5);
+  assert.equal(value, 5);
+  assert.equal(settingEl.classList.contains('jxl-effort--slow'), false);
+
+  await changeFn(STILL_EFFORT.long);
+  assert.equal(h.plugin.settings.effort, STILL_EFFORT.long);
+  assert.equal(settingEl.classList.contains('jxl-effort--long'), true);
+  assert.equal(settingEl.classList.contains('jxl-effort--slow'), false);
+  assert.equal(h.state.modals.length, 1);
+
+  const confirming = changeFn(STILL_EFFORT.slow);
+  assert.equal(h.state.modals.length, 2);
+  const confirmBtn = h.state.modals[1].contentEl.children.find(c => c.classes.has('modal-button-container')).children[1];
+  assert.equal(confirmBtn.text, `Use effort ${STILL_EFFORT.slow}`);
+  confirmBtn.onClickFn();
+  await confirming;
+  assert.equal(h.plugin.settings.effort, STILL_EFFORT.slow);
+  assert.equal(h.state.savedData.effort, STILL_EFFORT.slow);
+  assert.equal(settingEl.classList.contains('jxl-effort--slow'), true);
+});
+
+test('chosen effort reaches the engine for pasted still, batch conversion, and video (capped at 9)', async t => {
+  const h = host(); t.after(h.unload);
+  h.state.loadData = async () => ({effort: STILL_EFFORT.slow});
+  await h.plugin.onload();
+
+  const pasted = {name: 'shot.png', type: 'image/png', arrayBuffer: async () => bytes().buffer};
+  const editor = {replaceRange() {}};
+  const imp = h.plugin.importAll([pasted], editor, {line: 0, ch: 0}, 'note.md');
+  await turn();
+  const pasteCall = h.state.workers[0].messages[0];
+  assert.equal(pasteCall.op, 'convert');
+  assert.equal(pasteCall.args[2].effort, STILL_EFFORT.slow);
+  h.state.workers[0].reply({bytes: null, reason: 'No smaller.'});
+  await completes(imp);
+
+  const pic = h.state.putVaultFile('pics/a.png', new Uint8Array([137, 80, 78, 71, 1, 2, 3]));
+  h.plugin.startRun('jxl', [{src: {path: pic.path, size: pic.stat.size, mtime: pic.stat.mtime}, dest: 'pics/a.jxl'}]);
+  const waitMsg = async () => { for (let i = 0; i < 100 && !h.state.workers[0]?.messages.length; i++) await new Promise(r => setTimeout(r, 5)); };
+  await waitMsg();
+  const batchCall = h.state.workers[0].messages[0];
+  assert.equal(batchCall.op, 'convert');
+  assert.equal(batchCall.args[2].effort, STILL_EFFORT.slow);
+  h.state.workers[0].reply({bytes: null, reason: 'No smaller.'});
+  for (let i = 0; i < 100 && h.plugin.running; i++) await new Promise(r => setTimeout(r, 5));
+
+  h.ctx._rapierMediabunnyPart = {
+    read: async () => ({width: 16, height: 16, loops: 0, frames: [{data: new Uint8Array(16 * 16 * 4), duration: 100}]}),
+  };
+  const choice = {start: 0, end: 1, resolution: 16, width: 16, height: 16, duration: 1, sourceWidth: 16, sourceHeight: 16};
+  for (const [saved, expected] of [[STILL_EFFORT.slow, EFFORT.max], [4, 4]]) {
+    h.plugin.settings.effort = saved;
+    const job = h.plugin.videoJob('clip.mp4', choice);
+    const running = job.transform(new Uint8Array([0, 0, 0, 24]), 'mp4');
+    await waitMsg();
+    const vidCall = h.state.workers[0].messages[0];
+    assert.equal(vidCall.op, 'encodeVideo');
+    assert.equal(vidCall.args[1].effort, expected);
+    h.state.workers[0].reply({bytes: bytes(), kept: 'lossy'});
+    await completes(running);
+  }
+});
+
+test('Feedback settings attach jxl-feedback-text to Message and label the Report button Report', async t => {
+  const h = host(); t.after(h.unload);
+  await h.plugin.onload();
+  const tab = h.state.settingTabs[0];
+  const feedback = tab.getSettingDefinitions()[3];
+  assert.equal(feedback.heading, 'Feedback');
+  const [, messageItem, reportItem] = feedback.items;
+  assert.equal(messageItem.name, 'Message');
+  assert.equal(typeof messageItem.render, 'function');
+  assert.equal(reportItem.name, 'Report');
+  assert.equal(typeof reportItem.render, 'function');
+
+  const areaClasses = [];
+  let areaPlaceholder = '', areaVal = '', onInput = null;
+  messageItem.render({
+    setName(n) { this.name = n; return this; },
+    addTextArea(cb) {
+      cb({
+        inputEl: {rows: 0, addClass(c) { areaClasses.push(c); }},
+        setPlaceholder(ph) { areaPlaceholder = ph; return this; },
+        setValue(v) { areaVal = v; return this; },
+        onChange(fn) { onInput = fn; return this; },
+      });
+      return this;
+    },
+  });
+  assert.deepEqual(areaClasses, ['jxl-feedback-text']);
+  assert.ok(areaPlaceholder.length > 0);
+  assert.equal(areaVal, '');
+  await tab.setControlValue('feedbackKind', 'idea');
+  onInput('Phone report check');
+  assert.equal(tab.getControlValue('feedbackText'), 'Phone report check');
+  assert.equal('feedbackText' in (h.state.savedData ?? {}), false);
+
+  let btnText = '', btnClick = null, reportDesc = '';
+  reportItem.render({
+    setName(n) { this.name = n; return this; },
+    setDesc(d) { reportDesc = d; return this; },
+    addButton(cb) {
+      cb({
+        setButtonText(txt) { btnText = txt; return this; },
+        onClick(fn) { btnClick = fn; return this; },
+      });
+      return this;
+    },
+  });
+  assert.equal(btnText, 'Report');
+  assert.match(reportDesc, /^Report opens your browser\./);
+  btnClick();
+  assert.equal(h.state.opened.length, 1);
+  assert.match(h.state.opened[0], /^https:\/\/rapier\.website\/feedback#r=/);
+  const payload = JSON.parse(Buffer.from(h.state.opened[0].split('#r=')[1], 'base64url').toString('utf8'));
+  assert.equal(payload.kind, 'idea');
+  assert.equal(payload.message, 'Phone report check');
+  assert.equal(payload.version, '1.3.1');
+  assert.equal(payload.source, 'jxl-obsidian');
+});
+
+test('ConvertModal excludes unconvertible lossy WebP and non-JPEG JXL files and honors look and lossless settings', async t => {
+  const h = host(); t.after(h.unload);
+  const pic = h.state.putVaultFile('Attachments/photo.png', new Uint8Array(100000));
+  const lossy = h.state.putVaultFile('Attachments/hero.webp', new Uint8Array(4000));
+  const pngJxl = h.state.putVaultFile('Attachments/diagram.jxl', new Uint8Array(5000));
+  const jpgJxl = h.state.putVaultFile('Attachments/camera.jxl', new Uint8Array(8000));
+  await h.plugin.onload();
+  const walkText = el => [el.text ?? '', ...(el.children ?? []).flatMap(walkText)].filter(Boolean);
+
+  h.plugin.settings.look = 'screenshot';
+  h.plugin.settings.quality = 100;
+  h.plugin.convert([pic, lossy], 'Convert all pictures');
+  const modal1 = h.state.modals.at(-1);
+  for (let k = 0; k < 2; k++) {
+    while ((h.state.workers.at(-1)?.messages.length ?? 0) === 0) await turn();
+    const w = h.state.workers.at(-1);
+    const ext = w.messages[0].args[1];
+    w.reply(ext === 'webp' ? {kind: 'lossy-webp', look: 'photo', width: 0, height: 0} : {kind: 'still', look: 'photo', width: 400, height: 300});
+  }
+  for (let i = 0; i < 20; i++) await turn();
+  const texts1 = walkText(modal1.contentEl);
+  assert.equal(texts1.some(x => x.includes('lossy-webp')), false);
+  assert.equal(texts1.some(x => x.includes('hero.jxl')), false);
+  assert.equal(texts1.some(x => x.includes('screenshot')), true);
+  assert.equal(texts1.some(x => x.includes('90% smaller')), false);
+  modal1.close();
+
+  h.plugin.convert([lossy], 'Convert this picture');
+  const modal2 = h.state.modals.at(-1);
+  while ((h.state.workers.at(-1)?.messages.length ?? 0) === 0) await turn();
+  h.state.workers.at(-1).reply({kind: 'lossy-webp', look: 'photo', width: 0, height: 0});
+  for (let i = 0; i < 20; i++) await turn();
+  const texts2 = walkText(modal2.contentEl);
+  assert.equal(texts2.includes('No pictures to convert'), true);
+  assert.equal(texts2.includes('Already saved with loss.'), true);
+  assert.equal(modal2.contentEl.children.find(c => c.classes.has('modal-button-container')).children[1].disabled, true);
+  modal2.close();
+
+  h.plugin.back([pngJxl, jpgJxl], 'jpg');
+  const modal3 = h.state.modals.at(-1);
+  for (let k = 0; k < 2; k++) {
+    while ((h.state.workers.at(-1)?.messages.length ?? 0) === 0) await turn();
+    const w = h.state.workers.at(-1);
+    w.reply(w.messages[0].args[0].byteLength === 8000);
+  }
+  for (let i = 0; i < 20; i++) await turn();
+  const texts3 = walkText(modal3.contentEl);
+  assert.equal(texts3.includes('1 picture to JPEG'), true);
+  assert.equal(texts3.includes('camera.jpg'), true);
+  assert.equal(texts3.includes('diagram.jpg'), false);
+  modal3.close();
+});
+
+test('startRun clears running if notice setup throws and uses indeterminate progress for single-file runs', async t => {
+  const h = host(); t.after(h.unload);
+  const a = h.state.putVaultFile('Attachments/a.png', new Uint8Array([1, 2, 3]));
+  const b = h.state.putVaultFile('Attachments/b.png', new Uint8Array([4, 5, 6]));
+  await h.plugin.onload();
+
+  h.state.noticeError = new Error('notice failed');
+  assert.throws(() => h.plugin.startRun('jxl', [{src: {path: a.path, size: 3, mtime: 1}, dest: 'Attachments/a.jxl'}]), /notice failed/);
+  h.state.noticeError = null;
+  assert.equal(h.plugin.running, null);
+
+  const findProgress = n => !n ? null : n.tag === 'progress' ? n : (n.children ?? []).map(findProgress).find(Boolean) ?? null;
+
+  h.plugin.startRun('jxl', [{src: {path: a.path, size: 3, mtime: 1}, dest: 'Attachments/a.jxl'}]);
+  const bar1 = findProgress(h.state.notices.at(-1).text);
+  assert.ok(bar1);
+  assert.equal(bar1.attrs.has('value'), false);
+  while ((h.state.workers.at(-1)?.messages.length ?? 0) === 0) await turn();
+  h.state.workers.at(-1).reply({bytes: null, reason: 'No smaller.'});
+  while (h.plugin.running) await turn();
+
+  h.plugin.startRun('jxl', [
+    {src: {path: a.path, size: 3, mtime: 1}, dest: 'Attachments/a.jxl'},
+    {src: {path: b.path, size: 3, mtime: 1}, dest: 'Attachments/b.jxl'},
+  ]);
+  const bar2 = findProgress(h.state.notices.at(-1).text);
+  assert.equal(bar2.attrs.get('value'), '0');
+  assert.equal(bar2.attrs.get('max'), '2');
+  for (let k = 0; k < 2; k++) {
+    while ((h.state.workers.at(-1)?.messages.length ?? 0) === 0) await turn();
+    h.state.workers.at(-1).reply({bytes: null, reason: 'No smaller.'});
+  }
+  while (h.plugin.running) await turn();
+});
+
+test('concurrent embeds share one in-flight decode, reserve header dimensions before paint, and showPicture cleans up decoding state', async t => {
+  const h = host(); t.after(h.unload);
+  const validJxl = new Uint8Array([0xff, 0x0a, 0x79, 0x10, 0x40, 0x00, 0x00, 0x00]);
+  const pic = h.state.putVaultFile('Attachments/hero.jxl', validJxl);
+  await h.plugin.onload();
+
+  const c1 = new h.Element(), i1 = c1.createEl('img'); i1.parentNode = c1;
+  const c2 = new h.Element(), i2 = c2.createEl('img'); i2.parentNode = c2;
+  h.plugin.mountEmbedImage(pic, c1, i1, () => true);
+  h.plugin.mountEmbedImage(pic, c2, i2, () => true);
+  for (let k = 0; k < 20 && (h.state.workers[0]?.messages.length ?? 0) === 0; k++) await turn();
+
+  assert.equal(h.state.reads, 1);
+  assert.equal(h.state.workers[0].messages.length, 1);
+  assert.equal(i1.classList.contains('jxl-sizing'), true);
+  assert.ok(i1.styleProps.has('--jxl-ratio'));
+  assert.ok(i2.styleProps.has('--jxl-ratio'));
+
+  h.state.workers[0].reply({png: bytes(), width: 248, height: 248, frames: 1, animated: false});
+  for (let k = 0; k < 50 && !i1.src; k++) await new Promise(r => setTimeout(r, 5));
+  assert.match(i1.src, /^blob:/);
+  assert.equal(i1.src, i2.src);
+
+  const propImg = new i1.constructor();
+  propImg.setAttribute('src', 'vault:/Attachments/hero.jxl');
+  h.plugin.showPicture(propImg, false);
+  for (let k = 0; k < 50 && !propImg.src; k++) await new Promise(r => setTimeout(r, 5));
+  assert.equal(propImg.dataset.jxlDecoding, undefined);
+  assert.equal(propImg.src, i1.src);
+});
+
+test('JxlView clears broken img element on decode failure and shows plain words without raw decoder tokens', async t => {
+  const h = host(); t.after(h.unload);
+  const bad = h.state.putVaultFile('Attachments/corrupt.jxl', new Uint8Array([0xff, 0x0a, 0xff]));
+  await h.plugin.onload();
+  const contentEl = new h.Element();
+  const view = h.state.views.get('jxl-picture')({contentEl});
+  const loading = view.onLoadFile(bad);
+  while ((h.state.workers.at(-1)?.messages.length ?? 0) === 0) await turn();
+  const w = h.state.workers.at(-1);
+  const msg = w.messages.shift();
+  w.onmessage({data: {id: msg.id, ok: false, error: 'bit depth'}});
+  await loading;
+  assert.equal(contentEl.children.length, 1);
+  assert.equal(contentEl.children[0].tag, 'p');
+  assert.equal(contentEl.children[0].text, "Can't show this picture.");
+
+  const big = h.state.putVaultFile('Attachments/huge.jxl', new Uint8Array([0xff, 0x0a, 0x00]));
+  const loading2 = view.onLoadFile(big);
+  while ((h.state.workers.at(-1)?.messages.length ?? 0) === 0) await turn();
+  const msg2 = w.messages.shift();
+  w.onmessage({data: {id: msg2.id, ok: false, error: 'pixel limit exceeded'}});
+  await loading2;
+  assert.equal(contentEl.children.length, 1);
+  assert.equal(contentEl.children[0].text, 'This picture is too large to show on this device.');
+});
+
+test('pasted unnamed clipboard picture uses local clock timestamp rather than UTC', async t => {
+  class FakeLocalDate extends Date {
+    getFullYear() { return 2026; }
+    getMonth() { return 11; }
+    getDate() { return 14; }
+    getHours() { return 22; }
+    getMinutes() { return 35; }
+    getSeconds() { return 9; }
+    toISOString() { return '2026-12-14T14:35:09.000Z'; }
+  }
+  const h = host(undefined, FakeLocalDate); t.after(h.unload);
+  await h.plugin.onload();
+  let written = '';
+  h.state.attachmentPath = async name => { written = name; return name; };
+  const clip = {name: 'image.png', type: 'image/png', arrayBuffer: async () => bytes().buffer};
+  const editor = {replaceRange() {}};
+  const importing = h.plugin.importAll([clip], editor, {line: 0, ch: 0}, 'Notes/Walk.md');
+  while ((h.state.workers.at(-1)?.messages.length ?? 0) === 0) await turn();
+  h.state.workers.at(-1).reply({bytes: bytes(), kept: 'pixels'});
+  while ((h.state.workers.at(-1)?.messages.length ?? 0) === 0) await turn();
+  h.state.workers.at(-1).reply({ok: true});
+  await importing;
+  assert.equal(written, 'Pasted image 20261214223509.jxl');
 });

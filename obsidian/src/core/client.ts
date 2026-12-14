@@ -6,7 +6,6 @@ declare const __WORKER_SOURCE__: string;
 type Reply = {id: number; ok: true; result: unknown} | {id: number; ok: false; error: string} | {id: number; part: unknown};
 type Pending = {resolve: (v: unknown) => void; reject: (e: Error) => void; part?: (v: unknown) => unknown};
 
-/** One background worker, started on first use and stopped on unload. Cancelling stops the worker; the next call starts a new one. */
 class Lane {
   private worker: Worker | null = null;
   private url: string | null = null;
@@ -25,8 +24,6 @@ class Lane {
       const reply = e.data;
       const p = this.pending.get(reply.id);
       if (!p) return;
-      // Each part is acknowledged once its taker has dealt with it, so the worker decodes no further ahead than the page can show.
-      // A taker that answers false has no use for more.
       if ('part' in reply) {
         const seq = (reply as {seq?: number}).seq;
         const ack = (more: unknown) => { if (this.worker === w && this.pending.get(reply.id) === p) w.postMessage({ack: reply.id, seq, stop: more === false}); };
@@ -87,8 +84,6 @@ class Lane {
   }
 }
 
-/** Two background workers: one shows pictures and one converts them, so a picture shown while a conversion runs never shares a
- *  worker with it (Obsidian 1.15.1: a conversion started beside a display in one worker never finished). Each starts on first use. */
 export class Engine {
   private readonly work: Lane;
   private readonly show: Lane;
@@ -104,13 +99,12 @@ export class Engine {
   }
   analyze(bytes: Uint8Array, ext: string, signal?: AbortSignal) {
     const b = this.copy(bytes);
-    return this.work.call<{look: Look; width: number; height: number; kind: 'jpeg' | 'gif' | 'still' | 'lossy-webp'}>('analyze', [b, ext], [b.buffer], signal);
+    return this.work.call<{look: Look; width: number; height: number; kind: 'jpeg' | 'gif' | 'animation' | 'still' | 'lossy-webp' | 'separate-apng'}>('analyze', [b, ext], [b.buffer], signal);
   }
   toPng(bytes: Uint8Array) { const b = this.copy(bytes); return this.work.call<{bytes: Uint8Array}>('toPng', [b], [b.buffer]); }
   toJpeg(bytes: Uint8Array) { const b = this.copy(bytes); return this.work.call<Uint8Array>('toJpeg', [b], [b.buffer]); }
   canRestoreJpeg(bytes: Uint8Array) { const b = this.copy(bytes); return this.work.call<boolean>('canRestoreJpeg', [b], [b.buffer]); }
   remake(ext: string, jxl: Uint8Array, kept?: string) { const b = this.copy(jxl); return this.work.call<Uint8Array | null>('remake', [ext, b, kept], [b.buffer]); }
-  /** A picture as a PNG. An animation also arrives frame by frame through onPart, each a plain PNG to show at once, before the whole animated PNG. */
   display(bytes: Uint8Array, maxPixels: number, onPart?: (part: Part) => void | boolean | Promise<void | boolean>, keepBytes?: number) {
     const b = this.copy(bytes);
     return this.show.call<{png: Uint8Array; width: number; height: number; frames: number; animated: boolean; streamed?: true}>('display', [b, maxPixels, keepBytes], [b.buffer], undefined, onPart as ((v: unknown) => unknown) | undefined);

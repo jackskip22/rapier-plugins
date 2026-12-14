@@ -98,24 +98,22 @@ export function clampTrim(value, min, max) {
 }
 
 export function defaultVideoResolution(meta) {
-  const shortEdge = Math.min(Number(meta?.width) || 0, Number(meta?.height) || 0);
-  return shortEdge > 720 ? 720 : 0;
+  return Math.min(Number(meta?.width) || 0, Number(meta?.height) || 0) > 720 ? 720 : 0;
 }
 
 export function videoDimensions(meta, resolution = 720) {
   const srcW = Math.max(2, Math.round(Number(meta?.width) || 640));
   const srcH = Math.max(2, Math.round(Number(meta?.height) || 360));
-  const evenSrcW = Math.max(2, Math.floor(srcW / 2) * 2);
-  const evenSrcH = Math.max(2, Math.floor(srcH / 2) * 2);
+  const evenW = Math.max(2, Math.floor(srcW / 2) * 2);
+  const evenH = Math.max(2, Math.floor(srcH / 2) * 2);
   const target = Number(resolution) || 0;
-  if (target <= 0) return { width: evenSrcW, height: evenSrcH };
+  if (target <= 0) return { width: evenW, height: evenH };
+  const longMax = Math.ceil((target * 16) / 18) * 2;
   const landscape = srcW >= srcH;
-  const maxW = landscape ? Math.ceil((target * 16) / 18) * 2 : target;
-  const maxH = landscape ? target : Math.ceil((target * 16) / 18) * 2;
-  const ratio = Math.min(1, maxW / srcW, maxH / srcH);
+  const ratio = Math.min(1, (landscape ? longMax : target) / srcW, (landscape ? target : longMax) / srcH);
   return {
-    width: Math.max(2, Math.min(evenSrcW, Math.round((srcW * ratio) / 2) * 2)),
-    height: Math.max(2, Math.min(evenSrcH, Math.round((srcH * ratio) / 2) * 2)),
+    width: Math.max(2, Math.min(evenW, Math.round((srcW * ratio) / 2) * 2)),
+    height: Math.max(2, Math.min(evenH, Math.round((srcH * ratio) / 2) * 2)),
   };
 }
 
@@ -125,14 +123,15 @@ export function formatTrimTimeMs(seconds) {
   const h = Math.floor(ms / 3600000); ms -= h * 3600000;
   const m = Math.floor(ms / 60000); ms -= m * 60000;
   const s = Math.floor(ms / 1000); ms -= s * 1000;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(ms).padStart(3, '0')}`;
+  const pad = (n, w = 2) => String(n).padStart(w, '0');
+  return `${pad(h)}:${pad(m)}:${pad(s)}.${pad(ms, 3)}`;
 }
 
 export function parseTrimTime(value) {
   const text = String(value || '').trim();
   if (!/^\d+(?::\d{1,2}){0,2}(?:\.\d+)?$/.test(text)) return null;
   const parts = text.split(':').map(Number);
-  if (parts.length > 1 && parts.slice(1).some(p => p >= 60)) return null;
+  if (parts.slice(1).some(p => p >= 60)) return null;
   const seconds = parts.reduce((acc, p) => acc * 60 + p, 0);
   return Number.isFinite(seconds) && seconds >= 0 ? seconds : null;
 }
@@ -143,9 +142,8 @@ export function trimStepSpeech(seconds) {
 
 export function setTrimPlayIcon(doc, playButton, playIcon, playing) {
   playButton.setAttribute('aria-label', playing ? 'Pause selection' : 'Play selection');
-  const svgNs = 'http://www.w3.org/2000/svg';
   const path = typeof doc?.createElementNS === 'function'
-    ? doc.createElementNS(svgNs, 'path')
+    ? doc.createElementNS('http://www.w3.org/2000/svg', 'path')
     : doc.createElement('path');
   if (playing) {
     path.setAttribute('d', 'M8 6h3v12H8zM13 6h3v12h-3z');
@@ -171,9 +169,7 @@ export function bindTrimTapFill(buttons) {
 export function bindSheetSwipeDown(panel, onClose) {
   const head = panel?.querySelector('.sheet-head');
   if (!head) return;
-  let startY = 0;
-  let curY = 0;
-  let active = false;
+  let startY = 0, curY = 0, active = false;
   head.addEventListener('pointerdown', e => {
     if (e.target?.closest?.('button')) return;
     startY = curY = e.clientY;
@@ -189,13 +185,11 @@ export function bindSheetSwipeDown(panel, onClose) {
   const endSwipe = e => {
     if (!active) return;
     active = false;
-    const dy = curY - startY;
     panel.classList.remove('dragging');
     panel.style.transform = '';
-    if (e.type !== 'pointercancel' && dy > 72) onClose();
+    if (e.type !== 'pointercancel' && curY - startY > 72) onClose();
   };
-  head.addEventListener('pointerup', endSwipe);
-  head.addEventListener('pointercancel', endSwipe);
+  for (const t of ['pointerup', 'pointercancel']) head.addEventListener(t, endSwipe);
 }
 
 export function mountVideoResolutionBar(bar, options = {}) {
@@ -203,30 +197,21 @@ export function mountVideoResolutionBar(bar, options = {}) {
   let current = Number(options.initialResolution ?? 720);
   for (const btn of buttons) {
     btn.addEventListener('click', () => {
-      if (btn.disabled) return;
-      current = Number(btn.dataset.resolution);
-      options.onSelect?.(current);
+      if (!btn.disabled) options.onSelect?.(current = Number(btn.dataset.resolution));
     });
   }
-  function sync({ resolution = current, meta = null, disabled = false } = {}) {
-    current = Number(resolution);
-    const shortEdge = meta ? Math.min(Number(meta.width) || 0, Number(meta.height) || 0) : 0;
-    for (const btn of buttons) {
-      const r = Number(btn.dataset.resolution);
-      const active = String(r) === String(current);
-      btn.dataset.active = String(active);
-      btn.setAttribute('aria-pressed', String(active));
-      if (disabled) {
-        btn.disabled = true;
-      } else if (meta) {
-        btn.disabled = r > 0 && r > shortEdge && current !== r;
-      } else {
-        btn.disabled = false;
-      }
-    }
-  }
   return Object.freeze({
-    sync,
+    sync({ resolution = current, meta = null, disabled = false } = {}) {
+      current = Number(resolution);
+      const shortEdge = meta ? Math.min(Number(meta.width) || 0, Number(meta.height) || 0) : 0;
+      for (const btn of buttons) {
+        const r = Number(btn.dataset.resolution);
+        const active = String(r === current);
+        btn.dataset.active = active;
+        btn.setAttribute('aria-pressed', active);
+        btn.disabled = Boolean(disabled || (meta && r > 0 && r > shortEdge && current !== r));
+      }
+    },
     getResolution: () => current,
   });
 }
@@ -236,35 +221,20 @@ export function mountVideoTrimSheet(ui, options = {}) {
   const raf = options.requestAnimationFrame || globalThis.requestAnimationFrame || (fn => setTimeout(fn, 16));
   const caf = options.cancelAnimationFrame || globalThis.cancelAnimationFrame || clearTimeout;
   const state = options.state || {
-    meta: null,
-    trimStart: 0,
-    trimEnd: 0,
-    trimStepIndex: 2,
-    previewPosition: 0,
-    previewPlaying: false,
-    previewRaf: 0,
-    draggingPlayhead: false,
-    activeTrimHandle: null,
-    trimPointerId: null,
-    trimDragOffset: 0,
+    meta: null, trimStart: 0, trimEnd: 0, trimStepIndex: 2,
+    previewPosition: 0, previewPlaying: false, previewRaf: 0,
+    draggingPlayhead: false, activeTrimHandle: null, trimPointerId: null, trimDragOffset: 0,
   };
 
-  let seekPending = false;
-  let queuedSeekTime = null;
+  let seekPending = false, queuedSeekTime = null;
+  const curStep = () => VIDEO_TRIM_STEPS[state.trimStepIndex ?? 2];
 
   function syncVideoTime(targetTime) {
-    if (options.onSeekFrame) options.onSeekFrame(targetTime);
+    options.onSeekFrame?.(targetTime);
     if (!ui.trimVideo?.src && !ui.trimVideo?.getAttribute?.('src')) return;
-    if (seekPending) {
-      queuedSeekTime = targetTime;
-      return;
-    }
+    if (seekPending) { queuedSeekTime = targetTime; return; }
     seekPending = true;
-    try {
-      ui.trimVideo.currentTime = targetTime;
-    } catch {
-      seekPending = false;
-    }
+    try { ui.trimVideo.currentTime = targetTime; } catch { seekPending = false; }
   }
 
   ui.trimVideo?.addEventListener('seeked', () => {
@@ -275,19 +245,11 @@ export function mountVideoTrimSheet(ui, options = {}) {
       syncVideoTime(next);
     }
   });
-
   ui.trimVideo?.addEventListener('loadeddata', () => {
     if (ui.trimVideo.paused && ui.trimVideo.currentTime === 0 && ui.trimVideo.duration > 0.05) {
       try { ui.trimVideo.currentTime = 0.001; } catch {}
     }
   });
-
-  function renderStep() {
-    const idx = state.trimStepIndex ?? 2;
-    const seconds = VIDEO_TRIM_STEPS[idx];
-    ui.trimStep.textContent = VIDEO_TRIM_STEP_LABELS[idx];
-    ui.trimStep.setAttribute('aria-label', `Change trim step. Current step ${trimStepSpeech(seconds)}.`);
-  }
 
   function render() {
     if (!state.meta) return;
@@ -315,15 +277,14 @@ export function mountVideoTrimSheet(ui, options = {}) {
       handle.setAttribute('aria-valuenow', String(val));
       handle.setAttribute('aria-valuetext', formatTrimTimeMs(val));
     }
-    renderStep();
+    const idx = state.trimStepIndex ?? 2;
+    ui.trimStep.textContent = VIDEO_TRIM_STEP_LABELS[idx];
+    ui.trimStep.setAttribute('aria-label', `Change trim step. Current step ${trimStepSpeech(VIDEO_TRIM_STEPS[idx])}.`);
     ui.trimCurrent.textContent = formatTrimTimeMs(state.previewPosition);
   }
 
   function stopPlayback() {
-    if (state.previewRaf) {
-      caf(state.previewRaf);
-      state.previewRaf = 0;
-    }
+    if (state.previewRaf) { caf(state.previewRaf); state.previewRaf = 0; }
     if (ui.trimVideo && !ui.trimVideo.paused) ui.trimVideo.pause();
     state.previewPlaying = false;
     setTrimPlayIcon(doc, ui.trimPlay, ui.trimPlayIcon, false);
@@ -344,10 +305,7 @@ export function mountVideoTrimSheet(ui, options = {}) {
 
   async function togglePlayback() {
     if (!state.meta) return;
-    if (state.previewPlaying) {
-      stopPlayback();
-      return;
-    }
+    if (state.previewPlaying) { stopPlayback(); return; }
     if (state.previewPosition >= state.trimEnd - 0.02 || state.previewPosition < state.trimStart) {
       state.previewPosition = state.trimStart;
     }
@@ -365,11 +323,9 @@ export function mountVideoTrimSheet(ui, options = {}) {
   function setEdge(which, value) {
     if (!state.meta || !Number.isFinite(value)) return;
     stopPlayback();
-    const dur = state.meta.duration;
-    const minGap = Math.min(0.05, dur);
+    const dur = state.meta.duration, minGap = Math.min(0.05, dur);
     if (which === 'start') {
-      state.trimStart = clampTrim(value, 0, Math.max(0, state.trimEnd - minGap));
-      state.previewPosition = state.trimStart;
+      state.previewPosition = state.trimStart = clampTrim(value, 0, Math.max(0, state.trimEnd - minGap));
     } else {
       state.trimEnd = clampTrim(value, Math.min(dur, state.trimStart + minGap), dur);
       state.previewPosition = Math.max(state.trimStart, state.trimEnd - Math.min(2, state.trimEnd - state.trimStart));
@@ -382,15 +338,14 @@ export function mountVideoTrimSheet(ui, options = {}) {
 
   function seekTo(value) {
     if (!state.meta || !Number.isFinite(value)) return;
-    state.previewPosition = clampTrim(value, state.trimStart, state.trimEnd);
-    syncVideoTime(state.previewPosition);
+    syncVideoTime(state.previewPosition = clampTrim(value, state.trimStart, state.trimEnd));
     render();
   }
 
-  function railTime(event, rail) {
+  const railTime = (event, rail) => {
     const rect = rail.getBoundingClientRect();
     return rect.width > 0 ? clampTrim((event.clientX - rect.left) / rect.width, 0, 1) * state.meta.duration : state.previewPosition;
-  }
+  };
 
   function open() {
     if (!state.meta) return;
@@ -400,9 +355,8 @@ export function mountVideoTrimSheet(ui, options = {}) {
     }
     syncVideoTime(state.previewPosition);
     render();
-    if (options.openOverlay) {
-      options.openOverlay(ui.trimOverlay, ui.trimPanel);
-    } else {
+    if (options.openOverlay) options.openOverlay(ui.trimOverlay, ui.trimPanel);
+    else {
       ui.trimOverlay.classList.add('open');
       ui.trimOverlay.setAttribute('aria-hidden', 'false');
       ui.trimDone.focus({ preventScroll: true });
@@ -411,18 +365,14 @@ export function mountVideoTrimSheet(ui, options = {}) {
 
   function close(reason = 'done') {
     if (!ui.trimOverlay.classList.contains('open')) return false;
-    if (doc.activeElement === ui.trimStart || doc.activeElement === ui.trimEnd) {
-      doc.activeElement.blur();
-    }
+    if (doc.activeElement === ui.trimStart || doc.activeElement === ui.trimEnd) doc.activeElement.blur();
     stopPlayback();
     state.draggingPlayhead = false;
-    state.activeTrimHandle = null;
-    state.trimPointerId = null;
+    state.activeTrimHandle = state.trimPointerId = null;
     ui.trimPlayhead.classList.remove('dragging');
     options.onChange?.(state.trimStart, state.trimEnd);
-    if (options.closeOverlay) {
-      options.closeOverlay(ui.trimOverlay);
-    } else {
+    if (options.closeOverlay) options.closeOverlay(ui.trimOverlay);
+    else {
       ui.trimOverlay.classList.remove('open');
       ui.trimOverlay.setAttribute('aria-hidden', 'true');
     }
@@ -439,27 +389,32 @@ export function mountVideoTrimSheet(ui, options = {}) {
     render();
   });
 
-  const nudgeButtons = Array.from(ui.trimPanel?.querySelectorAll('[data-nudge]') || []);
-  for (const btn of nudgeButtons) {
+  for (const btn of Array.from(ui.trimPanel?.querySelectorAll('[data-nudge]') || [])) {
     btn.addEventListener('click', () => {
       const [which, dir] = btn.dataset.nudge.split(':');
-      const base = which === 'start' ? state.trimStart : state.trimEnd;
-      setEdge(which, base + Number(dir) * VIDEO_TRIM_STEPS[state.trimStepIndex ?? 2]);
+      setEdge(which, (which === 'start' ? state.trimStart : state.trimEnd) + Number(dir) * curStep());
     });
   }
 
-  ui.trimStart.addEventListener('change', () => {
-    const val = parseTrimTime(ui.trimStart.value);
-    if (val === null) ui.trimStatus.textContent = 'Enter seconds or hh:mm:ss.mmm.';
-    else { ui.trimStatus.textContent = ''; setEdge('start', val); }
-    ui.trimStart.value = formatTrimTimeMs(state.trimStart);
-  });
-  ui.trimEnd.addEventListener('change', () => {
-    const val = parseTrimTime(ui.trimEnd.value);
-    if (val === null) ui.trimStatus.textContent = 'Enter seconds or hh:mm:ss.mmm.';
-    else { ui.trimStatus.textContent = ''; setEdge('end', val); }
-    ui.trimEnd.value = formatTrimTimeMs(state.trimEnd);
-  });
+  for (const [inp, edge, key] of [[ui.trimStart, 'start', 'trimStart'], [ui.trimEnd, 'end', 'trimEnd']]) {
+    inp.addEventListener('change', () => {
+      const val = parseTrimTime(inp.value);
+      if (val === null) ui.trimStatus.textContent = 'Enter seconds or hh:mm:ss.mmm.';
+      else { ui.trimStatus.textContent = ''; setEdge(edge, val); }
+      inp.value = formatTrimTimeMs(state[key]);
+    });
+  }
+
+  const bindEndDrag = (rail, isActive, onEnd) => {
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      rail.addEventListener(type, e => {
+        if (isActive() && (e.pointerId === undefined || e.pointerId === state.trimPointerId)) {
+          state.trimPointerId = null;
+          onEnd();
+        }
+      });
+    }
+  };
 
   ui.seekRail.addEventListener('pointerdown', e => {
     if (!state.meta || (e.pointerType === 'mouse' && e.button !== 0)) return;
@@ -472,18 +427,15 @@ export function mountVideoTrimSheet(ui, options = {}) {
     seekTo(railTime(e, ui.seekRail));
   });
   ui.seekRail.addEventListener('pointermove', e => {
-    if (!state.draggingPlayhead || e.pointerId !== state.trimPointerId) return;
-    e.preventDefault();
-    seekTo(railTime(e, ui.seekRail));
+    if (state.draggingPlayhead && e.pointerId === state.trimPointerId) {
+      e.preventDefault();
+      seekTo(railTime(e, ui.seekRail));
+    }
   });
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    ui.seekRail.addEventListener(type, e => {
-      if (!state.draggingPlayhead || (e.pointerId !== undefined && e.pointerId !== state.trimPointerId)) return;
-      state.draggingPlayhead = false;
-      state.trimPointerId = null;
-      ui.trimPlayhead.classList.remove('dragging');
-    });
-  }
+  bindEndDrag(ui.seekRail, () => state.draggingPlayhead, () => {
+    state.draggingPlayhead = false;
+    ui.trimPlayhead.classList.remove('dragging');
+  });
 
   ui.trimRail.addEventListener('pointerdown', e => {
     if (!state.meta || (e.pointerType === 'mouse' && e.button !== 0)) return;
@@ -493,25 +445,18 @@ export function mountVideoTrimSheet(ui, options = {}) {
     stopPlayback();
     state.trimPointerId = e.pointerId;
     const pos = railTime(e, ui.trimRail);
-    const rect = ui.trimRail.getBoundingClientRect();
-    const overlaps = ((state.trimEnd - state.trimStart) / state.meta.duration) * rect.width < 44;
+    const overlaps = ((state.trimEnd - state.trimStart) / state.meta.duration) * ui.trimRail.getBoundingClientRect().width < 44;
     state.activeTrimHandle = overlaps ? (pos < (state.trimStart + state.trimEnd) / 2 ? 'start' : 'end') : handle.dataset.handle;
-    const edge = state.activeTrimHandle === 'start' ? state.trimStart : state.trimEnd;
-    state.trimDragOffset = edge - pos;
+    state.trimDragOffset = (state.activeTrimHandle === 'start' ? state.trimStart : state.trimEnd) - pos;
     try { ui.trimRail.setPointerCapture(e.pointerId); } catch {}
   });
   ui.trimRail.addEventListener('pointermove', e => {
-    if (!state.activeTrimHandle || e.pointerId !== state.trimPointerId) return;
-    e.preventDefault();
-    setEdge(state.activeTrimHandle, railTime(e, ui.trimRail) + state.trimDragOffset);
+    if (state.activeTrimHandle && e.pointerId === state.trimPointerId) {
+      e.preventDefault();
+      setEdge(state.activeTrimHandle, railTime(e, ui.trimRail) + state.trimDragOffset);
+    }
   });
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    ui.trimRail.addEventListener(type, e => {
-      if (!state.activeTrimHandle || (e.pointerId !== undefined && e.pointerId !== state.trimPointerId)) return;
-      state.activeTrimHandle = null;
-      state.trimPointerId = null;
-    });
-  }
+  bindEndDrag(ui.trimRail, () => state.activeTrimHandle, () => { state.activeTrimHandle = null; });
 
   for (const [handle, kind] of [
     [ui.trimStartHandle, 'start'],
@@ -523,41 +468,23 @@ export function mountVideoTrimSheet(ui, options = {}) {
       e.preventDefault();
       const cur = kind === 'start' ? state.trimStart : kind === 'end' ? state.trimEnd : state.previewPosition;
       const next = e.key === 'Home' ? 0 : e.key === 'End' ? state.meta.duration
-        : cur + (['ArrowLeft', 'ArrowDown'].includes(e.key) ? -1 : 1) * VIDEO_TRIM_STEPS[state.trimStepIndex ?? 2] * (e.shiftKey ? 5 : 1);
+        : cur + (['ArrowLeft', 'ArrowDown'].includes(e.key) ? -1 : 1) * curStep() * (e.shiftKey ? 5 : 1);
       if (kind === 'play') seekTo(next);
       else setEdge(kind, next);
     });
   }
 
   ui.trimPlay.addEventListener('click', () => void togglePlayback());
-  ui.trimRewind.addEventListener('click', () => seekTo(state.previewPosition - VIDEO_TRIM_STEPS[state.trimStepIndex ?? 2]));
-  ui.trimForward.addEventListener('click', () => seekTo(state.previewPosition + VIDEO_TRIM_STEPS[state.trimStepIndex ?? 2]));
+  for (const [btn, dir] of [[ui.trimRewind, -1], [ui.trimForward, 1]]) {
+    btn.addEventListener('click', () => seekTo(state.previewPosition + dir * curStep()));
+  }
 
   if (options.swipeDown !== false) {
-    bindSheetSwipeDown(ui.trimPanel, () => {
-      if (options.cancelable !== false) close('dismiss');
-    });
+    bindSheetSwipeDown(ui.trimPanel, () => { if (options.cancelable !== false) close('dismiss'); });
   }
-  if (options.tapFill !== false) {
-    bindTrimTapFill([ui.trimPlay, ui.trimRewind, ui.trimForward]);
-  }
+  if (options.tapFill !== false) bindTrimTapFill([ui.trimPlay, ui.trimRewind, ui.trimForward]);
 
-  return Object.freeze({
-    state,
-    open,
-    close,
-    render,
-    renderStep,
-    setStepIndex(index) {
-      state.trimStepIndex = ((Number(index) % VIDEO_TRIM_STEPS.length) + VIDEO_TRIM_STEPS.length) % VIDEO_TRIM_STEPS.length;
-      renderStep();
-    },
-    stopPlayback,
-    togglePlayback,
-    setEdge,
-    seekTo,
-    syncVideoTime,
-  });
+  return Object.freeze({ state, open, close, render, stopPlayback });
 }
 
 export function createVideoTrimElements(doc, options = {}) {
@@ -911,11 +838,9 @@ export async function openVideoTrim(source, options = {}) {
 }
 
 export function videoTrimSource({ includeTrimSheet = true } = {}) {
-  const constants = {
-    VIDEO_RESOLUTIONS,
-    VIDEO_TRIM_STEPS,
-    VIDEO_TRIM_STEP_LABELS,
-  };
+  const constants = includeTrimSheet
+    ? { VIDEO_RESOLUTIONS, VIDEO_TRIM_STEPS, VIDEO_TRIM_STEP_LABELS }
+    : { VIDEO_RESOLUTIONS };
   const functions = includeTrimSheet
     ? [
       clampTrim,
@@ -931,17 +856,25 @@ export function videoTrimSource({ includeTrimSheet = true } = {}) {
       mountVideoTrimSheet,
     ]
     : [
-      clampTrim,
       defaultVideoResolution,
       videoDimensions,
       formatTrimTimeMs,
-      trimStepSpeech,
       bindTrimTapFill,
       bindSheetSwipeDown,
       mountVideoResolutionBar,
     ];
+  const exported = [
+    'VIDEO_RESOLUTIONS',
+    'defaultVideoResolution',
+    'videoDimensions',
+    'formatTrimTimeMs',
+    'bindTrimTapFill',
+    'bindSheetSwipeDown',
+    'mountVideoResolutionBar',
+    ...(includeTrimSheet ? ['mountVideoTrimSheet'] : []),
+  ];
   return 'globalThis.RapierVideoTrim = (() => {'
     + Object.entries(constants).map(([name, value]) => `const ${name} = Object.freeze(${JSON.stringify(value)});`).join('')
     + functions.map(fn => fn.toString()).join('\n')
-    + `return Object.freeze({${[...Object.keys(constants), ...functions.map(fn => fn.name)].join(',')}});})();`;
+    + `return Object.freeze({${exported.join(',')}});})();`;
 }

@@ -1,10 +1,9 @@
 import type {BatchPort, Stat} from '../src/core/batch.js';
 
-/** A vault in memory. Hooks let a test change the world at the moments a real vault can change under the plug-in. */
 export class FakeVault implements BatchPort {
   files = new Map<string, {bytes: Uint8Array; mtime: number}>();
   notes = new Map<string, string>();
-  others = new Map<string, string[]>(); // file path -> non-note referrers
+  others = new Map<string, string[]>();
   trashed: string[] = [];
   clock = 1;
   hooks: {beforeCreate?: (p: string) => void; beforeProcess?: (note: string) => void; afterRead?: (p: string) => void} = {};

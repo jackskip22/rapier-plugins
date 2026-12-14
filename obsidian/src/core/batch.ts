@@ -9,19 +9,13 @@ export interface BatchPort {
   exists(path: string): boolean;
   stat(path: string): Stat | null;
   read(path: string): Promise<Uint8Array>;
-  /** Creates a new file. Fails if one is already there; never replaces. */
   create(path: string, bytes: Uint8Array): Promise<void>;
-  /** Notes (markdown files) that link to the file. */
   noteReferrers(path: string): string[] | Promise<string[]>;
-  /** Every other kind of file that uses it (canvases, bases): links there are not rewritten. */
   otherReferrers(path: string): string[] | Promise<string[]>;
-  /** Reads, changes and writes a note as one step, so an edit made at the same time is not lost. */
   processNote(path: string, change: (text: string) => string): Promise<void>;
   readNote(path: string): Promise<string>;
-  /** Does this link target, written in this note, name this file? */
   refersTo(note: string, target: string, file: string): boolean;
   nameIsUnique(name: string): boolean;
-  /** Obsidian's trash, by the person's own setting. Never a permanent delete. */
   trash(path: string): Promise<void>;
 }
 
@@ -33,7 +27,6 @@ export interface Job {
   removeOriginals: boolean;
 }
 
-/** What a conversion did, bound to the identity (size and SHA-256) of the source it read and the file it made. */
 export interface JournalEntry {src: string; dest: string; kept?: string; notes: string[]; removed: boolean; srcSize: number; srcSha: string; destSize: number; destSha: string}
 export type Outcome =
   | {status: 'done'; src: string; dest: string; before: number; after: number; removed: boolean; notes: string[]; kept?: string; srcSha: string; destSha: string}
@@ -46,8 +39,6 @@ export function plan(port: Pick<BatchPort, 'exists'>, candidates: Candidate[], d
   return planBatch(candidates, destExt, p => port.exists(p));
 }
 
-/** For a run over many pictures: those whose own name already has a converted file beside them are left out, so a second run
- * does not write `a 1.jxl` next to `a.jxl`. */
 export function pending(port: Pick<BatchPort, 'exists'>, candidates: Candidate[], destExt: string): {todo: Candidate[]; done: number} {
   const todo = candidates.filter(c => { const {dir, base} = split(c.path); return !port.exists(join(dir, base, destExt)); });
   return {todo, done: candidates.length - todo.length};
@@ -67,7 +58,6 @@ async function relink(port: BatchPort, notes: string[], from: string, to: string
         count = r.count;
         return r.text;
       });
-      // Read it back: no link may still name the old file.
       if (countLinks(await port.readNote(note), refers) > 0) ok = false;
       if (count > 0) touched.push(note);
     } catch { ok = false; }
@@ -75,7 +65,6 @@ async function relink(port: BatchPort, notes: string[], from: string, to: string
   return {ok, touched};
 }
 
-/** One picture, start to finish. The original is touched last, and only when everything before it is proved. */
 async function convertOne(port: BatchPort, job: Job, item: Planned, signal?: AbortSignal): Promise<Outcome> {
   const {src, dest} = item;
   const skip = (reason: string): Outcome => ({status: 'skipped', src: src.path, reason});
@@ -88,13 +77,10 @@ async function convertOne(port: BatchPort, job: Job, item: Planned, signal?: Abo
   if (!unchanged(before, port.stat(src.path))) return skip('The picture changed while it was read.');
   const out = await job.transform(input, split(src.path).ext, signal);
   if (!out.bytes) return skip(out.reason);
-  // Cancel is honored up to here, before anything is written. From the write on, this picture is finished (or undone) first.
   if (signal?.aborted) return skip('Canceled.');
-  // A new file, never a replacement. If one has appeared meanwhile, this picture fails with a plain message.
   if (port.exists(dest)) return skip('A file appeared where the new picture goes.');
   try { await port.create(dest, out.bytes); } catch { return skip('A file appeared where the new picture goes.'); }
   const destSha = await sha256(out.bytes);
-  // Cleanup trashes only the file this run made. If another writer has changed it, it is left and reported.
   const fail = async (reason: string): Promise<Outcome> => {
     const now = await port.read(dest).catch(() => null);
     if (!now) return skip(reason);
@@ -102,7 +88,6 @@ async function convertOne(port: BatchPort, job: Job, item: Planned, signal?: Abo
     try { await port.trash(dest); } catch { return skip(`${reason} The new file could not be moved to the trash.`); }
     return skip(reason);
   };
-  // Read it back from the vault and check it against the source.
   let check: Check;
   try {
     const back = await port.read(dest);
@@ -113,16 +98,14 @@ async function convertOne(port: BatchPort, job: Job, item: Planned, signal?: Abo
   }
   if (!check.ok) return fail(check.reason);
   if (!unchanged(before, port.stat(src.path))) return fail('The picture changed while it was converted.');
-  // Links, then proof that none are left.
   const notes = await port.noteReferrers(src.path);
   const linked = await relink(port, notes, src.path, dest);
   const others = await port.otherReferrers(src.path);
-  // The original may leave only now, if the person asked, nothing else uses it, and it has not moved on.
   let removed = false;
   if (job.removeOriginals && linked.ok && others.length === 0 && unchanged(before, port.stat(src.path))) {
     const again = await port.read(src.path).catch(() => null);
     if (again && await sha256(again) === srcSha) {
-      try { await port.trash(src.path); removed = true; } catch { /* stays */ }
+      try { await port.trash(src.path); removed = true; } catch {   }
     }
   }
   return {status: 'done', src: src.path, dest, before: src.size, after: out.bytes.length, removed, notes: linked.touched, kept: out.kept, srcSha, destSha};
@@ -149,13 +132,6 @@ export const journalOf = (results: Outcome[]): JournalEntry[] =>
 
 export interface Left {path: string; reason: string}
 
-/**
- * Undo a run from what it did, entry by entry, only where nothing has changed since: the new file must still be the
- * file this run made (size and SHA-256), the original, if it is there, must still be the one it read, and no
- * Canvas, base or other non-Markdown file may now use the new file. Anything else is left and reported.
- * Links go back first; the new file then goes to the trash, and a trash that fails is not an undo.
- * An original that was moved to the trash is made again from the new file when that is exact (`recreate`).
- */
 export async function undoRun(port: BatchPort, journal: JournalEntry[], recreate: (entry: JournalEntry) => Promise<Uint8Array | null>): Promise<{undone: number; left: Left[]}> {
   let undone = 0;
   const left: Left[] = [];

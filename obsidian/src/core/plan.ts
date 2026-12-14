@@ -10,12 +10,6 @@ export const split = (path: string) => {
 };
 export const join = (dir: string, base: string, ext: string) => (dir ? dir + '/' : '') + base + (ext ? '.' + ext : '');
 
-/**
- * Plans a whole batch before any work: every input gets its own destination. A path listed twice is
- * planned once. A destination that exists, or that an earlier input takes, gets a number
- * (`shot.png` and `shot.jpg` become `shot.jxl` and `shot 1.jxl`). Names are compared without case
- * because some file systems do not tell them apart. Nothing is ever planned onto an existing file.
- */
 export function planBatch(candidates: Candidate[], destExt: string, exists: (path: string) => boolean): Planned[] {
   const taken = new Set<string>();
   const seen = new Set<string>();

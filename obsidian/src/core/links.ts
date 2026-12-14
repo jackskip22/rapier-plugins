@@ -32,7 +32,6 @@ function normalizeRel(baseDir: string, rel: string): string | null {
   return parts.join('/');
 }
 
-/** Resolves a wiki or Markdown link target written in `notePath` against the vault's file paths. */
 export function resolveVaultLink(files: readonly string[], notePath: string, rawTarget: string): string | null {
   const clean = decodeLink(rawTarget).replace(/\\/g, '/').split('#')[0].split('^')[0].trim();
   if (!clean || isUrl(clean)) return null;
@@ -64,30 +63,25 @@ export function resolveVaultLink(files: readonly string[], notePath: string, raw
   return hits[0];
 }
 
-/** Whether a non-Markdown vault file (.canvas or .base) references `filePath`. */
 export function nonNoteMentionsFile(content: string, filePath: string): boolean {
   try {
     const parsed = JSON.parse(content) as {nodes?: Array<{type?: string; file?: string}>};
     if (Array.isArray(parsed?.nodes)) {
       return parsed.nodes.some(n => typeof n?.file === 'string' && n.file.replace(/^\/+/, '') === filePath);
     }
+    return content.includes(filePath);
   } catch {
-    // Non-JSON (.base YAML): check path reference lines.
+    return content.includes(filePath);
   }
-  return content.includes(filePath);
 }
 
 export interface Rewrite {
-  /** True when this link target (as written, decoded) names the file being replaced. */
   refersTo: (target: string) => boolean;
-  /** The new file's name and vault path. */
   destName: string;
   destPath: string;
-  /** True when no other file in the vault has the new file's name, so a bare name still finds it. */
   nameIsUnique: boolean;
 }
 
-/** Rewrites every link to the file. Keeps aliases, sizes, headings and titles. Returns the new text and how many links changed. */
 export function rewriteLinks(text: string, r: Rewrite): {text: string; count: number} {
   const code = codeRanges(text);
   const inCode = (i: number) => code.some(([a, b]) => i >= a && i < b);
@@ -98,7 +92,6 @@ export function rewriteLinks(text: string, r: Rewrite): {text: string; count: nu
     count++;
     return `${bang}[[${target(t.trim())}${sub ?? ''}${alias ?? ''}]]`;
   });
-  // Positions in `out` differ from `text` only after a change; recompute code ranges for the second pass.
   const code2 = codeRanges(out);
   const inCode2 = (i: number) => code2.some(([a, b]) => i >= a && i < b);
   out = out.replace(MD, (all, bang: string, alt: string, raw: string, title: string | undefined, at: number) => {
@@ -116,14 +109,12 @@ export function rewriteLinks(text: string, r: Rewrite): {text: string; count: nu
   return {text: out, count};
 }
 
-/** How many links in the text still name the file. */
 export function countLinks(text: string, refersTo: (target: string) => boolean): number {
   let n = 0;
   rewriteLinks(text, {refersTo: t => { const hit = refersTo(t); if (hit) n++; return false; }, destName: '', destPath: '', nameIsUnique: true});
   return n;
 }
 
-/** Link target under column `ch` on a single editor line (or the sole link on that line). */
 export function linkAtOffset(line: string, ch?: number): string | null {
   const code = codeRanges(line);
   const inCode = (i: number) => code.some(([a, b]) => i >= a && i < b);

@@ -28,7 +28,6 @@ function crc32(parts: Uint8Array[]): number {
 
 export const isPng = (b: Uint8Array): boolean => b.length > 8 && SIG.every((v, i) => b[i] === v);
 
-/** Reads 8-bit PNGs that are not interlaced. Returns null for any other PNG. */
 export async function decodePng(b: Uint8Array): Promise<Raster | null> {
   if (!isPng(b)) return null;
   const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
@@ -56,7 +55,6 @@ export async function decodePng(b: Uint8Array): Promise<Raster | null> {
   return data ? {data, width, height, icc} : null;
 }
 
-/** The RGBA samples of one 8-bit, non-interlaced image whose compressed rows are `idat`. Null when they are not whole. */
 async function samples(idat: Uint8Array[], width: number, height: number, type: number, palette?: Uint8Array, trns?: Uint8Array): Promise<Uint8Array | null> {
   const channels = ({0: 1, 2: 3, 3: 1, 4: 2, 6: 4} as Record<number, number>)[type];
   if (!channels || (type === 3 && !palette)) return null;
@@ -149,12 +147,11 @@ const join = (parts: Uint8Array[]): Uint8Array => {
 const iccChunk = async (icc: Uint8Array): Promise<Uint8Array> => {
   const packed = await deflate(icc);
   const body = new Uint8Array(5 + packed.length);
-  body.set([105, 99, 99, 0, 0]); // "icc", NUL, method 0
+  body.set([105, 99, 99, 0, 0]);
   body.set(packed, 5);
   return chunk('iCCP', body);
 };
 
-/** Writes an RGBA PNG (8-bit). Drops the alpha channel when every pixel is opaque. */
 export async function encodePng(r: Raster): Promise<Uint8Array> {
   const {data, width, height} = r;
   const opaque = isOpaque(data);
@@ -167,15 +164,12 @@ export async function encodePng(r: Raster): Promise<Uint8Array> {
   return join(parts);
 }
 
-/** Writes an animated PNG one frame at a time, as frames arrive, keeping only each frame's compressed bytes. `frame` returns the
- * same picture as a plain PNG (the frame's compressed data is its IDAT), so a viewer can show it at once. `loops` 0 repeats forever. */
 export class ApngBuilder {
   private readonly packed: Uint8Array[] = [];
   private readonly delays: number[] = [];
   constructor(private readonly width: number, private readonly height: number, private readonly loops: number,
     private readonly alpha: boolean, private readonly icc?: Uint8Array) {}
   get count(): number { return this.packed.length; }
-  /** The compressed bytes held so far. */
   get size(): number { let n = 0; for (const p of this.packed) n += p.length; return n; }
   private ihdr(): Uint8Array {
     const ihdr = new Uint8Array(13);
@@ -211,7 +205,6 @@ export class ApngBuilder {
   }
 }
 
-/** Whether a PNG states an animation (acTL) at all, even one frame. Such a file may hold a default picture apart from its frame. */
 export function hasActl(b: Uint8Array): boolean {
   if (!isPng(b)) return false;
   const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
@@ -225,7 +218,6 @@ export function hasActl(b: Uint8Array): boolean {
   return false;
 }
 
-/** Whether a PNG is animated: it states its frames (acTL) before its picture data. */
 export function isApng(b: Uint8Array): boolean {
   if (!isPng(b)) return false;
   const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
@@ -240,10 +232,8 @@ export function isApng(b: Uint8Array): boolean {
 }
 
 export type AnimatedFrame = {data: Uint8Array; duration: number};
-/** `frames` is a list, or an async iterable that decodes each frame as the encoder takes it. */
-export interface Animated {width: number; height: number; loops: number; frames: AnimatedFrame[] | AsyncIterable<AnimatedFrame>; icc?: Uint8Array; /** The file's default picture is not one of its frames. */ hiddenDefault?: boolean}
+export interface Animated {width: number; height: number; loops: number; frames: AnimatedFrame[] | AsyncIterable<AnimatedFrame>; icc?: Uint8Array;   hiddenDefault?: boolean}
 
-/** The canvas size and frame count of an animated PNG, read before any frame is decoded. */
 export function apngSize(b: Uint8Array): {width: number; height: number; frames: number} | null {
   if (!isApng(b)) return null;
   const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
@@ -256,8 +246,6 @@ export function apngSize(b: Uint8Array): {width: number; height: number; frames:
   return {width: view.getUint32(16), height: view.getUint32(20), frames};
 }
 
-/** Reads an animated PNG into whole-canvas frames, applying each frame's offset, dispose and blend, so each is the picture as
- * shown at that time. Null for what this reader does not handle (16-bit, interlaced, low bit depth: the caller leaves the file). */
 export async function decodeApng(b: Uint8Array, stream?: false): Promise<(Animated & {frames: AnimatedFrame[]}) | null>;
 export async function decodeApng(b: Uint8Array, stream: boolean): Promise<Animated | null>;
 export async function decodeApng(b: Uint8Array, stream = false): Promise<Animated | null> {
@@ -288,10 +276,8 @@ export async function decodeApng(b: Uint8Array, stream = false): Promise<Animate
     else if (name === 'IEND') break;
     pos += 12 + len;
   }
-  // A file whose picture is not one of its frames (no fcTL before IDAT) shows that picture only on a viewer without animation: the frames still play.
   if (depth !== 8 || interlace !== 0 || !width || !height || parts.length < 2) return null;
   for (const p of parts) if (p.x + p.w > width || p.y + p.h > height || !p.w || !p.h) return null;
-  // Each frame is composed when it is taken, so a long animation is never held whole (the encoder reads frames as they come).
   async function* each(): AsyncGenerator<AnimatedFrame> {
     const canvas = new Uint8Array(width * height * 4);
     let previous: Uint8Array | null = null;
@@ -305,7 +291,6 @@ export async function decodeApng(b: Uint8Array, stream = false): Promise<Animate
           const a = px[s + 3];
           if (p.blend === 0 || a === 255) { canvas[d] = px[s]; canvas[d + 1] = px[s + 1]; canvas[d + 2] = px[s + 2]; canvas[d + 3] = a; }
           else if (a > 0) {
-            // Straight-alpha "over" with rounding, as the specification's compositing equation.
             const ba = canvas[d + 3], oa = a + Math.round(ba * (255 - a) / 255);
             for (let c = 0; c < 3; c++) canvas[d + c] = oa ? Math.round((px[s + c] * a + canvas[d + c] * ba * (255 - a) / 255) / oa) : 0;
             canvas[d + 3] = oa;

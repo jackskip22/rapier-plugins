@@ -253,7 +253,6 @@ test('undo through the plug-in\'s own remake: a removed JPEG comes back exactly,
   const journal = journalOf(res);
   assert.ok(!v.files.has('pics/a.png') && !v.files.has('pics/b.jpg'));
   const out = await undoRun(v, journal, async e => remake(e.src.split('.').pop()!, v.files.get(e.dest)!.bytes, e.kept));
-  // The screenshot was kept exactly: sample for sample. The JPEG: byte for byte.
   assert.equal(out.undone, 2, JSON.stringify(out.left));
   assert.ok(Buffer.from(v.files.get('pics/b.jpg')!.bytes).equals(Buffer.from(fx('photo.jpg'))));
   assert.ok(v.files.has('pics/a.png'));
@@ -284,7 +283,6 @@ test('cancel: honored before anything is written, the canceled picture is not re
   const v = await setup();
   const ctl = new AbortController();
   const base = job(false);
-  // Cancel arrives while the first picture is being encoded: the encoder returns, the batch must not write it.
   const slow: Job = {...base, transform: async (b, e, s) => { const r = await base.transform(b, e, s); ctl.abort(); return r; }};
   const items = plan(v, [cand(v, 'pics/a.png'), cand(v, 'pics/b.jpg')], 'jxl');
   const res = await runBatch(v, slow, items, ctl.signal);
@@ -294,7 +292,6 @@ test('cancel: honored before anything is written, the canceled picture is not re
   assert.equal(v.notes.get('n.md'), 'one ![[a.png|300]] two ![x](pics/a.png) three ![[b.jpg]]');
 });
 
-// Animation custody: an APNG whose default picture is not a frame never loses its original, even with Remove originals on.
 import {deflateSync} from 'node:zlib';
 test('Remove originals keeps an animated PNG with a separate first picture, and undo has nothing to do', async () => {
   const crcT = Array.from({length: 256}, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ c >>> 1 : c >>> 1; return c >>> 0; });
@@ -418,7 +415,6 @@ test('mid-batch stop while verify is in flight removes the unverified .jxl file 
   assert.equal(v.exists('pics/b.jpg'), true, 'second original stays intact');
   assert.equal(v.notes.get('n.md'), 'one ![[a.jxl|300]] two ![x](pics/a.jxl) three ![[b.jpg]]');
 
-  // After Obsidian restarts, pending() sees b.jpg still needs converting and completes cleanly.
   const remaining = [cand(v, 'pics/b.jpg')];
   const {todo} = pending(v, remaining, 'jxl');
   assert.equal(todo.length, 1);

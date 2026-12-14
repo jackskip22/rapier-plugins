@@ -18,7 +18,6 @@ export function classify(data: Uint8Array, width: number, height: number): {look
   for (let i = 0; i < Math.min(32, sorted.length); i++) top += sorted[i];
   const distinct = counts.size / n;
   const topShare = top / n;
-  // Texture: whole rows, at most about 500,000 neighbor pairs.
   const rowStep = Math.max(1, Math.floor((width * height) / 500_000));
   let soft = 0, pairs = 0;
   for (let y = 0; y < height; y += rowStep) {

@@ -72,6 +72,15 @@ declare module '*/jxl/frames.mjs' {
   }>;
 }
 
+declare module '*/jxl/choices.mjs' {
+  export interface EffortRange { readonly min: number; readonly max: number; readonly start: number; readonly long?: number; readonly slow?: number }
+  export const QUALITY: { readonly high: number; readonly veryhigh: number; readonly lossless: number };
+  export const EFFORT: { readonly min: number; readonly max: number; readonly start: number };
+  export const STILL_EFFORT: { readonly min: number; readonly max: number; readonly start: number; readonly long: number; readonly slow: number };
+  export const SLOW_WORDS: string;
+  export function effortOf(value: unknown, range?: EffortRange): number;
+}
+
 declare module '*/.test/mediabunny.cjs' {
   const Mediabunny: Record<string, unknown>;
   export default Mediabunny;

@@ -18,7 +18,7 @@ test('a streamed animation holds at most three frames: add() waits until the que
   stage(); const shown: string[] = [], live = make(shown); let added = 0;
   const feeding = (async () => { for (let i = 0; i < 12; i++) { await live.add(part(i)); added = i + 1; } })();
   await tick(10);
-  assert.ok(added <= 4, 'added ' + added + ' before any frame had its time'); // three queued, one on its way out
+  assert.ok(added <= 4, 'added ' + added + ' before any frame had its time');
   await feeding; assert.equal(added, 12); live.stop();
 });
 
@@ -51,7 +51,6 @@ test('when nothing shows the picture any more the animation ends and add() stops
   await Promise.race([live.add(part(1, 5)), tick(200).then(() => { throw new Error('add() still waiting'); })]);
 });
 
-// The whole path of a long animation: the engine streams each loop, LiveFrames shows it, and memory holds a few frames.
 import {readFileSync} from 'node:fs';
 import {display} from '../src/core/engine.js';
 test('two loops of a streamed animation show every frame twice with at most three waiting', async () => {

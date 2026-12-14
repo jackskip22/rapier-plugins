@@ -1,7 +1,6 @@
 import * as engine from './core/engine.js';
 
 type Call = {id: number; op: string; args: unknown[]; ack?: number; seq?: number; stop?: boolean};
-// A part waits here until the page has taken it (or has no use for more): the decode runs no further ahead than that.
 const taking = new Map<string, (stop: boolean) => void>();
 type Op = (...a: never[]) => unknown;
 const ops: Record<string, Op> = {
@@ -13,7 +12,6 @@ async function handle(e: MessageEvent<Call>) {
   if (e.data.ack !== undefined) { const key = `${e.data.ack}:${e.data.seq}`; const done = taking.get(key); taking.delete(key); done?.(e.data.stop === true); return; }
   const {id, op, args} = e.data;
   try {
-    // A call that shows pictures as it goes (display) is given a way to post each part before its reply.
     let seq = 0;
     const emit = (part: {png: Uint8Array}) => new Promise<void>((resolve, reject) => {
       const n = ++seq;

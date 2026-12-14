@@ -2,7 +2,6 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {FEEDBACK, FEEDBACK_SOURCE, reportLink} from '../src/feedback';
 
-// What feedback.html reads: the fragment after #r= is base64url JSON.
 const read = (url: string) => {
   const [page, hash] = url.split('#r=');
   assert.equal(page, 'https://rapier.website/feedback');

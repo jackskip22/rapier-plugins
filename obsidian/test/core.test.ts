@@ -5,7 +5,7 @@ import {playsOf} from '../src/core/engine.js';
 import {hasActl} from '../src/core/png.js';
 import {header} from 'jpegxl/metadata';
 import {decode} from 'jpegxl/decode';
-import {convert, toPng, toJpeg, canRestoreJpeg, pixelsOf, analyze, remake, maxPixelsFor, MAX_PIXELS, display, animationPng, isAnimated, type Part} from '../src/core/engine.js';
+import {convert, encodeVideo, toPng, toJpeg, canRestoreJpeg, pixelsOf, analyze, remake, maxPixelsFor, MAX_PIXELS, display, animationPng, isAnimated, verifyVideoJxl, type Part} from '../src/core/engine.js';
 import {embedSizeInNote, embedSizeNow, embedsInText, embedSizeOf} from '../src/core/text.js';
 import {decodePng, encodePng, type Raster} from '../src/core/png.js';
 import {classify} from '../src/core/classify.js';
@@ -13,7 +13,6 @@ import {classify} from '../src/core/classify.js';
 const fx = (n: string) => new Uint8Array(readFileSync('test/fixtures/' + n));
 const noBrowser = async () => { throw new Error('no browser decoder in tests'); };
 
-// A screen of text-like pixels: few colors, repeated, with antialiased edges.
 function screenshot(w = 300, h = 160): Raster {
   const data = new Uint8Array(w * h * 4);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -162,16 +161,11 @@ test('remake: a JPEG exactly, a PNG only when kept exactly, never one saved with
 
 test('embed size follows the attribute that changed, in either order, and can be removed', () => {
   const a = (alt: string | null, width: string | null = null, height: string | null = null) => ({alt, width, height});
-  // alt unchanged, width changed (Obsidian updated only the attributes): the stale alt must not win.
   assert.deepEqual(embedSizeNow(a('200x100'), a('200x100', '300', '150')), {width: 300, height: 150});
-  // width unchanged, alt changed.
   assert.deepEqual(embedSizeNow(a('200', '200'), a('350', '200')), {width: 350, height: undefined});
-  // 200x100 edited to 200: the old height must go.
   assert.deepEqual(embedSizeNow(a('x.jxl|200x100'), a('x.jxl|200')), {width: 200, height: undefined});
-  // The size taken out of the note.
   assert.deepEqual(embedSizeNow(a('200', '200'), a(null, null, null)), {});
   assert.deepEqual(embedSizeNow(null, a('200')), {width: 200, height: undefined});
-  // A second look with nothing changed keeps the first look's choice, not the stale alt.
   const now = a('200x100', '300', '150');
   const first = embedSizeNow(a('200x100'), now);
   assert.deepEqual(first, {width: 300, height: 150});
@@ -195,8 +189,8 @@ test('an animated JPEG XL shows as an animated PNG with its frames, times and lo
   const chunks = pngChunks(shown.png);
   const actl = chunks.find(c => c.name === 'acTL')!;
   const dv = new DataView(actl.body.buffer, actl.body.byteOffset);
-  assert.equal(dv.getUint32(0), 4); // frames
-  assert.equal(dv.getUint32(4), 0); // loops forever
+  assert.equal(dv.getUint32(0), 4);
+  assert.equal(dv.getUint32(4), 0);
   const fctl = chunks.filter(c => c.name === 'fcTL');
   assert.equal(fctl.length, 4);
   for (const f of fctl) {
@@ -235,7 +229,6 @@ test('a photo saved with loss shows, and converts back to PNG, as the photo (9.0
   }
 });
 
-// A screenshot with a photo in it: text rows above and below, the photo between.
 async function pageWithPhoto(): Promise<Raster> {
   const photo = (await decodePng(fx('photo.png')))!, w = photo.width, h = photo.height + 96;
   const page = screenshot(w, h);
@@ -294,7 +287,6 @@ test('a decoder with onFrame hands the frames one at a time, each shown at once 
   assert.ok(same((await decodePng(out!.png))!.data, whole.data));
 });
 
-// ---- a long animation: played frame by frame, never held ----
 test('over its budget an animation streams: every frame once, the next waits for the one before it, and no animated PNG is built', async () => {
   const jxl = fx('anim.jxl');
   let inFlight = 0, peak = 0; const parts: Part[] = [];
@@ -302,7 +294,7 @@ test('over its budget an animation streams: every frame once, the next waits for
     inFlight++; peak = Math.max(peak, inFlight); parts.push(p);
     await new Promise(resolve => setTimeout(resolve, 5));
     inFlight--;
-  }, 1); // a budget of one byte: nothing fits
+  }, 1);
   assert.equal(shown.streamed, true); assert.equal(shown.animated, true); assert.equal(shown.png.length, 0);
   assert.equal(shown.frames, 4); assert.deepEqual(parts.map(p => p.index), [0, 1, 2, 3]);
   assert.equal(peak, 1, 'a frame is handed over only after the one before it was taken');
@@ -315,7 +307,6 @@ test('inside its budget an animation is still one animated PNG', async () => {
   assert.equal(shown.streamed, undefined); assert.equal(pngChunks(shown.png).filter(c => c.name === 'fcTL').length, 4);
 });
 
-// ---- animated PNG and WebP ----
 import {deflateSync} from 'node:zlib';
 import {ApngBuilder, decodeApng, isApng} from '../src/core/png.js';
 import {isAnimatedWebp, isLossyWebp, verifyJxl, browserFrames, type AnimatedFrames} from '../src/core/engine.js';
@@ -338,7 +329,6 @@ const sig = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 const ihdr4 = () => { const b = Buffer.alloc(13); b.writeUInt32BE(4); b.writeUInt32BE(4, 4); b[8] = 8; b[9] = 6; return b; };
 
 test('an animated PNG is read as the picture shown at each time: offsets, dispose and blend', async () => {
-  // Frame 0: red 4x4. Frame 1: green 2x2 at (1,1), disposed to background. Frame 2: half-transparent blue 4x4, blended over.
   const apng = new Uint8Array(Buffer.concat([sig, chunkOf('IHDR', ihdr4()), chunkOf('acTL', Buffer.from([0, 0, 0, 3, 0, 0, 0, 2])),
     chunkOf('fcTL', fctl(0, 4, 4, 0, 0, 100, 0, 0)), chunkOf('IDAT', rgbaRows(4, 4, [255, 0, 0, 255])),
     chunkOf('fcTL', fctl(1, 2, 2, 1, 1, 200, 1, 0)), chunkOf('fdAT', Buffer.concat([Buffer.from([0, 0, 0, 2]), rgbaRows(2, 2, [0, 255, 0, 255])])),
@@ -353,7 +343,6 @@ test('an animated PNG is read as the picture shown at each time: offsets, dispos
   assert.deepEqual(at(0, 0, 0), [255, 0, 0, 255]);
   assert.deepEqual(at(1, 1, 1), [0, 255, 0, 255]);
   assert.deepEqual(at(1, 0, 0), [255, 0, 0, 255]);
-  // Frame 1's square was disposed to transparent, so blue shows there at half alpha; elsewhere it blends over red.
   assert.deepEqual(at(2, 1, 1), [0, 0, 255, 128]);
   assert.deepEqual(at(2, 0, 0), [127, 0, 128, 255]);
 });
@@ -396,7 +385,6 @@ test('a long animated PNG is read as the encoder takes its frames, never held wh
   assert.deepEqual(await verifyJxl(apng, 'png', out.bytes!, out.kept!, noBrowser, counted), {ok: true});
 });
 
-// A WebP's chunks, enough for the readers: 'VP8X' flags, then frames holding VP8L (lossless) or 'VP8 ' (lossy).
 const riff = (...chunks: Buffer[]) => { const body = Buffer.concat([Buffer.from('WEBP'), ...chunks]); const h = Buffer.alloc(8); h.write('RIFF'); h.writeUInt32LE(body.length, 4); return new Uint8Array(Buffer.concat([h, body])); };
 const wchunk = (name: string, body: Buffer) => { const h = Buffer.alloc(8); h.write(name); h.writeUInt32LE(body.length, 4); return Buffer.concat([h, body, body.length & 1 ? Buffer.alloc(1) : Buffer.alloc(0)]); };
 const vp8x = (flags: number) => { const b = Buffer.alloc(10); b[0] = flags; b.writeUIntLE(3, 4, 3); b.writeUIntLE(3, 7, 3); return wchunk('VP8X', b); };
@@ -421,14 +409,12 @@ test('a lossless animated WebP becomes an animated JPEG XL through the platform\
     for (let y = 0; y < h; y++) d.set(photo.data.subarray(((y + k * 4) * photo.width) * 4, ((y + k * 4) * photo.width + w) * 4), y * w * 4);
     return {data: d, duration: 40 + k * 10};
   })});
-  // The stand-in WebP is a few bytes, so the JPEG XL is no smaller: the rule "only if smaller" holds even for an animation.
   const same1 = await convert(lossless, 'webp', {mode: 'auto'}, noBrowser, frames);
   assert.equal(same1.bytes, null);
   assert.equal(same1.reason, 'No smaller.');
   const lossy = riff(vp8x(2), wchunk('ANIM', Buffer.alloc(6)), anmf('VP8 '), anmf('VP8 '));
   const kept = await convert(lossy, 'webp', {mode: 'auto'}, noBrowser, frames);
   assert.match(kept.reason ?? '', /Left as it is/);
-  // A bigger stand-in file: pad the WebP so the animation is smaller than it.
   const big = riff(vp8x(2), wchunk('ANIM', Buffer.alloc(6)), wchunk('ANMF', Buffer.concat([Buffer.alloc(16), wchunk('VP8L', Buffer.alloc(60000))])), anmf('VP8L'));
   const out = await convert(big, 'webp', {mode: 'auto'}, noBrowser, frames);
   assert.ok(out.bytes, out.reason);
@@ -438,7 +424,6 @@ test('a lossless animated WebP becomes an animated JPEG XL through the platform\
   assert.equal(px.frames, 3);
 });
 
-// ---- Animation custody: loops, colors and a separate first picture are kept, or the original stays. ----
 import {encode} from 'jpegxl/animation';
 import {deflateSync as zdeflate} from 'node:zlib';
 
@@ -489,7 +474,6 @@ test('an animated PNG with a Display P3 profile keeps the profile and verifies b
   assert.deepEqual(await verifyJxl(apng, 'png', out.bytes!, out.kept!, noBrowser), {ok: true});
   const d = await decode(out.bytes!);
   assert.ok(d.rgbaICC && same(d.rgbaICC, icc));
-  // The same frames written without the profile do not pass for it.
   const a = (await decodeApng(apng))!;
   const plain = await encode({width: a.width, height: a.height, loops: 0, frames: a.frames.map(f => ({data: f.data, duration: f.duration}))} as never, {fidelity: 'exact', effort: 3} as never);
   assert.equal((await verifyJxl(apng, 'png', plain.bytes!, 'pixels', noBrowser)).ok, false);
@@ -505,7 +489,7 @@ test('a profile the encoder cannot keep leaves the original, never an exact clai
 test('an animated PNG whose default picture is not a frame is left as it is', async () => {
   const idat = (n: number) => rgbaRows(4, 4, [n, n, n, 255]);
   const apng = new Uint8Array(Buffer.concat([sig, chunkOf('IHDR', ihdr4()), chunkOf('acTL', Buffer.from([0, 0, 0, 2, 0, 0, 0, 0])),
-    chunkOf('IDAT', idat(9)), // the default picture, before any fcTL
+    chunkOf('IDAT', idat(9)),
     chunkOf('fcTL', fctl(0, 4, 4, 0, 0, 100, 0, 0)), chunkOf('fdAT', Buffer.concat([Buffer.from([0, 0, 0, 1]), idat(100)])),
     chunkOf('fcTL', fctl(2, 4, 4, 0, 0, 100, 0, 0)), chunkOf('fdAT', Buffer.concat([Buffer.from([0, 0, 0, 3]), idat(200)])),
     chunkOf('IEND', new Uint8Array(0))]));
@@ -520,7 +504,6 @@ test('WebCodecs repeats become plays: loop 3 reads 2 repeats, loop 1 reads 0, fo
   assert.equal(playsOf(2), 3); assert.equal(playsOf(0), 1); assert.equal(playsOf(Infinity), 0);
 });
 
-// ---- Barry's one-frame APNG with a separate default image: red IDAT, green frame, two plays. ----
 const ONE_FRAME = Uint8Array.from(Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489000000086163544c00000001000000025a23888c00000010494441547801010500faff00ff0000ff050001fffa5c88d10000001a6663544c0000000000000001000000010000000000000000006403e80000b37e63cd0000001466644154000000017801010500faff0000ff00ff040101ffc6d71c510000000049454e44ae426082', 'hex'));
 test('a one-frame animated PNG with a separate default picture is left as it is', async () => {
   assert.equal(isApng(ONE_FRAME), false);
@@ -537,21 +520,19 @@ test('an ordinary PNG and a two-frame animated PNG still convert', async () => {
   assert.ok(out.bytes, out.reason);
 });
 
-// ---- A lossless animated WebP with a Display P3 profile: the browser reader gives samples, the container gives the profile. ----
 import {webpIcc} from '../src/core/engine.js';
 test('an animated WebP profile is read from its container and kept, and the check reads it back', async () => {
   const webp = fx('p3-anim.webp'), icc = fx('display-p3.icc');
   assert.ok(isAnimatedWebp(webp));
   assert.deepEqual(webpIcc(webp), icc);
-  // Samples as the browser reader returns them (checked in Chromium and against Pillow: pure green, red, blue, copied raw).
   const frames: AnimatedFrames = async () => ({width: 16, height: 16, loops: 3, frames: [[0, 255, 0], [255, 0, 0], [0, 0, 255]].map(c => ({data: Uint8Array.from({length: 1024}, (_, i) => i % 4 === 3 ? 255 : c[i % 4]), duration: 100}))});
-  const pad = new Uint8Array(webp.length + 4000); pad.set(webp); // so the new file is smaller than the source
+  const pad = new Uint8Array(webp.length + 4000); pad.set(webp);
   const a = (await frames(webp, 'webp'))!;
   const withIcc = await encode({...a, icc} as never, {fidelity: 'exact', effort: 3} as never);
   assert.deepEqual(await verifyJxl(webp, 'webp', withIcc.bytes!, 'pixels', noBrowser, frames), {ok: true});
   const without = await encode({...a} as never, {fidelity: 'exact', effort: 3} as never);
   assert.equal((await verifyJxl(webp, 'webp', without.bytes!, 'pixels', noBrowser, frames)).ok, false);
-  const big = new Uint8Array(webp.length + 4000); big.set(webp); // trailing bytes keep the RIFF walk valid for the first chunks
+  const big = new Uint8Array(webp.length + 4000); big.set(webp);
   const out = await convert(big, 'webp', {mode: 'auto'}, noBrowser, frames);
   assert.ok(out.bytes, out.reason);
   const back = await decode(out.bytes!);
@@ -588,4 +569,52 @@ test('linkAtOffset finds wiki and Markdown links at cursor column and skips code
   assert.equal(linkAtOffset('Two: ![[first.mp4]] and ![second](Clips/two%20(1).webm)', 35), 'Clips/two (1).webm');
   assert.equal(linkAtOffset('Two: ![[first.mp4]] and ![second](Clips/two%20(1).webm)', 21), null);
   assert.equal(linkAtOffset('Code `![[Clips/demo.mp4]]` and [ext](https://shrinker.video)', 10), null);
+});
+
+test('effort 10 encodes stills and JPEGs through jpegxl/max, and animations and videos cap effort at 9', async () => {
+  const {encode: encodeMax} = await import('jpegxl/max');
+  const small: Raster = {
+    width: 32,
+    height: 24,
+    data: Uint8Array.from({length: 32 * 24 * 4}, (_, i) => (i % 4 === 3 ? 255 : (i * 19 + (i >> 5) * 37) & 255)),
+  };
+  const png = await encodePng(small);
+  const still10 = await convert(png, 'png', {mode: 'photo', quality: 100, effort: 10}, noBrowser);
+  const direct10 = await encodeMax(small, {fidelity: 'exact', effort: 10});
+  assert.ok(still10.bytes && direct10.bytes && same(still10.bytes, direct10.bytes));
+  assert.equal(still10.kept, 'pixels');
+  assert.ok(same((await pixelsOf(still10.bytes)).data, small.data));
+
+  const jpg = fx('photo.jpg');
+  const jpg10 = await convert(jpg, 'jpg', {mode: 'auto', effort: 10}, noBrowser);
+  assert.ok(jpg10.bytes, jpg10.reason);
+  assert.equal(jpg10.kept, 'jpeg-bytes');
+  assert.ok(same(await toJpeg(jpg10.bytes), jpg));
+
+  const gif = fx('anim.gif');
+  const gif10 = await convert(gif, 'gif', {mode: 'auto', effort: 10}, noBrowser);
+  assert.ok(gif10.bytes, gif10.reason);
+  assert.equal(gif10.animated, true);
+  assert.equal((await pixelsOf(gif10.bytes)).frames, 4);
+
+  const frames = [0, 1].map(k => ({
+    data: Uint8Array.from({length: 16 * 16 * 4}, (_, i) => (i % 4 === 3 ? 255 : (i * 7 + k * 50) & 255)),
+    duration: 100,
+  }));
+  const vid10 = await encodeVideo({width: 16, height: 16, loops: 0, frames}, {quality: 90, effort: 10});
+  assert.ok(vid10.bytes, vid10.reason);
+  assert.deepEqual(await verifyVideoJxl(vid10.bytes, {width: 16, height: 16, frames: 2}), {ok: true});
+});
+
+test('analyze flags lossy WebP and single-frame APNG with separate first picture', async () => {
+  const lossy = riff(vp8x(0), wchunk('VP8 ', Buffer.alloc(12)));
+  assert.equal((await analyze(lossy, 'webp', noBrowser)).kind, 'lossy-webp');
+  assert.equal((await analyze(ONE_FRAME, 'png', noBrowser)).kind, 'separate-apng');
+});
+
+import {jxlSize} from '../src/core/format.js';
+test('jxlSize reads oriented dimensions from codestream and container headers', () => {
+  const h = header(fx('anim.jxl')) as {width: number; height: number};
+  assert.deepEqual(jxlSize(fx('anim.jxl')), {width: h.width, height: h.height});
+  assert.equal(jxlSize(new Uint8Array([1, 2, 3])), null);
 });

@@ -9,8 +9,9 @@ import {ANIMATION_KEEP_BYTES, ANIMATION_KEEP_BYTES_MOBILE, maxPixelsFor, type Mo
 import {LiveFrames, type Show} from './live.js';
 import {embedSizeInNote, embedSizeNow, embedsInText, type EmbedAttrs, type Size} from './core/text.js';
 import {countLinks, decodeLink, linkAtOffset, nonNoteMentionsFile, resolveVaultLink} from './core/links.js';
-import {bytes as fmt, IMAGE_EXTENSIONS, isVideoExt, pictures} from './core/format.js';
+import {bytes as fmt, IMAGE_EXTENSIONS, isVideoExt, jxlSize, pictures} from './core/format.js';
 import {openVideoTrim, type VideoTrimChoice} from '../family/video-trim.mjs';
+import {EFFORT, SLOW_WORDS, STILL_EFFORT, effortOf} from '../jxl/choices.mjs';
 import {createMediabunnyReader} from '../jxl/mediabunny-reader.mjs';
 import {FRAME_PIXELS, readVideo, videoPlan} from '../jxl/frames.mjs';
 import Mediabunny from '../.test/mediabunny.cjs';
@@ -25,12 +26,13 @@ declare const __OBSIDIAN_DEFAULTS__: {fidelity: {quality: number}};
 interface Settings {
   convertOnImport: boolean;
   quality?: number;
+  effort: number;
   exactScreenshots: boolean;
   look: Mode;
   removeOriginals: boolean;
   lastRun: JournalEntry[];
 }
-const DEFAULTS: Settings = {convertOnImport: false, exactScreenshots: false, look: 'auto', removeOriginals: false, lastRun: []};
+const DEFAULTS: Settings = {convertOnImport: false, effort: STILL_EFFORT.start, exactScreenshots: false, look: 'auto', removeOriginals: false, lastRun: []};
 
 const VIEW_TYPE = 'jxl-picture';
 const MOBILE_PIXELS = 40_000_000;
@@ -57,10 +59,9 @@ function applySizeAttrs(img: HTMLImageElement, size: Size) {
 
 function failureText(e: unknown): string {
   const m = message(e);
-  return /dimension|pixel|limit|memory/i.test(m) ? 'This picture is too large to show on this device.' : `Can't show this picture. ${m}`;
+  return /dimension|pixel|limit|memory|allocate/i.test(m) ? 'This picture is too large to show on this device.' : "Can't show this picture.";
 }
 
-/** Resolves a link target written inside `notePath` using `metadataCache` first and vault path rules when cold or relative. */
 function resolveFileInVault(app: App, rawTarget: string, notePath: string): TFile | null {
   const clean = decodeLink(rawTarget).split('#')[0].split('^')[0].trim();
   if (!clean) return null;
@@ -73,7 +74,6 @@ function resolveFileInVault(app: App, rawTarget: string, notePath: string): TFil
   return resolved ? app.vault.getFileByPath(resolved) : null;
 }
 
-/** The core's view of the vault, over Obsidian's documented vault, file manager and metadata cache. */
 class VaultPort implements BatchPort {
   constructor(private app: App) {}
   private file(path: string): TFile {
@@ -84,7 +84,6 @@ class VaultPort implements BatchPort {
   exists(path: string) { return this.app.vault.getAbstractFileByPath(normalizePath(path)) !== null; }
   stat(path: string) { const f = this.app.vault.getFileByPath(normalizePath(path)); return f ? {size: f.stat.size, mtime: f.stat.mtime} : null; }
   async read(path: string) { return new Uint8Array(await this.app.vault.readBinary(this.file(path))); }
-  // createBinary never replaces: it fails if the path is taken.
   async create(path: string, bytes: Uint8Array) { await this.app.vault.createBinary(normalizePath(path), toBuffer(bytes)); }
   private cachedReferrers(path: string): string[] {
     const target = normalizePath(path);
@@ -138,7 +137,6 @@ class VaultPort implements BatchPort {
     return resolveFileInVault(this.app, target, note)?.path === normalizePath(file);
   }
   nameIsUnique(name: string) { return this.app.vault.getFiles().filter(f => f.name === name).length <= 1; }
-  // The person's own trash setting, never a permanent delete chosen by this plugin.
   async trash(path: string) { await this.app.fileManager.trashFile(this.file(path)); }
 }
 
@@ -153,7 +151,7 @@ class JxlView extends FileView {
     if (!current()) return;
     this.contentEl.empty();
     this.contentEl.addClass('jxl-view');
-    const failed = (e: unknown) => { if (current()) this.contentEl.createEl('p', {text: failureText(e), cls: 'jxl-error'}); };
+    const failed = (e: unknown) => { if (current()) { this.contentEl.empty(); this.contentEl.createEl('p', {text: failureText(e), cls: 'jxl-error'}); } };
     try {
       const img = this.contentEl.createEl('img', {cls: 'jxl-view-image'});
       img.onerror = () => { if (!current()) return; img.onerror = null; void this.plugin.decodedUrl(file, u => { if (current()) img.src = u; return current(); }).then(u => { if (current()) img.src = u; }, failed); };
@@ -165,8 +163,6 @@ class JxlView extends FileView {
   async onUnloadFile() { this.fileGeneration++; this.contentEl.empty(); }
 }
 
-/** CodeMirror 6 widget that renders a `.jxl` embed in Live Preview. An embed alone on its line is a block, as Obsidian draws
- *  one (Obsidian 1.15.1: its own block box hid an inline widget over the same text). */
 class JxlEmbedWidget extends WidgetType {
   private alive = true;
   constructor(private plugin: JxlPlugin, private file: TFile, private size: Size, readonly block = false) { super(); }
@@ -197,13 +193,14 @@ class JxlEmbedWidget extends WidgetType {
 
 export default class JxlPlugin extends Plugin {
   settings: Settings = {...DEFAULTS};
-  // One terminal lifetime owns deferred reads, display callbacks and the restartable worker.
   private readonly lifetime = new AbortController();
   engine = new Engine(this.lifetime.signal);
   get active() { return !this.lifetime.signal.aborted; }
   port!: VaultPort;
   private nativeSupport: Promise<boolean> | null = null;
   private cache = new Map<string, string>();
+  private dims = new Map<string, {width: number; height: number}>();
+  private inflight = new Map<string, {promise: Promise<string>; shows: Set<Show>; sizes: Set<(d: {width: number; height: number}) => void>}>();
   private trimClose: (() => void) | null = null;
 
   async onload() {
@@ -214,12 +211,10 @@ export default class JxlPlugin extends Plugin {
     this.port = new VaultPort(this.app);
     this.addSettingTab(new JxlSettingTab(this.app, this));
 
-    // Documented: a file view for .jxl, a reading-view post-processor, and a CodeMirror 6 editor extension for Live Preview.
     this.registerView(VIEW_TYPE, leaf => new JxlView(leaf, this));
     this.registerExtensions(['jxl'], VIEW_TYPE);
     this.registerMarkdownPostProcessor((el, ctx) => this.hydrate(el, ctx.sourcePath));
     this.registerEditorExtension(this.livePreviewExtension());
-    // Pictures other views draw from a vault .jxl file (a Base's cards, the properties block, other plugins), in every window.
     this.watchPictures(activeDocument);
     this.registerEvent(this.app.workspace.on('window-open', win => this.watchPictures(win.doc)));
     this.registerEvent(this.app.workspace.on('window-close', win => { this.watched.get(win.doc)?.(); this.watched.delete(win.doc); }));
@@ -277,7 +272,7 @@ export default class JxlPlugin extends Plugin {
     });
     this.addCommand({
       id: 'convert-note', name: 'Convert all pictures in this note',
-      checkCallback: c => { const n = this.app.workspace.getActiveFile(); if (!n || n.extension !== 'md') return false; if (!c) void this.convertNote(n); return true; },
+      checkCallback: c => { const n = this.app.workspace.getActiveViewOfType(MarkdownView)?.file ?? this.app.workspace.getActiveFile(); if (!n || n.extension !== 'md') return false; if (!c) void this.convertNote(n); return true; },
     });
     this.addCommand({
       id: 'convert-vault', name: 'Convert all pictures in the vault',
@@ -309,6 +304,8 @@ export default class JxlPlugin extends Plugin {
     this.engine.stop();
     for (const url of this.cache.values()) URL.revokeObjectURL(url);
     this.cache.clear();
+    this.dims.clear();
+    this.inflight.clear();
   }
 
   async saveSettings() { await this.saveData(this.settings); }
@@ -337,8 +334,6 @@ export default class JxlPlugin extends Plugin {
     return linked && match(linked) ? linked : null;
   }
 
-  // ---- showing ----
-
   private hasNative(): Promise<boolean> {
     this.nativeSupport ??= (async () => {
       try {
@@ -350,21 +345,23 @@ export default class JxlPlugin extends Plugin {
     return this.nativeSupport;
   }
 
-  /** The app's own decoder where it has one. */
-  async url(file: TFile, show?: Show): Promise<string> {
+  async url(file: TFile, show?: Show, onSize?: (d: {width: number; height: number}) => void): Promise<string> {
     this.lifetime.signal.throwIfAborted();
+    const key = `${file.path}:${file.stat.mtime}:${file.stat.size}`;
+    const dim = this.dims.get(key);
+    if (dim) onSize?.(dim);
     const native = await this.hasNative();
     this.lifetime.signal.throwIfAborted();
-    if (!native) return this.decodedUrl(file, show);
-    // The app's own decoder plays an animation where it animates (checked once). Where it shows only the first frame, an
-    // animation plays through the package's decoder as an animated PNG.
+    if (!native) return this.decodedUrl(file, show, onSize);
     if (await this.hasNativeAnimation()) return this.app.vault.getResourcePath(file);
     this.lifetime.signal.throwIfAborted();
-    return (await this.animated(file)) ? this.decodedUrl(file, show) : this.app.vault.getResourcePath(file);
+    const anim = await this.animated(file);
+    const parsed = this.dims.get(key);
+    if (parsed && !dim) onSize?.(parsed);
+    return anim ? this.decodedUrl(file, show, onSize) : this.app.vault.getResourcePath(file);
   }
 
   private nativeAnimation: Promise<boolean> | null = null;
-  /** Whether this app's decoder animates JPEG XL, read once: ImageDecoder must report two frames for a two-frame probe. */
   private hasNativeAnimation(): Promise<boolean> {
     this.nativeAnimation ??= (async () => {
       try {
@@ -373,15 +370,12 @@ export default class JxlPlugin extends Plugin {
           const decoder = new ImageDecoder({data: Uint8Array.from(atob(ANIMATED_JXL), c => c.charCodeAt(0)), type: 'image/jxl'});
           try { await decoder.tracks.ready; return (decoder.tracks.selectedTrack?.frameCount ?? 1) > 1; } finally { decoder.close(); }
         }
-        // No ImageDecoder (an older Safari): not known to animate, so an animation plays as an animated PNG.
         return false;
       } catch { return false; }
     })();
     return this.nativeAnimation;
   }
 
-  // A picture that takes a moment to open says so, with Obsidian's own notice. One notice serves every picture opening at once,
-  // and none shows while a conversion's own notice is up (Obsidian 1.15.1 then left that one on screen after it was hidden).
   private opening = 0;
   private openingNotice: Notice | null = null;
   private slowNotice(): () => void {
@@ -400,15 +394,16 @@ export default class JxlPlugin extends Plugin {
     const key = `${file.path}:${file.stat.mtime}:${file.stat.size}`;
     const known = this.animatedKnown.get(key);
     if (known !== undefined) return known;
-    const yes = await this.engine.isAnimated(new Uint8Array(await this.app.vault.readBinary(file))).catch(() => false);
+    const raw = new Uint8Array(await this.app.vault.readBinary(file));
+    const parsed = jxlSize(raw);
+    if (parsed) { if (this.dims.size > 200) this.dims.clear(); this.dims.set(key, parsed); }
+    const yes = await this.engine.isAnimated(raw).catch(() => false);
     this.lifetime.signal.throwIfAborted();
     if (this.animatedKnown.size > 200) this.animatedKnown.clear();
     this.animatedKnown.set(key, yes);
     return yes;
   }
 
-  /** An animation too long to keep: the loops after the first (all of them where it plays once, as the first showed none), each
-   *  decoded again as it plays. Returns the last frame where the animation ends, '' where the picture went first. */
   private async stream(input: ArrayBuffer, live: LiveFrames, loops: number): Promise<string> {
     live.streaming = true;
     const passes = loops === 1 ? 1 : loops === 0 ? Infinity : loops - 1;
@@ -421,43 +416,67 @@ export default class JxlPlugin extends Plugin {
     return live.keep() ?? '';
   }
 
-  /** The package's decoder, always available. */
-  async decodedUrl(file: TFile, show?: Show): Promise<string> {
+  async decodedUrl(file: TFile, show?: Show, onSize?: (d: {width: number; height: number}) => void): Promise<string> {
     this.lifetime.signal.throwIfAborted();
     const key = `${file.path}:${file.stat.mtime}:${file.stat.size}`;
+    const dim = this.dims.get(key);
+    if (dim) onSize?.(dim);
     const hit = this.cache.get(key);
     if (hit) { this.cache.delete(key); this.cache.set(key, hit); return hit; }
-    const input = await this.app.vault.readBinary(file);
-    this.lifetime.signal.throwIfAborted();
-    const done = this.slowNotice();
-    let released = false;
-    const release = () => { if (!released) { released = true; done(); } };
-    const live = show ? new LiveFrames(show, () => this.active) : null;
-    // A frame is taken only when the one before it has been; false once nothing shows the picture, which ends the decode.
-    const take = (p: Part) => { release(); loops = p.loops; return live ? live.add(p).then(() => live.over ? false : undefined) : undefined; };
-    let shown, loops = 0;
-    try {
-      shown = await this.engine.display(new Uint8Array(input), MOBILE_PIXELS, take, Platform.isMobile ? ANIMATION_KEEP_BYTES_MOBILE : ANIMATION_KEEP_BYTES)
-        .catch(e => { if (live?.over) return null; throw e; });
-      release();
-      // Too long to keep as one animated PNG: it plays frame by frame, each loop decoded again, and nothing is held but a few frames.
-      if (live && shown?.streamed) return await this.stream(input, live, loops);
-      // The first time round plays as the frames arrive. The whole animation then takes over where the last frame ends.
-      await live?.finish();
-    } finally { release(); live?.stop(); }
-    if (!shown) return '';
-    this.lifetime.signal.throwIfAborted();
-    const url = URL.createObjectURL(new Blob([shown.png as BlobPart], {type: 'image/png'}));
-    this.cache.set(key, url);
-    while (this.cache.size > 24) {
-      const [oldest] = this.cache.keys();
-      URL.revokeObjectURL(this.cache.get(oldest)!);
-      this.cache.delete(oldest);
+    const existing = this.inflight.get(key);
+    if (existing) {
+      if (show) existing.shows.add(show);
+      if (onSize && !dim) existing.sizes.add(onSize);
+      return existing.promise;
     }
-    return url;
+    const shows = new Set<Show>();
+    if (show) shows.add(show);
+    const sizes = new Set<(d: {width: number; height: number}) => void>();
+    if (onSize && !dim) sizes.add(onSize);
+    const task = (async () => {
+      const input = await this.app.vault.readBinary(file);
+      this.lifetime.signal.throwIfAborted();
+      const raw = new Uint8Array(input);
+      const parsed = jxlSize(raw);
+      if (parsed) {
+        if (this.dims.size > 200) this.dims.clear();
+        this.dims.set(key, parsed);
+        for (const fn of sizes) fn(parsed);
+        sizes.clear();
+      }
+      const done = this.slowNotice();
+      let released = false;
+      const release = () => { if (!released) { released = true; done(); } };
+      const fan: Show | undefined = shows.size ? u => {
+        let any = false;
+        for (const fn of [...shows]) { if (fn(u)) any = true; else shows.delete(fn); }
+        return any;
+      } : undefined;
+      const live = fan ? new LiveFrames(fan, () => this.active) : null;
+      const take = (p: Part) => { release(); loops = p.loops; return live ? live.add(p).then(() => live.over ? false : undefined) : undefined; };
+      let shown, loops = 0;
+      try {
+        shown = await this.engine.display(raw, MOBILE_PIXELS, take, Platform.isMobile ? ANIMATION_KEEP_BYTES_MOBILE : ANIMATION_KEEP_BYTES)
+          .catch(e => { if (live?.over) return null; throw e; });
+        release();
+        if (live && shown?.streamed) return await this.stream(input, live, loops);
+        await live?.finish();
+      } finally { release(); live?.stop(); }
+      if (!shown) return '';
+      this.lifetime.signal.throwIfAborted();
+      const url = URL.createObjectURL(new Blob([shown.png as BlobPart], {type: 'image/png'}));
+      this.cache.set(key, url);
+      while (this.cache.size > 24) {
+        const [oldest] = this.cache.keys();
+        URL.revokeObjectURL(this.cache.get(oldest)!);
+        this.cache.delete(oldest);
+      }
+      return url;
+    })().finally(() => { this.inflight.delete(key); });
+    this.inflight.set(key, {promise: task, shows, sizes});
+    return task;
   }
 
-  /** CodeMirror 6 editor extension for Live Preview `.jxl` embeds. */
   private buildEmbedDecorations(state: EditorState): DecorationSet {
     if (!this.active || !state.field(editorLivePreviewField, false)) return Decoration.none;
     const sourcePath = state.field(editorInfoField, false)?.file?.path ?? '';
@@ -504,7 +523,20 @@ export default class JxlPlugin extends Plugin {
   }
 
   mountEmbedImage(file: TFile, container: HTMLElement, shown: HTMLImageElement, current: () => boolean) {
+    const clearReserve = () => {
+      shown.classList?.remove('jxl-sizing');
+      shown.style?.removeProperty('--jxl-w');
+      shown.style?.removeProperty('--jxl-ratio');
+    };
+    const reserve = (d: {width: number; height: number}) => {
+      if (!current() || d.width <= 0 || d.height <= 0) return;
+      shown.style?.setProperty('--jxl-w', `${d.width}px`);
+      shown.style?.setProperty('--jxl-ratio', `${d.width} / ${d.height}`);
+      shown.classList?.add('jxl-sizing');
+    };
+    shown.addEventListener('load', clearReserve, {once: true});
     const renderFailure = (e: unknown) => {
+      clearReserve();
       if (!current()) return;
       if (typeof container.empty === 'function') container.empty();
       else container.replaceChildren?.();
@@ -519,10 +551,10 @@ export default class JxlPlugin extends Plugin {
     };
     const decoded = () => {
       if (!current()) return;
-      return this.decodedUrl(file, u => { if (current()) shown.src = u; return current(); }).then(u => { if (current()) shown.src = u; }, renderFailure);
+      return this.decodedUrl(file, u => { if (current()) shown.src = u; return current(); }, reserve).then(u => { if (current()) shown.src = u; }, renderFailure);
     };
     shown.onerror = () => { if (!current()) return; shown.onerror = null; void decoded(); };
-    this.url(file, u => { if (current()) shown.src = u; return current(); }).then(u => { if (current()) shown.src = u; }, () => void decoded());
+    this.url(file, u => { if (current()) shown.src = u; return current(); }, reserve).then(u => { if (current()) shown.src = u; }, () => void decoded());
   }
 
   private sizeInNoteText(root: HTMLElement, el: HTMLElement, src: string, noteText?: string): Size | null {
@@ -557,16 +589,12 @@ export default class JxlPlugin extends Plugin {
       applySizeAttrs(img, size);
       const shown = img;
       shown.alt = file.basename;
-      // Current while the picture has a parent: another view may move it out of the embed and show it (Pretty Properties renders
-      // a cover's link and keeps the picture), and a new render of the embed empties it.
       this.mountEmbedImage(file, el, shown, () => this.active && shown.parentNode !== null);
     });
   }
 
   private watched = new Map<Document, () => void>();
   private shownFor = new WeakMap<HTMLImageElement, string>();
-  /** Watches a window for pictures drawn from a vault .jxl file anywhere in it, by Obsidian or another plugin, and shows each
-   *  through the package's decoder where the app has none, or where the app's own decoder failed on it. */
   private watchPictures(doc: Document) {
     if (this.watched.has(doc)) return;
     this.registerDomEvent(doc, 'error', e => this.showPicture(e.target, true), true);
@@ -598,7 +626,6 @@ export default class JxlPlugin extends Plugin {
     look(doc.body);
   }
 
-  /** The vault file a picture's address names: the vault's resource address plus the file's path. */
   private fileOfPicture(src: string): TFile | null {
     if (!/\.jxl(\?|$)/i.test(src)) return null;
     try {
@@ -608,24 +635,37 @@ export default class JxlPlugin extends Plugin {
     } catch { return null; }
   }
 
-  /** A Base's card view draws a cover only from the picture types it knows (Obsidian 1.15.1), and leaves a .jxl cover blank. The
-   *  card's note and the view's image property name the picture, which is shown here. */
   private fillCover(el: HTMLElement) {
     if (!this.active || !el.isConnected || el.style.backgroundImage) return;
-    for (const leaf of this.app.workspace.getLeavesOfType('bases')) {
-      const view = (leaf.view as unknown as {controller?: {view?: {items?: {entry?: BasesEntry; coverEl?: HTMLElement}[]; config?: BasesViewConfig}}}).controller?.view;
-      const item = view?.items?.find(i => i.coverEl === el);
-      if (!item?.entry) continue;
-      const prop = view?.config?.get('image');
-      const file = typeof prop === 'string' ? this.coverFile(item.entry, prop) : null;
-      const shows = () => this.active && el.isConnected && view?.items?.some(i => i.coverEl === el && i.entry === item.entry);
-      const show = (u: string) => { if (u && shows() && !el.style.backgroundImage.includes(u)) el.style.backgroundImage = `url("${u}")`; return Boolean(shows()); };
-      if (file) this.url(file, show).then(show, () => undefined);
-      return;
-    }
+    const found = this.coverView(el);
+    if (!found) return;
+    const {view, item} = found;
+    const prop = view.config?.get('image');
+    const file = typeof prop === 'string' && item.entry ? this.coverFile(item.entry, prop) : null;
+    const shows = () => this.active && el.isConnected && view.items?.some(i => i.coverEl === el && i.entry === item.entry);
+    const show = (u: string) => { if (u && shows() && !el.style.backgroundImage.includes(u)) el.style.backgroundImage = `url("${u}")`; return Boolean(shows()); };
+    if (file) this.url(file, show).then(show, () => undefined);
   }
 
-  /** The .jxl file a card's image property names: a link, a path or a Markdown link, in the note's properties or the view's value. */
+  private coverView(el: HTMLElement) {
+    type Item = {entry?: BasesEntry; coverEl?: HTMLElement};
+    type View = {items?: Item[]; config?: BasesViewConfig};
+    type Part = {controller?: Part; view?: View; _children?: Part[]; children?: Part[]};
+    let found: {view: View; item: Item} | undefined;
+    const seen = new Set<Part>();
+    const visit = (part: Part | undefined) => {
+      if (found || !part || seen.has(part)) return;
+      seen.add(part);
+      const view = (part.controller ?? part).view, item = Array.isArray(view?.items) ? view.items.find(i => i.coverEl === el) : undefined;
+      if (view && item?.entry) { found = {view, item}; return; }
+      for (const kids of [part._children, part.children]) if (Array.isArray(kids)) kids.forEach(visit);
+    };
+    const block = el.closest('.cm-preview-code-block') as {cmTile?: {widget?: Part}; cmView?: {widget?: Part}} | null;
+    visit(block?.cmTile?.widget ?? block?.cmView?.widget);
+    this.app.workspace.iterateAllLeaves(leaf => visit(leaf.view as unknown as Part));
+    return found;
+  }
+
   private coverFile(entry: BasesEntry, prop: string): TFile | null {
     const raw: unknown = prop.startsWith('note.') ? this.app.metadataCache.getFileCache(entry.file)?.frontmatter?.[prop.slice(5)] : entry.getValue(prop as BasesPropertyId)?.toString();
     const text = String((Array.isArray(raw) ? raw[0] : raw) ?? '').trim();
@@ -637,23 +677,21 @@ export default class JxlPlugin extends Plugin {
   private showPicture(node: EventTarget | null, failed: boolean) {
     if (!this.active || !node || (node as Node).nodeName !== 'IMG') return;
     const img = node as HTMLImageElement, src = img.getAttribute('src') ?? '';
-    // Each address is looked at once as drawn and once if it fails, and decoded at most once.
     const seen = failed ? 'jxlFailed' : 'jxlSeen';
     if (img.dataset[seen] === src || img.dataset.jxlDecoding === src) return;
     const file = this.fileOfPicture(src);
     if (!file) return;
     img.dataset[seen] = src;
-    // Still this picture: its address is the file's, or the decoded picture shown for it.
     const still = () => this.active && [src, this.shownFor.get(img)].includes(img.getAttribute('src') ?? '');
     const show: Show = u => { if (!still()) return false; this.shownFor.set(img, u); img.src = u; return img.isConnected; };
-    void (failed ? Promise.resolve(false) : this.hasNative()).then(native => {
-      if (native || !still() || img.dataset.jxlDecoding === src) return;
-      img.dataset.jxlDecoding = src;
-      return this.decodedUrl(file, show).then(u => { if (u) show(u); });
-    }).catch(() => undefined);
+    img.dataset.jxlDecoding = src;
+    const target = failed ? this.decodedUrl(file, show) : this.url(file, show);
+    void target.then(u => {
+      if (u && u !== this.app.vault.getResourcePath(file)) show(u);
+    }).catch(() => undefined).finally(() => {
+      if (img.dataset.jxlDecoding === src) delete img.dataset.jxlDecoding;
+    });
   }
-
-  // ---- converting what is there ----
 
   private async convertNote(note: TFile) {
     const seen = new Set<string>();
@@ -664,7 +702,7 @@ export default class JxlPlugin extends Plugin {
     const links = this.app.metadataCache.resolvedLinks[note.path] ?? {};
     for (const p of Object.keys(links)) add(this.app.vault.getFileByPath(p));
     const view = this.app.workspace.getActiveViewOfType(MarkdownView);
-    const text = view?.file?.path === note.path
+    const text = view?.file?.path === note.path && view.editor
       ? view.editor.getValue()
       : await (typeof this.app.vault.cachedRead === 'function' ? this.app.vault.cachedRead(note) : this.app.vault.read(note)).catch(() => '');
     if (text) {
@@ -676,10 +714,11 @@ export default class JxlPlugin extends Plugin {
 
   private jxlJob(): Job {
     const {quality, exactScreenshots, look, removeOriginals} = this.settings;
+    const effort = effortOf(this.settings.effort, STILL_EFFORT);
     return {
       destExt: 'jxl', removeOriginals,
       transform: async (b, ext, signal) => {
-        const r = await this.engine.convert(b, ext, {mode: look, quality, exactScreenshots, maxPixels: maxPixels()}, signal);
+        const r = await this.engine.convert(b, ext, {mode: look, quality, effort, exactScreenshots, maxPixels: maxPixels()}, signal);
         return r.bytes ? {bytes: r.bytes, kept: r.kept} : {bytes: null, reason: r.reason ?? 'Not converted.'};
       },
       verify: (src, ext, out, kept) => this.engine.verifyJxl(src, ext, out, (kept ?? 'lossy') as 'pixels'),
@@ -709,13 +748,9 @@ export default class JxlPlugin extends Plugin {
 
   private running: AbortController | null = null;
 
-  /**
-   * Runs a planned batch in the background. Progress is a notice, where Obsidian shows background work, never a modal:
-   * the person keeps typing, and each note changes in one atomic step (`vault.process`), so what they type stays.
-   * Clicking a notice dismisses it in Obsidian; the run goes on, and the "Cancel the conversion" command still reaches it.
-   */
   private videoJob(fileName: string, choice: VideoTrimChoice): Job {
     const {quality} = this.settings;
+    const effort = effortOf(this.settings.effort, EFFORT);
     const reader = createMediabunnyReader(Mediabunny);
     let expected = {width: choice.width, height: choice.height, frames: 1};
     return {
@@ -740,7 +775,7 @@ export default class JxlPlugin extends Plugin {
         expected = {width: read.width, height: read.height, frames: read.frames.length};
         const r = await this.engine.encodeVideo(
           {width: read.width, height: read.height, loops: 0, frames: read.frames},
-          {quality, maxPixels: maxPixels()},
+          {quality, effort, maxPixels: maxPixels()},
           signal,
         );
         read.frames.length = 0;
@@ -782,19 +817,33 @@ export default class JxlPlugin extends Plugin {
   private startJobRun(jobToRun: Job, planned: ReturnType<typeof plan>) {
     if (!this.active) return;
     const controller = new AbortController();
+    const multi = planned.length > 1;
+    let notice: Notice;
+    let text: HTMLElement;
+    let bar: HTMLProgressElement;
+    try {
+      const box = activeDocument.createDocumentFragment();
+      const wrap = box.createDiv({cls: 'jxl-progress-notice'});
+      const top = wrap.createDiv({cls: 'jxl-progress-top'});
+      text = top.createSpan({text: `Converting 1 of ${planned.length}`});
+      const cancel = top.createEl('button', {cls: 'jxl-cancel', text: 'Cancel'});
+      bar = wrap.createEl('progress', {cls: 'jxl-progress', attr: multi ? {max: String(planned.length), value: '0'} : {max: '1'}});
+      cancel.addEventListener('click', e => { e.stopPropagation(); controller.abort(); if (this.active) text.textContent = 'Canceling…'; });
+      notice = new Notice(box, 0);
+    } catch (e) {
+      this.running = null;
+      throw e;
+    }
     this.running = controller;
-    const box = activeDocument.createDocumentFragment();
-    const wrap = box.createDiv({cls: 'jxl-progress-notice'});
-    const top = wrap.createDiv({cls: 'jxl-progress-top'});
-    const text = top.createSpan({text: `Converting 1 of ${planned.length}`});
-    const cancel = top.createEl('button', {cls: 'jxl-cancel', text: 'Cancel'});
-    const bar = wrap.createEl('progress', {cls: 'jxl-progress', attr: {max: String(planned.length), value: '0'}});
-    cancel.addEventListener('click', e => { e.stopPropagation(); controller.abort(); if (this.active) text.textContent = 'Canceling…'; });
-    const notice = new Notice(box, 0);
     void (async () => {
       let results: Outcome[];
       try {
-        results = await runBatch(this.port, jobToRun, planned, controller.signal, (i) => { if (!controller.signal.aborted) { text.textContent = `Converting ${i + 1} of ${planned.length}`; bar.value = i; } });
+        results = await runBatch(this.port, jobToRun, planned, controller.signal, (i) => {
+          if (!controller.signal.aborted) {
+            text.textContent = `Converting ${i + 1} of ${planned.length}`;
+            if (multi) bar.value = i;
+          }
+        });
       } finally {
         this.running = null;
         notice.hide();
@@ -830,13 +879,8 @@ export default class JxlPlugin extends Plugin {
     new Notice(out.left.length ? `Undid ${pictures(out.undone)}. ${out.left.length} left as they are: ${out.left[0].reason}` : `Undid ${pictures(out.undone)}.`, 10000);
   }
 
-  // ---- converting on the way in ----
-
-  // Drops: this listens to Obsidian's `editor-drop`, which carries `dataTransfer.files`. A file dragged from a Linux file manager (Thunar, seen in
-  // Obsidian 1.15.0) never reached it: the host did not deliver the drop to plug-ins, so only paste and drops from inside Obsidian work there.
   private paste(evt: ClipboardEvent | DragEvent, list: FileList | null | undefined, editor: Editor, info: MarkdownView | MarkdownFileInfo) {
     if (!this.active || !this.settings.convertOnImport || evt.defaultPrevented || !list?.length) return;
-    // A file dragged from the file manager can arrive without a type: its name says what it is.
     const files = [...list].filter(f => imageKind(f) !== null);
     if (!files.length || files.length !== list.length) return;
     evt.preventDefault();
@@ -847,7 +891,6 @@ export default class JxlPlugin extends Plugin {
     if (!this.active) return;
     const links: string[] = [];
     const notes: string[] = [];
-    // A large picture takes a while: say so, and take the notice away when it is done.
     const working = new Notice(files.length > 1 ? `Converting ${files.length} pictures…` : 'Converting…', 0);
     try {
     for (const f of files) {
@@ -865,9 +908,10 @@ export default class JxlPlugin extends Plugin {
     const input = new Uint8Array(await f.arrayBuffer());
     this.lifetime.signal.throwIfAborted();
     const ext = imageKind(f)!;
-    const base = f.name && !/^image\.\w+$/.test(f.name) ? split(f.name).base : `Pasted image ${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}`;
-    const out = await this.engine.convert(input, ext, {mode: this.settings.look, quality: this.settings.quality, exactScreenshots: this.settings.exactScreenshots, maxPixels: maxPixels()});
-    // The pasted picture is the only copy: the converted file is used only after it is read back and checked against it.
+    const d = new Date(), p2 = (n: number) => String(n).padStart(2, '0');
+    const base = f.name && !/^image\.\w+$/.test(f.name) ? split(f.name).base : `Pasted image ${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
+    const effort = effortOf(this.settings.effort, STILL_EFFORT);
+    const out = await this.engine.convert(input, ext, {mode: this.settings.look, quality: this.settings.quality, effort, exactScreenshots: this.settings.exactScreenshots, maxPixels: maxPixels()});
     let bytes: Uint8Array = input, outExt = ext, note = '';
     if (out.bytes) {
       const check = await this.engine.verifyJxl(input, ext, out.bytes, out.kept ?? 'lossy');
@@ -885,7 +929,6 @@ export default class JxlPlugin extends Plugin {
   }
 }
 
-/** Plans the whole batch, shows exactly that plan, then runs it with progress and a cancel button. */
 class ConvertModal extends Modal {
   private controller = new AbortController();
   private started = false;
@@ -902,22 +945,35 @@ class ConvertModal extends Modal {
     const {contentEl} = this;
     if (!this.plugin.active || this.controller.signal.aborted) return;
     const {port, engine} = this.plugin;
+    const {look: mode, quality, exactScreenshots} = this.plugin.settings;
+    const lossless = (quality ?? __OBSIDIAN_DEFAULTS__.fidelity.quality) >= 100;
     const all = this.files.map(f => ({path: f.path, size: f.stat.size, mtime: f.stat.mtime}));
-    // Many pictures: one that already has its converted file beside it is not converted again under a new name.
     const {todo, done} = this.files.length > 1 ? pending(port, all, this.kind) : {todo: all, done: 0};
     const items = plan(port, todo, this.kind);
-    let before = 0, after = 0;
+    let before = 0, after = 0, reason = '';
     const rows: {src: string; dest: string; size: number; look: string}[] = [];
     try {
       for (const it of items) {
         if (!this.plugin.active || this.controller.signal.aborted) return;
-        let look = this.kind === 'jxl' ? '' : '', guess = 1;
+        let look = '', guess = 1;
         if (this.kind === 'jxl') {
           const a = await engine.analyze(await port.read(it.src.path), split(it.src.path).ext, this.controller.signal).catch(() => null);
           if (!this.plugin.active || this.controller.signal.aborted) return;
           if (!a) continue;
-          look = a.kind === 'still' ? a.look : a.kind;
-          guess = a.kind === 'jpeg' ? KEEPS.jpeg : a.kind === 'gif' ? KEEPS.gif : a.kind === 'lossy-webp' ? 1 : a.look === 'photo' ? KEEPS['png-photo'] : KEEPS['png-screenshot'];
+          if (a.kind === 'lossy-webp' || a.kind === 'separate-apng') {
+            reason ||= a.kind === 'lossy-webp' ? 'Already saved with loss.' : 'An animation with a separate first picture.';
+            continue;
+          }
+          const eff = mode === 'auto' ? a.look : mode;
+          look = a.kind === 'still' ? eff : a.kind;
+          guess = a.kind === 'jpeg' ? KEEPS.jpeg
+            : a.kind === 'gif' || a.kind === 'animation' ? KEEPS.gif
+            : eff === 'photo' ? KEEPS[lossless ? 'png-photo-lossless' : 'png-photo']
+            : KEEPS[lossless || exactScreenshots ? 'png-screenshot-lossless' : 'png-screenshot'];
+        } else if (this.kind === 'jpg') {
+          const ok = await engine.canRestoreJpeg(await port.read(it.src.path)).catch(() => false);
+          if (!this.plugin.active || this.controller.signal.aborted) return;
+          if (!ok) { reason ||= 'This file does not hold a JPEG.'; continue; }
         }
         before += it.src.size; after += it.src.size * Math.min(1, guess);
         rows.push({src: it.src.path, dest: it.dest, size: it.src.size, look});
@@ -926,8 +982,10 @@ class ConvertModal extends Modal {
     if (!this.plugin.active || this.controller.signal.aborted) return;
     contentEl.empty();
     const head = contentEl.createDiv({cls: 'jxl-summary'});
-    if (!rows.length) head.createDiv({cls: 'jxl-summary-sizes', text: 'No pictures to convert'});
-    else if (this.kind === 'jxl') {
+    if (!rows.length) {
+      head.createDiv({cls: 'jxl-summary-sizes', text: 'No pictures to convert'});
+      if (reason) head.createDiv({cls: 'jxl-summary-caption', text: reason});
+    } else if (this.kind === 'jxl') {
       const sizes = head.createDiv({cls: 'jxl-summary-sizes'});
       sizes.createSpan({text: fmt(before)});
       sizes.createSpan({cls: 'jxl-summary-arrow', text: '→'});
@@ -970,15 +1028,32 @@ class ConvertModal extends Modal {
   onClose() { if (!this.started) this.controller.abort(); this.contentEl.empty(); }
 }
 
-// The Video Shrinker plugin, linked from settings: it makes videos smaller the way this makes pictures smaller.
 const VIDEO_SHRINKER = 'obsidian://show-plugin?id=video-shrinker';
+
+class SlowEffortModal extends Modal {
+  private confirmed = false;
+  constructor(app: App, private finish: (ok: boolean) => void) { super(app); }
+  onOpen() {
+    this.setTitle(`Effort ${STILL_EFFORT.slow}`);
+    this.contentEl.createEl('p', {text: SLOW_WORDS});
+    const buttons = this.contentEl.createDiv({cls: 'modal-button-container'});
+    new ButtonComponent(buttons).setButtonText('Cancel').onClick(() => this.close());
+    new ButtonComponent(buttons).setButtonText(`Use effort ${STILL_EFFORT.slow}`).setCta().onClick(() => {
+      this.confirmed = true;
+      this.close();
+    });
+  }
+  onClose() {
+    this.contentEl.empty();
+    this.finish(this.confirmed);
+  }
+}
 
 class JxlSettingTab extends PluginSettingTab {
   private feedbackKind = 'bug';
   private feedbackText = '';
   constructor(app: App, private plugin: JxlPlugin) { super(app, plugin); }
 
-  // Obsidian's own settings, declared so Obsidian draws them and its settings search finds them.
   getSettingDefinitions(): SettingDefinitionItem[] {
     return [
       {type: 'group', items: [
@@ -988,7 +1063,6 @@ class JxlSettingTab extends PluginSettingTab {
           aliases: ['trash', 'delete'], control: {type: 'toggle', key: 'removeOriginals'}},
         {name: 'Quality', desc: 'For every picture. Text in pictures is always kept exact. JPEG files are kept exactly and can be restored.',
           control: {type: 'dropdown', key: 'quality', options: {'90': 'High', '95': 'Very high', '100': 'Lossless'}}},
-        // Quality's sub-setting: indented, no divider.
         {name: 'Screenshots and diagrams stay lossless with any quality level selected.', aliases: ['lossless', 'screenshot', 'exact'],
           render: setting => {
             setting.setName('Screenshots and diagrams stay lossless with any quality level selected.');
@@ -997,6 +1071,68 @@ class JxlSettingTab extends PluginSettingTab {
               this.plugin.settings.exactScreenshots = v;
               await this.plugin.saveSettings();
             }));
+          }},
+        {name: 'Effort', aliases: ['fast', 'small'],
+          render: setting => {
+            setting.setName('Effort');
+            setting.settingEl.addClass('jxl-effort');
+            let current = effortOf(this.plugin.settings.effort, STILL_EFFORT);
+            let asking = false;
+            const span = STILL_EFFORT.max - STILL_EFFORT.min;
+            const pct = (n: number) => `${((n - STILL_EFFORT.min) / span) * 100}%`;
+            setting.addSlider(s => {
+              s.setLimits(STILL_EFFORT.min, STILL_EFFORT.max, 1);
+              s.setInstant(false);
+              s.setValue(current);
+              const el = s.sliderEl;
+              el.addClass('jxl-effort-slider');
+              el.setAttribute('aria-label', 'Effort');
+              el.style.setProperty('--jxl-effort-long', pct(STILL_EFFORT.long - 1));
+              el.style.setProperty('--jxl-effort-slow', pct(STILL_EFFORT.slow - 1));
+              const end = (text: string) => {
+                const label = el.ownerDocument.createElement('span');
+                label.className = 'jxl-effort-end';
+                label.textContent = text;
+                return label;
+              };
+              el.before(end('Fast'));
+              el.after(end('Small'));
+              const paint = (n: number) => {
+                el.style.setProperty('--jxl-effort-pct', pct(n));
+                setting.settingEl.classList.toggle('jxl-effort--long', n === STILL_EFFORT.long);
+                setting.settingEl.classList.toggle('jxl-effort--slow', n === STILL_EFFORT.slow);
+                el.setAttribute('aria-valuetext', `Effort ${n}`);
+              };
+              paint(current);
+              el.addEventListener('input', () => paint(effortOf(el.value, STILL_EFFORT)));
+              s.onChange(async raw => {
+                const chosen = effortOf(raw, STILL_EFFORT);
+                paint(chosen);
+                if (chosen === current) return;
+                if (chosen === STILL_EFFORT.slow) {
+                  if (asking) return;
+                  asking = true;
+                  const yes = await new Promise<boolean>(resolve => new SlowEffortModal(this.app, resolve).open());
+                  asking = false;
+                  if (!this.plugin.active) return;
+                  if (!yes) {
+                    s.setValue(current);
+                    paint(current);
+                    return;
+                  }
+                }
+                current = chosen;
+                this.plugin.settings.effort = chosen;
+                await this.plugin.saveSettings();
+              });
+            });
+          }},
+        {name: 'You can test effort level and quality settings on rapier.website/jxl', aliases: ['test', 'try'],
+          render: setting => {
+            setting.settingEl.addClass('jxl-sub-setting', 'jxl-effort-note');
+            setting.setName('');
+            setting.descEl.appendText('You can test effort level and quality settings on ');
+            setting.descEl.createEl('a', {text: 'rapier.website/jxl', href: 'https://rapier.website/jxl'});
           }},
         {name: 'Treat pictures as', desc: 'Automatic looks at the colors in each picture.',
           control: {type: 'dropdown', key: 'look', options: {auto: 'Automatic', screenshot: 'Screenshots', photo: 'Photographs'}}},
@@ -1010,15 +1146,22 @@ class JxlSettingTab extends PluginSettingTab {
       ]},
       {type: 'group', heading: W.title, items: [
         {name: W.ask, control: {type: 'dropdown', key: 'feedbackKind', options: {bug: W.bug, idea: W.idea, other: W.other}}},
-        {name: 'Message', control: {type: 'textarea', key: 'feedbackText', placeholder: W.hint, rows: 4}},
-        {name: W.report, desc: W.help, action: () => {
-          try { window.open(reportLink(this.feedbackKind, this.feedbackText, this.plugin.manifest.version)); } catch (e) { new Notice(message(e)); }
+        {name: 'Message', render: setting => {
+          setting.setName('Message').addTextArea(t => {
+            t.inputEl.addClass('jxl-feedback-text');
+            t.inputEl.rows = 4;
+            t.setPlaceholder(W.hint).setValue(this.feedbackText).onChange(v => { void this.setControlValue('feedbackText', v); });
+          });
+        }},
+        {name: W.report, desc: W.help, render: setting => {
+          setting.setName(W.report).setDesc(W.help).addButton(b => b.setButtonText(W.report).onClick(() => {
+            try { window.open(reportLink(this.feedbackKind, this.feedbackText, this.plugin.manifest.version)); } catch (e) { new Notice(message(e)); }
+          }));
         }},
       ]},
     ];
   }
 
-  // Feedback is never stored: its kind and words live only while settings are open.
   getControlValue(key: string): unknown {
     if (key === 'feedbackKind') return this.feedbackKind;
     if (key === 'feedbackText') return this.feedbackText;
