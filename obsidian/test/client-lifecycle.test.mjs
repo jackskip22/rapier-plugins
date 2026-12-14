@@ -25,6 +25,7 @@ before(async () => {
     for (const file of ['build.mjs', 'build-config.mjs']) await cp(join(here, file), join(scratch, file));
     await mkdir(join(scratch, 'node_modules'));
     await symlink(resolve(process.env.JXL_PACKAGE || join(here, 'node_modules/jpegxl')), join(scratch, 'node_modules/jpegxl'), 'dir');
+    await symlink(join(here, 'node_modules/libheif-js'), join(scratch, 'node_modules/libheif-js'), 'dir');
     await symlink(dirname(require.resolve((process.env.ESBUILD || 'esbuild') + '/package.json')), join(scratch, 'node_modules/esbuild'), 'dir');
     const built = spawnSync(process.execPath, ['build.mjs'], {
       cwd: scratch,
@@ -140,14 +141,14 @@ function host(imageDecoder, customDate) {
   state.failNoteProcess = new Set();
   state.saveData = async d => { state.savedData = d; };
   const normalizePath = p => String(p ?? '').replace(/[\\/]+/g, '/').replace(/^\/|\/$/g, '');
-  const putVaultFile = (rawPath, content, mtime = 1) => {
+  const putVaultFile = (rawPath, content, mtime = 1, ctime = 1) => {
     const path = normalizePath(rawPath);
     const name = path.split('/').pop();
     const dot = name.lastIndexOf('.');
     const extension = dot > 0 ? name.slice(dot + 1) : '';
     const basename = dot > 0 ? name.slice(0, dot) : name;
     const raw = typeof content === 'string' ? new TextEncoder().encode(content) : new Uint8Array(content);
-    const f = Object.assign(new state.obsidian.TFile(), {path, name, extension, basename, stat: {size: raw.byteLength, mtime, ctime: 1}, _bytes: raw});
+    const f = Object.assign(new state.obsidian.TFile(), {path, name, extension, basename, stat: {size: raw.byteLength, mtime, ctime}, _bytes: raw});
     state.vaultFiles.set(path, f);
     if (typeof content === 'string' || extension === 'md' || extension === 'canvas' || extension === 'base') {
       state.vaultText.set(path, typeof content === 'string' ? content : new TextDecoder().decode(raw));
@@ -192,12 +193,17 @@ function host(imageDecoder, customDate) {
       },
       adapter: {getResourcePath: p => 'vault:/' + p},
       getResourcePath(file) { state.resourcePaths++; return 'vault:' + file.path; },
-      async createBinary(path, buf) {
+      async createBinary(path, buf, opts) {
         state.writes++;
         const clean = normalizePath(path);
         if (state.vaultFiles.has(clean)) throw new Error('File already exists: ' + clean);
         if (buf instanceof ArrayBuffer || ArrayBuffer.isView(buf)) {
-          return putVaultFile(clean, buf instanceof ArrayBuffer ? new Uint8Array(buf) : new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength));
+          return putVaultFile(
+            clean,
+            buf instanceof ArrayBuffer ? new Uint8Array(buf) : new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength),
+            opts?.mtime ?? 1,
+            opts?.ctime ?? 1,
+          );
         }
         return {path: clean};
       },
@@ -885,6 +891,7 @@ test('JxlSettingTab declares native Obsidian setting groups with no text under c
   const firstItems = groups[0].items;
   assert.deepEqual([...firstItems.map(i => i.name)], [
     'Convert pasted and dropped pictures',
+    'Name after the note',
     'Remove originals',
     'Quality',
     'Screenshots and diagrams stay lossless with any quality level selected.',
@@ -892,7 +899,7 @@ test('JxlSettingTab declares native Obsidian setting groups with no text under c
     'You can test effort level and quality settings on rapier.website/jxl',
     'Treat pictures as',
   ]);
-  assert.deepEqual(JSON.parse(JSON.stringify(firstItems[2].control)), {
+  assert.deepEqual(JSON.parse(JSON.stringify(firstItems[3].control)), {
     type: 'dropdown',
     key: 'quality',
     options: {'90': 'High', '95': 'Very high', '100': 'Lossless'},
@@ -913,7 +920,7 @@ test('JxlSettingTab declares native Obsidian setting groups with no text under c
       return this;
     },
   };
-  firstItems[3].render(fakeSetting);
+  firstItems[4].render(fakeSetting);
   assert.deepEqual(classes, ['jxl-sub-setting']);
   assert.equal(toggleVal, false);
   await toggleChange(true);
@@ -1299,4 +1306,121 @@ test('pasted unnamed clipboard picture uses local clock timestamp rather than UT
   h.state.workers.at(-1).reply({ok: true});
   await importing;
   assert.equal(written, 'Pasted image 20261214223509.jxl');
+});
+
+test('Name after the note names a pasted picture after its note, keeps a named picture\'s name, and is off by default', async t => {
+  const h = host(); t.after(h.unload);
+  await h.plugin.onload();
+  assert.equal(h.plugin.settings.nameAfterNote, false);
+  h.plugin.settings.nameAfterNote = true;
+  let written = '';
+  h.state.attachmentPath = async name => { written = name; return name; };
+  const save = async (name, type, notePath) => {
+    const importing = h.plugin.importAll([{name, type, arrayBuffer: async () => bytes().buffer}], {replaceRange() {}}, {line: 0, ch: 0}, notePath);
+    while ((h.state.workers.at(-1)?.messages.length ?? 0) === 0) await turn();
+    h.state.workers.at(-1).reply({bytes: bytes(), kept: 'pixels'});
+    while ((h.state.workers.at(-1)?.messages.length ?? 0) === 0) await turn();
+    h.state.workers.at(-1).reply({ok: true});
+    await importing;
+    return written;
+  };
+  assert.equal(await save('image.png', 'image/png', 'Notes/Walk in the hills.md'), 'Walk in the hills.jxl');
+  assert.equal(await save('image.png', 'image/png', 'Notes/Plan #2 [draft].md'), 'Plan 2 draft.jxl');
+  assert.equal(await save('Mountain view.png', 'image/png', 'Notes/Walk in the hills.md'), 'Mountain view.jxl');
+});
+
+test('ConvertModal counts .heic and .heif in vault and folder, paste and drop handle .heic with Name after the note and file dates, and Remove originals trashes .heic', async t => {
+  const h = host(); t.after(h.unload);
+  const heicBytes = new Uint8Array(await readFile(join(here, 'test/fixtures/iphone-portrait.heic')));
+  const heifBytes = new Uint8Array(await readFile(join(here, 'test/fixtures/multi-pitm.heic')));
+  const h1 = h.state.putVaultFile('Attachments/IMG_4201.heic', heicBytes, 1720981329000, 1720981000000);
+  const h2 = h.state.putVaultFile('Attachments/clip.heif', heifBytes, 1741000000000, 1740999000000);
+  h.state.putVaultFile('Attachments/shot.png', new Uint8Array([137, 80, 78, 71, 1, 2, 3]));
+  h.state.putVaultFile('Notes/Trip.md', 'See ![[IMG_4201.heic]]');
+  h.state.resolvedLinks = {'Notes/Trip.md': {'Attachments/IMG_4201.heic': 1}};
+  h.state.getFirstLinkpathDest = link => (link.includes('IMG_4201.heic') ? h1 : null);
+  await h.plugin.onload();
+
+  const walkText = el => [el.text ?? '', ...(el.children ?? []).flatMap(walkText)].filter(Boolean);
+
+  const makeMenu = () => {
+    const items = [];
+    return {
+      items,
+      addItem(fn) {
+        const it = {title: '', setTitle(x) { this.title = x; return this; }, setIcon() { return this; }, onClick(cb) { this.cb = cb; return this; }};
+        fn(it); items.push(it);
+      },
+    };
+  };
+  const singleMenu = makeMenu();
+  h.state.workspaceEvents['file-menu'](singleMenu, h1);
+  assert.ok(singleMenu.items.some(i => i.title === 'Convert to JPEG XL'));
+
+  const folderMenu = makeMenu();
+  h.state.workspaceEvents['file-menu'](folderMenu, new h.state.obsidian.TFolder('Attachments'));
+  const folderItem = folderMenu.items.find(i => i.title === 'Convert pictures in folder');
+  assert.ok(folderItem);
+  folderItem.cb();
+  const modal = h.state.modals.at(-1);
+  assert.deepEqual([...modal.files.map(f => f.path)].sort(), ['Attachments/IMG_4201.heic', 'Attachments/clip.heif', 'Attachments/shot.png']);
+  for (let k = 0; k < 3; k++) {
+    while ((h.state.workers.at(-1)?.messages.length ?? 0) === 0) await turn();
+    const w = h.state.workers.at(-1);
+    const ext = w.messages[0].args[1];
+    w.reply(ext === 'heic' || ext === 'heif' ? {kind: 'heic', look: 'photo', width: 0, height: 0} : {kind: 'still', look: 'photo', width: 320, height: 240});
+  }
+  for (let i = 0; i < 20; i++) await turn();
+  const modalTexts = walkText(modal.contentEl);
+  assert.ok(modalTexts.some(x => x.includes('3 pictures')));
+  assert.ok(modalTexts.includes('IMG_4201.jxl'));
+  assert.ok(modalTexts.includes('clip.jxl'));
+  assert.ok(modalTexts.includes('Convert 3 pictures'));
+  modal.close();
+
+  h.plugin.settings.convertOnImport = true;
+  h.plugin.settings.nameAfterNote = true;
+  const inserted = [];
+  const editor = {getCursor: () => ({line: 0, ch: 0}), replaceRange: txt => { inserted.push(txt); }};
+
+  let prevented = false;
+  const dropFile = {name: 'IMG_5500.HEIC', type: '', lastModified: 1720981329000, arrayBuffer: async () => heicBytes.buffer.slice(heicBytes.byteOffset, heicBytes.byteOffset + heicBytes.byteLength)};
+  h.state.workspaceEvents['editor-drop']({defaultPrevented: false, preventDefault() { prevented = true; }, dataTransfer: {files: [dropFile]}}, editor, {file: {path: 'Notes/Trip.md'}});
+  assert.equal(prevented, true);
+  while ((h.state.workers.at(-1)?.messages.length ?? 0) === 0) await turn();
+  assert.equal(h.state.workers.at(-1).messages[0].op, 'convert');
+  assert.equal(h.state.workers.at(-1).messages[0].args[1], 'heic');
+  h.state.workers.at(-1).reply({bytes: new Uint8Array([0xff, 0x0a, 1, 2]), kept: 'lossy'});
+  while ((h.state.workers.at(-1)?.messages.length ?? 0) === 0) await turn();
+  assert.equal(h.state.workers.at(-1).messages[0].op, 'verifyJxl');
+  h.state.workers.at(-1).reply({ok: true});
+  for (let i = 0; i < 30 && inserted.length < 1; i++) await turn();
+  assert.equal(inserted[0], '![[IMG_5500.jxl]]');
+  assert.equal(h.state.vaultFiles.get('IMG_5500.jxl')?.stat.mtime, 1720981329000);
+
+  let pastePrevented = false;
+  const pasteFile = {name: 'image.heic', type: 'image/heic', lastModified: 1730000000000, arrayBuffer: async () => heicBytes.buffer.slice(heicBytes.byteOffset, heicBytes.byteOffset + heicBytes.byteLength)};
+  h.state.workspaceEvents['editor-paste']({defaultPrevented: false, preventDefault() { pastePrevented = true; }, clipboardData: {files: [pasteFile]}}, editor, {file: {path: 'Notes/Trip to Kyoto.md'}});
+  assert.equal(pastePrevented, true);
+  while ((h.state.workers.at(-1)?.messages.length ?? 0) === 0) await turn();
+  assert.equal(h.state.workers.at(-1).messages[0].args[1], 'heic');
+  h.state.workers.at(-1).reply({bytes: new Uint8Array([0xff, 0x0a, 3, 4]), kept: 'lossy'});
+  while ((h.state.workers.at(-1)?.messages.length ?? 0) === 0) await turn();
+  h.state.workers.at(-1).reply({ok: true});
+  for (let i = 0; i < 30 && inserted.length < 2; i++) await turn();
+  assert.equal(inserted[1], '![[Trip to Kyoto.jxl]]');
+  assert.equal(h.state.vaultFiles.get('Trip to Kyoto.jxl')?.stat.mtime, 1730000000000);
+
+  h.plugin.settings.removeOriginals = true;
+  h.plugin.startRun('jxl', [{src: {path: h1.path, size: h1.stat.size, mtime: h1.stat.mtime}, dest: 'Attachments/IMG_4201.jxl'}]);
+  while ((h.state.workers.at(-1)?.messages.length ?? 0) === 0) await turn();
+  h.state.workers.at(-1).reply({bytes: new Uint8Array([0xff, 0x0a, 5, 6]), kept: 'lossy'});
+  while ((h.state.workers.at(-1)?.messages.length ?? 0) === 0) await turn();
+  h.state.workers.at(-1).reply({ok: true});
+  for (let i = 0; i < 100 && h.plugin.running; i++) await new Promise(r => setTimeout(r, 5));
+  assert.equal(h.state.vaultText.get('Notes/Trip.md'), 'See ![[IMG_4201.jxl]]');
+  assert.equal(h.state.vaultFiles.get('Attachments/IMG_4201.jxl')?.stat.mtime, 1720981329000);
+  assert.equal(h.state.vaultFiles.get('Attachments/IMG_4201.jxl')?.stat.ctime, 1720981000000);
+  assert.ok(h.state.trashed.includes('Attachments/IMG_4201.heic'));
+  assert.equal(h2.extension, 'heif');
 });

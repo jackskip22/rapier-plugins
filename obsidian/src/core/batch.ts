@@ -3,13 +3,13 @@ import {join, planBatch, split, type Candidate, type Planned} from './plan.js';
 import type {Check} from './engine.js';
 import {sha256} from './hash.js';
 
-export interface Stat {size: number; mtime: number}
+export interface Stat {size: number; mtime: number; ctime?: number}
 
 export interface BatchPort {
   exists(path: string): boolean;
   stat(path: string): Stat | null;
   read(path: string): Promise<Uint8Array>;
-  create(path: string, bytes: Uint8Array): Promise<void>;
+  create(path: string, bytes: Uint8Array, dates?: {ctime?: number; mtime?: number}): Promise<void>;
   noteReferrers(path: string): string[] | Promise<string[]>;
   otherReferrers(path: string): string[] | Promise<string[]>;
   processNote(path: string, change: (text: string) => string): Promise<void>;
@@ -79,7 +79,8 @@ async function convertOne(port: BatchPort, job: Job, item: Planned, signal?: Abo
   if (!out.bytes) return skip(out.reason);
   if (signal?.aborted) return skip('Canceled.');
   if (port.exists(dest)) return skip('A file appeared where the new picture goes.');
-  try { await port.create(dest, out.bytes); } catch { return skip('A file appeared where the new picture goes.'); }
+  const dates = before.ctime || before.mtime ? {ctime: before.ctime, mtime: before.mtime} : undefined;
+  try { await port.create(dest, out.bytes, dates); } catch { return skip('A file appeared where the new picture goes.'); }
   const destSha = await sha256(out.bytes);
   const fail = async (reason: string): Promise<Outcome> => {
     const now = await port.read(dest).catch(() => null);

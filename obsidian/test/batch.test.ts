@@ -1,4 +1,3 @@
-import {countLinks, rewriteLinks} from '../src/core/links.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -423,4 +422,38 @@ test('mid-batch stop while verify is in flight removes the unverified .jxl file 
   assert.equal(v.exists('pics/b.jpg'), false);
   assert.equal(v.exists('pics/b.jxl'), true);
   assert.equal(v.notes.get('n.md'), 'one ![[a.jxl|300]] two ![x](pics/a.jxl) three ![[b.jxl]]');
+});
+
+test('HEIC and HEIF batch conversion verifies, updates links, keeps file dates, and Remove originals trashes originals', async () => {
+  const v = new FakeVault();
+  v.add('pics/IMG_4201.heic', fx('iphone-portrait.heic'), 1720981329000, 1720981000000);
+  v.add('pics/gallery.heif', fx('multi-pitm.heic'), 1741000000000, 1740999000000);
+  v.notes.set('n.md', 'portrait ![[IMG_4201.heic|300]] and ![gal](pics/gallery.heif)');
+
+  const res = await runBatch(v, job(true), plan(v, [cand(v, 'pics/IMG_4201.heic'), cand(v, 'pics/gallery.heif')], 'jxl'), never);
+  assert.deepEqual(res.map(r => r.status), ['done', 'done']);
+  assert.equal(v.notes.get('n.md'), 'portrait ![[IMG_4201.jxl|300]] and ![gal](pics/gallery.jxl)');
+  assert.equal(v.exists('pics/IMG_4201.jxl'), true);
+  assert.equal(v.exists('pics/gallery.jxl'), true);
+  assert.equal(v.stat('pics/IMG_4201.jxl')?.mtime, 1720981329000);
+  assert.equal(v.stat('pics/IMG_4201.jxl')?.ctime, 1720981000000);
+  assert.equal(v.stat('pics/gallery.jxl')?.mtime, 1741000000000);
+  assert.equal(v.stat('pics/gallery.jxl')?.ctime, 1740999000000);
+  assert.equal(v.exists('pics/IMG_4201.heic'), false);
+  assert.equal(v.exists('pics/gallery.heif'), false);
+  assert.deepEqual([...v.trashed].sort(), ['pics/IMG_4201.heic', 'pics/gallery.heif']);
+  const jxlText = new TextDecoder('latin1').decode(v.files.get('pics/IMG_4201.jxl')!.bytes);
+  assert.ok(jxlText.includes('iPhone 16 Pro'));
+  assert.ok(jxlText.includes('2026:03:22 14:05:11'));
+
+  const v2 = new FakeVault();
+  v2.add('pics/keep.heic', fx('iphone-p3-exif.heic'), 1720981329000);
+  v2.notes.set('n.md', '![[keep.heic]]');
+  const res2 = await runBatch(v2, job(false), plan(v2, [cand(v2, 'pics/keep.heic')], 'jxl'), never);
+  assert.equal(res2[0].status, 'done');
+  assert.equal(v2.notes.get('n.md'), '![[keep.jxl]]');
+  const undone = await undoRun(v2, journalOf(res2), async () => null);
+  assert.equal(undone.undone, 1);
+  assert.equal(v2.notes.get('n.md'), '![[keep.heic]]');
+  assert.deepEqual(v2.trashed, ['pics/keep.jxl']);
 });

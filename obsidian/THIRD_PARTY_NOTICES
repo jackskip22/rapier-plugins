@@ -80,3 +80,16 @@ This Source Code Form is subject to the terms of the Mozilla Public
 License, v. 2.0. If a copy of the MPL was not distributed with this
 file, You can obtain one at https://mozilla.org/MPL/2.0/.
 Its source code is at https://github.com/Vanilagy/mediabunny.
+
+libheif / libheif-js 1.23.7 (LGPL-3.0-or-later, bundled into main.js to decode HEIC and HEIF pictures)
+
+Copyright (c) 2017-2026 Struktur AG and contributors.
+Licensed under the GNU Lesser General Public License v3.0 or later (LGPL-3.0-or-later).
+Upstream source: https://github.com/strukturag/libheif/tree/v1.23.7
+npm distribution: https://www.npmjs.com/package/libheif-js/v/1.23.7
+
+libde265 1.0.15 (LGPL-3.0-or-later, HEVC / H.265 decoder linked into libheif-js WebAssembly)
+
+Copyright (c) 2013-2024 Struktur AG, Dirk Farin <farin@struktur.de>, and contributors.
+Licensed under the GNU Lesser General Public License v3.0 or later (LGPL-3.0-or-later).
+Upstream source: https://github.com/strukturag/libde265

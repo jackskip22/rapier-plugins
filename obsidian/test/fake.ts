@@ -1,7 +1,7 @@
 import type {BatchPort, Stat} from '../src/core/batch.js';
 
 export class FakeVault implements BatchPort {
-  files = new Map<string, {bytes: Uint8Array; mtime: number}>();
+  files = new Map<string, {bytes: Uint8Array; mtime: number; ctime?: number}>();
   notes = new Map<string, string>();
   others = new Map<string, string[]>();
   trashed: string[] = [];
@@ -10,12 +10,12 @@ export class FakeVault implements BatchPort {
   failProcess = false;
   failTrash = false;
 
-  add(path: string, bytes: Uint8Array) { this.files.set(path, {bytes, mtime: this.clock++}); }
+  add(path: string, bytes: Uint8Array, mtime?: number, ctime?: number) { this.files.set(path, {bytes, mtime: mtime ?? this.clock++, ctime}); }
   touch(path: string, bytes: Uint8Array) { this.files.set(path, {bytes, mtime: this.clock++}); }
   exists(p: string) { return this.files.has(p) || this.notes.has(p); }
-  stat(p: string): Stat | null { const f = this.files.get(p); return f ? {size: f.bytes.length, mtime: f.mtime} : null; }
+  stat(p: string): Stat | null { const f = this.files.get(p); return f ? {size: f.bytes.length, mtime: f.mtime, ctime: f.ctime} : null; }
   async read(p: string) { const f = this.files.get(p); if (!f) throw new Error('missing ' + p); const b = f.bytes; this.hooks.afterRead?.(p); return b; }
-  async create(p: string, b: Uint8Array) { this.hooks.beforeCreate?.(p); if (this.exists(p)) throw new Error('exists'); this.add(p, b); }
+  async create(p: string, b: Uint8Array, dates?: {ctime?: number; mtime?: number}) { this.hooks.beforeCreate?.(p); if (this.exists(p)) throw new Error('exists'); this.add(p, b, dates?.mtime, dates?.ctime); }
   noteReferrers(p: string) { const name = p.split('/').pop()!; return [...this.notes].filter(([, t]) => t.includes(name)).map(([k]) => k); }
   otherReferrers(p: string) { return this.others.get(p) ?? []; }
   async processNote(n: string, change: (t: string) => string) {

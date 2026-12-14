@@ -5,9 +5,13 @@ export function bytes(n: number): string {
   return `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
 }
 export const pictures = (n: number) => `${n} picture${n === 1 ? '' : 's'}`;
-export const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif'];
+export const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'heic', 'heif'];
 export const VIDEO_EXTENSIONS = ['mp4', 'mov', 'webm', 'mkv'];
 export const isVideoExt = (ext: string): boolean => VIDEO_EXTENSIONS.includes(ext.toLowerCase());
+export const MAX_PIXELS = 64_000_000;
+export const maxPixelsFor = (mobile: boolean): number => (mobile ? 24_000_000 : MAX_PIXELS);
+export const ANIMATION_KEEP_BYTES = 64 * 1024 * 1024;
+export const ANIMATION_KEEP_BYTES_MOBILE = 32 * 1024 * 1024;
 
 export function jxlSize(b: Uint8Array): {width: number; height: number} | null {
   let cs: Uint8Array | null = null;

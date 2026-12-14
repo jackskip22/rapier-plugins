@@ -5,7 +5,11 @@ import {decode} from 'jpegxl/decode';
 import {header} from 'jpegxl/metadata';
 import {EFFORT, STILL_EFFORT, effortOf} from '../../jxl/choices.mjs';
 import {classify, type Look} from './classify.js';
+import {ANIMATION_KEEP_BYTES, ANIMATION_KEEP_BYTES_MOBILE, MAX_PIXELS, maxPixelsFor} from './format.js';
+import {carryHeicMetadata, decodeHeic, isHeic} from './heic.js';
 import {ApngBuilder, decodeApng, type AnimatedFrame, decodePng, encodePng, hasActl, isApng, isPng, type Animated, type Raster} from './png.js';
+
+export {ANIMATION_KEEP_BYTES, ANIMATION_KEEP_BYTES_MOBILE, MAX_PIXELS, maxPixelsFor};
 
 export type Mode = 'auto' | 'screenshot' | 'photo';
 declare const __OBSIDIAN_DEFAULTS__: {effort: number; fidelity: {quality: number}; animation: {effort: number}};
@@ -21,8 +25,6 @@ export interface Converted {
 }
 export type BrowserRaster = (bytes: Uint8Array, ext: string) => Promise<Raster>;
 
-export const MAX_PIXELS = 64_000_000;
-export const maxPixelsFor = (mobile: boolean): number => (mobile ? 24_000_000 : MAX_PIXELS);
 const isJpeg = (b: Uint8Array) => b[0] === 0xff && b[1] === 0xd8;
 const isGif = (b: Uint8Array) => b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46;
 const fourcc = (b: Uint8Array, at: number) => String.fromCharCode(b[at], b[at + 1], b[at + 2], b[at + 3]);
@@ -144,6 +146,23 @@ export async function convert(input: Uint8Array, ext: string, o: ConvertOptions,
       if (r.bytes.length >= input.length) return {bytes: null, reason: 'No smaller.'};
       return {bytes: r.bytes, kept: 'pixels', look: 'screenshot', animated: true};
     }
+    if (isHeic(input, '', 'x.' + ext)) {
+      const px = await decodeHeic(input, cap(o));
+      const look = o.mode !== 'auto' ? o.mode : px.data instanceof Uint8Array ? classify(px.data, px.width, px.height).look : 'photo';
+      const image: Record<string, unknown> = {data: px.data, width: px.width, height: px.height};
+      if (px.bitDepth > 8) image.bitDepth = px.bitDepth;
+      if (px.icc) image.icc = px.icc;
+      else if (px.colorSpace && px.transferFunction) {
+        image.colorSpace = px.colorSpace;
+        image.transferFunction = px.transferFunction;
+      }
+      const quality = o.quality ?? DEFAULTS.fidelity.quality;
+      const effort = o.effort !== undefined ? effortOf(o.effort, STILL_EFFORT) : DEFAULTS.effort;
+      const exact = quality >= 100 || (look === 'screenshot' && (Boolean(o.exactScreenshots) || Boolean(px.icc)));
+      const r = await encodeStill(image as never, {fidelity: exact ? 'exact' : {quality}, effort: effort as MaxEffort});
+      if (!r.bytes) return {bytes: null, reason: r.reason?.message ?? 'Not converted.'};
+      return {bytes: carryHeicMetadata(r.bytes, input), kept: r.kept, look};
+    }
     const px = await raster(input, ext, fallback);
     const pixels = px.width * px.height;
     if (pixels > cap(o)) return {bytes: null, reason: `Too large to convert on this device (${Math.round(pixels / 1e6)} MP).`};
@@ -195,18 +214,16 @@ export function size(jxl: Uint8Array): {width: number; height: number} {
   return {width: h.width, height: h.height};
 }
 
-export async function analyze(input: Uint8Array, ext: string, fallback: BrowserRaster = browserRaster): Promise<{look: Look; width: number; height: number; kind: 'jpeg' | 'gif' | 'animation' | 'still' | 'lossy-webp' | 'separate-apng'}> {
+export async function analyze(input: Uint8Array, ext: string, fallback: BrowserRaster = browserRaster): Promise<{look: Look; width: number; height: number; kind: 'jpeg' | 'gif' | 'animation' | 'still' | 'lossy-webp' | 'separate-apng' | 'heic'}> {
   if (hasActl(input) && !isApng(input)) return {look: 'screenshot', width: 0, height: 0, kind: 'separate-apng'};
   if (isLossyWebp(input)) return {look: 'photo', width: 0, height: 0, kind: 'lossy-webp'};
   if (isApng(input) || isAnimatedWebp(input)) return {look: 'screenshot', width: 0, height: 0, kind: 'animation'};
   if (isJpeg(input)) return {look: 'photo', width: 0, height: 0, kind: 'jpeg'};
   if (isGif(input)) return {look: 'screenshot', width: 0, height: 0, kind: 'gif'};
+  if (isHeic(input, '', 'x.' + ext)) return {look: 'photo', width: 0, height: 0, kind: 'heic'};
   const px = await raster(input, ext, fallback);
   return {look: classify(px.data, px.width, px.height).look, width: px.width, height: px.height, kind: 'still'};
 }
-
-export const ANIMATION_KEEP_BYTES = 64 * 1024 * 1024;
-export const ANIMATION_KEEP_BYTES_MOBILE = 32 * 1024 * 1024;
 
 export function isAnimated(jxl: Uint8Array): boolean {
   try { return !!(header(jxl) as {animation?: unknown}).animation; } catch { return false; }
@@ -265,6 +282,27 @@ export async function verifyJxl(source: Uint8Array, ext: string, jxl: Uint8Array
     }
     if (hasActl(source) && !isApng(source)) return {ok: false, reason: 'The animation has a separate first picture.'};
     if (isApng(source) || isAnimatedWebp(source)) return verifyAnimation(source, ext, jxl, frames);
+    if (isHeic(source, '', 'x.' + ext)) {
+      const src = await decodeHeic(source);
+      if (src.data instanceof Uint16Array) {
+        const d = await decode(jxl, {format: 'uint16'});
+        if (d.width !== src.width || d.height !== src.height) return {ok: false, reason: 'The size did not read back.'};
+        const bits = (header(jxl) as {bitDepth?: {bits?: number}}).bitDepth?.bits ?? 8;
+        if (bits <= 8) return {ok: false, reason: 'The bit depth did not read back.'};
+        if (kept === 'lossy') return {ok: true};
+        const got = new Uint16Array(d.data.buffer, d.data.byteOffset, d.data.byteLength >> 1);
+        if (got.length !== src.data.length) return {ok: false, reason: 'The pixels did not read back the same.'};
+        const maxIn = (1 << src.bitDepth) - 1;
+        for (let i = 0; i < src.data.length; i++) {
+          if (Math.round((src.data[i] * 65535) / maxIn) !== got[i]) return {ok: false, reason: 'The pixels did not read back the same.'};
+        }
+        return {ok: true};
+      }
+      const px = await pixelsOf(jxl);
+      if (px.width !== src.width || px.height !== src.height) return {ok: false, reason: 'The size did not read back.'};
+      if (kept === 'lossy') return {ok: true};
+      return same(px.data, src.data) ? {ok: true} : {ok: false, reason: 'The pixels did not read back the same.'};
+    }
     const src = await raster(source, ext, fallback);
     const px = await pixelsOf(jxl);
     if (px.width !== src.width || px.height !== src.height) return {ok: false, reason: 'The size did not read back.'};

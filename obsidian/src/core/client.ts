@@ -99,7 +99,7 @@ export class Engine {
   }
   analyze(bytes: Uint8Array, ext: string, signal?: AbortSignal) {
     const b = this.copy(bytes);
-    return this.work.call<{look: Look; width: number; height: number; kind: 'jpeg' | 'gif' | 'animation' | 'still' | 'lossy-webp' | 'separate-apng'}>('analyze', [b, ext], [b.buffer], signal);
+    return this.work.call<{look: Look; width: number; height: number; kind: 'jpeg' | 'gif' | 'animation' | 'still' | 'lossy-webp' | 'separate-apng' | 'heic'}>('analyze', [b, ext], [b.buffer], signal);
   }
   toPng(bytes: Uint8Array) { const b = this.copy(bytes); return this.work.call<{bytes: Uint8Array}>('toPng', [b], [b.buffer]); }
   toJpeg(bytes: Uint8Array) { const b = this.copy(bytes); return this.work.call<Uint8Array>('toJpeg', [b], [b.buffer]); }
