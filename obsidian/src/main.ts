@@ -1059,9 +1059,9 @@ class JxlSettingTab extends PluginSettingTab {
       {type: 'group', items: [
         {name: 'Convert pasted and dropped pictures', desc: 'PNG, JPEG, WebP and GIF are saved as JPEG XL.',
           aliases: ['paste', 'drop', 'import'], control: {type: 'toggle', key: 'convertOnImport'}},
-        {name: 'Remove originals', desc: 'After a picture is converted, checked and its links updated, move the original to the trash. Off: originals stay.',
+        {name: 'Remove originals', desc: 'After conversion, verification and link updating, move original to trash. Off: originals kept.',
           aliases: ['trash', 'delete'], control: {type: 'toggle', key: 'removeOriginals'}},
-        {name: 'Quality', desc: 'For every picture. Text in pictures is always kept exact. JPEG files are kept exactly and can be restored.',
+        {name: 'Quality', desc: 'Text in pictures is always kept exact. JPEGs are also kept lossless and can be restored from the converted JXL without keeping the original.',
           control: {type: 'dropdown', key: 'quality', options: {'90': 'High', '95': 'Very high', '100': 'Lossless'}}},
         {name: 'Screenshots and diagrams stay lossless with any quality level selected.', aliases: ['lossless', 'screenshot', 'exact'],
           render: setting => {
@@ -1137,11 +1137,8 @@ class JxlSettingTab extends PluginSettingTab {
         {name: 'Treat pictures as', desc: 'Automatic looks at the colors in each picture.',
           control: {type: 'dropdown', key: 'look', options: {auto: 'Automatic', screenshot: 'Screenshots', photo: 'Photographs'}}},
       ]},
-      {type: 'group', heading: 'Other devices', items: [
-        {name: 'Opening converted pictures', desc: 'A converted vault opens on another device only where this plugin is installed.'},
-      ]},
       {type: 'group', heading: 'Videos', items: [
-        {name: 'Video Shrinker', desc: 'Trim videos without re-encoding, edit their details, or compress and convert them, free in Obsidian.',
+        {name: 'Video Shrinker', desc: 'Compress & convert any video into formats which make the smallest files like AV1, H.265 & VP9. Free, offline, no ads. Trim quickly without re-encoding the video. Edit metadata. Automatic vault options',
           action: () => { window.open(VIDEO_SHRINKER); }},
       ]},
       {type: 'group', heading: W.title, items: [

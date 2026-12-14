@@ -879,8 +879,8 @@ test('JxlSettingTab declares native Obsidian setting groups with no text under c
   assert.equal(h.state.settingTabs.length, 1);
   const tab = h.state.settingTabs[0];
   const groups = tab.getSettingDefinitions();
-  assert.equal(groups.length, 4);
-  assert.deepEqual([...groups.map(g => g.heading ?? null)], [null, 'Other devices', 'Videos', 'Feedback']);
+  assert.equal(groups.length, 3);
+  assert.deepEqual([...groups.map(g => g.heading ?? null)], [null, 'Videos', 'Feedback']);
 
   const firstItems = groups[0].items;
   assert.deepEqual([...firstItems.map(i => i.name)], [
@@ -1077,7 +1077,7 @@ test('Feedback settings attach jxl-feedback-text to Message and label the Report
   const h = host(); t.after(h.unload);
   await h.plugin.onload();
   const tab = h.state.settingTabs[0];
-  const feedback = tab.getSettingDefinitions()[3];
+  const feedback = tab.getSettingDefinitions().find(g => g.heading === 'Feedback');
   assert.equal(feedback.heading, 'Feedback');
   const [, messageItem, reportItem] = feedback.items;
   assert.equal(messageItem.name, 'Message');
@@ -1100,7 +1100,7 @@ test('Feedback settings attach jxl-feedback-text to Message and label the Report
     },
   });
   assert.deepEqual(areaClasses, ['jxl-feedback-text']);
-  assert.ok(areaPlaceholder.length > 0);
+  assert.equal(areaPlaceholder, '');
   assert.equal(areaVal, '');
   await tab.setControlValue('feedbackKind', 'idea');
   onInput('Phone report check');

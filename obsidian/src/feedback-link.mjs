@@ -3,7 +3,7 @@ export const FEEDBACK_PAGE = 'https://rapier.website/feedback';
 export const FEEDBACK_KINDS = Object.freeze(['bug', 'idea', 'other']);
 export const FEEDBACK_WORDS = Object.freeze({
   title: 'Feedback', report: 'Report', bug: 'Bug', idea: 'Idea', other: 'Other',
-  ask: 'What would you like us to know?', hint: 'Tell us what happened or what could be better.',
+  ask: 'Report a bug or request a feature', hint: '',
   help: 'Report opens your browser. Please avoid sensitive information.',
   empty: 'Write a few words first.', long: 'This report is too long. Please shorten it.',
 });
