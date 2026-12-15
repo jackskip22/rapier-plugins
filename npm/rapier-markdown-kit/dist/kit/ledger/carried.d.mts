@@ -2,14 +2,10 @@
 import type {LedgerEnvelope, AuthorshipEnvelope, Metadata} from '../ledger.mjs';
 export interface DocumentParts { ledger?: LedgerEnvelope | null; authorship?: AuthorshipEnvelope | null; metadata?: Metadata; }
 export interface ReadParts { text: string; ledger: LedgerEnvelope | null; authorship: AuthorshipEnvelope | null; }
-/** The text with its parts appended as one EOF comment; the text alone when there are none. */
 export function writeDocument(text: string, parts?: DocumentParts): string;
-/** The verified EOF comment without copying the source; empty when there are no carried parts. */
 export function documentTrailer(text: string, parts?: DocumentParts): string;
-/** Splits a saved file into its exact text and verified parts; throws on a damaged or mismatched comment. */
 export function readDocument(source: string): ReadParts;
 export function writeParts(text: string, parts?: DocumentParts): string;
-/** Inert browser script elements or equivalent parsed records; no DOM dependency. */
 export interface CarriedElement { id: string; type: string; textContent: string | null; tagName?: string; }
 export function readParts(text: string, elements: Iterable<CarriedElement>): {ledger: LedgerEnvelope | null; authorship: AuthorshipEnvelope | null};
 export function validateParts(text: string, parts?: DocumentParts): {ledger: LedgerEnvelope | null; authorship: AuthorshipEnvelope | null};

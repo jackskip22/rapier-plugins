@@ -290,7 +290,7 @@ function structureIsClosed(source, lines) {
 		if (blockIndent !== null && indent > blockIndent) continue;
 		blockIndent = null;
 		let offset = indent;
-		while (/^-\s/.test(line.text.slice(offset))) offset += /^-[ \t]*/.exec(line.text.slice(offset))[0].length;
+		while (/^-[ \t]/.test(line.text.slice(offset))) offset += /^-[ \t]*/.exec(line.text.slice(offset))[0].length;
 		const content = {...line, start: line.start + offset, text: line.text.slice(offset)};
 		const field = fieldLine(content) || {start: content.start, line: content, children: []};
 		const span = valueSpan(source, field, limit);

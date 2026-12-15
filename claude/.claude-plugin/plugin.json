@@ -1,7 +1,7 @@
 {
   "name": "rapier",
   "displayName": "Rapier - Markdown Editor & Art",
-  "version": "1.3.8+skills.41c5f67ae2db81a04c8d35fb47db5d0b9866ce2699a9813727ce7dfba45fb73d",
+  "version": "1.3.9+skills.b16586552674eb73dc3c1c977be48c4cc9901ca5973d7bcee75905deccd3c4d6",
   "description": "A fast, open source Markdown editor and note-taking app with a canvas, right in your chat. Claude writes, diagrams, draws and paints in your document where you can watch and undo anything. You can also use Rapier's JPEG XL encoder to convert images, GIFs and videos to .jxl files, which are much smaller at the same quality. No account, no ads or tracking.",
   "author": {
     "name": "Jack Skipworth",

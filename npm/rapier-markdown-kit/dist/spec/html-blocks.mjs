@@ -6,7 +6,7 @@ import {sha256} from '../kit/ledger/hash.mjs';
 import {formatLayout, parseLayout, validLayout, imageStyle, objectHeight} from './md-layout.mjs';
 
 export const HTML_ELEMENTS = Object.freeze('a abbr address article aside b bdi bdo blockquote br button caption circle clipPath code col colgroup dd defs del details dfn div dl dt ellipse em fieldset figcaption figure filter feBlend feColorMatrix feComponentTransfer feComposite feFlood feFuncA feFuncB feFuncG feFuncR feGaussianBlur feMerge feMergeNode feOffset footer g h1 h2 h3 h4 h5 h6 header hr i image img input kbd label legend li line linearGradient main mark mask meter nav ol optgroup option p path pattern picture polygon polyline pre progress q radialGradient rect s samp section select small source span stop strong style sub summary sup svg table tbody td text textarea th thead time title tr tspan u ul use var animate animateTransform animateMotion set mpath'.toLowerCase().split(' '));
-function _rapierHtmlCodePaint(record) {
+export function _rapierHtmlCodePaint(record) {
   const mark = Symbol.for('rapier.codePaint'), target = record.target;
   if (!target || target[mark] !== true) return false;
   if (record.type === 'attributes') return record.attributeName === 'class' && target.className === 'tok-part tok';
@@ -14,20 +14,154 @@ function _rapierHtmlCodePaint(record) {
     Array.prototype.every.call(record.addedNodes, node => node[mark] === true) &&
     Array.prototype.every.call(record.removedNodes, node => node[mark] === true || node.nodeType === 3);
 }
-const VOID = new Set('area base br col embed hr img input link meta source track wbr'.split(' '));
+const VOID_NAMES = 'area base br col embed hr img input link meta source track wbr'.split(' ');
+const TAG_CHAR = new Uint8Array(128);
+for (let i = 0; i < 26; i++) TAG_CHAR[65 + i] = TAG_CHAR[97 + i] = i + 1;
+for (let i = 0; i < 10; i++) TAG_CHAR[48 + i] = 27 + i;
+TAG_CHAR[45] = 37; TAG_CHAR[58] = 38; TAG_CHAR[95] = 39;
+const encodeShortTag = name => {
+  let key = 0;
+  for (let i = 0; i < name.length; i++) key = (Math.imul(key, 40) + TAG_CHAR[name.charCodeAt(i)]) | 0;
+  return key;
+};
+const ALLOWED_SHORT = new Set(HTML_ELEMENTS.filter(s => s.length <= 5).map(encodeShortTag));
+const ALLOWED_LONG = new Set(HTML_ELEMENTS.filter(s => s.length > 5));
+const VOID_SHORT = new Set(VOID_NAMES.filter(s => s.length <= 5).map(encodeShortTag));
+const VOID_LONG = new Set(VOID_NAMES.filter(s => s.length > 5));
+const TAG_SPACE = /\s/;
+const isTagSpace = (code, source, at) => code <= 127 ? code === 32 || code >= 9 && code <= 13 : TAG_SPACE.test(source[at]);
+let removedCap = 4096, headCap = 256;
+let removedTag = new Int32Array(removedCap), removedLink = new Int32Array(removedCap), removedHead = new Int32Array(headCap);
+const shortTagIds = new Map(), longTagIds = new Map();
 
 export function htmlRemoved(body) {
-  const allowed = new Set(HTML_ELEMENTS), removed = new Set(), tag = /<(\/?)([A-Za-z][\w:-]*)[^>]*?(\/?)>/g;
-  for (let found; (found = tag.exec(body));) {
-    const name = found[2].toLowerCase();
-    if (found[1] || allowed.has(name)) continue;
-    removed.add(name);
-    if (VOID.has(name) || found[3]) continue;
-    const inner = new RegExp('<(/?)' + name + '\\b[^>]*>', 'gi'); inner.lastIndex = tag.lastIndex;
-    for (let depth = 1, next; depth && (next = inner.exec(body));) {depth += next[1] ? -1 : 1; tag.lastIndex = inner.lastIndex;}
-    if (!new RegExp('</' + name + '\\b', 'i').test(body.slice(found.index))) break;
+  const source = String(body ?? ''), len = source.length;
+  if (len > 64) source.indexOf('\x00');
+  shortTagIds.clear(); longTagIds.clear();
+  let count = 0, anyClosed = false;
+  const uniqueNames = [];
+  for (let at = 0; at < len;) {
+    const open = source.indexOf('<', at);
+    if (open < 0) break;
+    if (source.charCodeAt(open + 1) === 33 && source.startsWith('<!--', open)) {
+      const closeComment = source.indexOf('-->', open + 4);
+      if (closeComment < 0) break;
+      at = closeComment + 3; continue;
+    }
+    let cursor = open + 1, closing = false;
+    if (source.charCodeAt(cursor) === 47) { closing = true; cursor++; }
+    const nameStart = cursor, first = source.charCodeAt(cursor);
+    let d = first < 128 ? TAG_CHAR[first] : 0;
+    if (d === 0 || d > 26) { at = open + 1; continue; }
+    let key = d;
+    for (cursor++; cursor < len; cursor++) {
+      const ch = source.charCodeAt(cursor);
+      d = ch < 128 ? TAG_CHAR[ch] : 0;
+      if (d === 0) break;
+      if (cursor - nameStart < 5) key = (Math.imul(key, 40) + d) | 0;
+    }
+    const nameEnd = cursor;
+    if (cursor >= len) break;
+    let end = -1, selfClosing = false;
+    const delim = source.charCodeAt(cursor);
+    if (delim === 62) {
+      end = cursor;
+    } else {
+      if (delim !== 47 && !isTagSpace(delim, source, cursor)) { at = open + 1; continue; }
+      for (; cursor < len; cursor++) {
+        const ch = source.charCodeAt(cursor);
+        if (ch === 34 || ch === 39) {
+          cursor = source.indexOf(ch === 34 ? '"' : "'", cursor + 1);
+          if (cursor < 0) break;
+        } else if (ch === 62) {
+          end = cursor; break;
+        }
+      }
+      if (end < 0) break;
+      if (!closing) {
+        let back = end - 1;
+        while (back > open && isTagSpace(source.charCodeAt(back), source, back)) back--;
+        selfClosing = source.charCodeAt(back) === 47;
+      }
+    }
+    at = end + 1;
+    let id, isVoid;
+    if (nameEnd - nameStart <= 5) {
+      if (ALLOWED_SHORT.has(key)) continue;
+      if (closing) {
+        id = shortTagIds.get(key);
+        if (id !== undefined) {
+          const top = removedHead[id];
+          if (top >= 0) { removedHead[id] = removedLink[top]; removedLink[top] = ~count; anyClosed = true; }
+        }
+        continue;
+      }
+      id = shortTagIds.get(key);
+      if (id === undefined) {
+        id = uniqueNames.length;
+        shortTagIds.set(key, id);
+        uniqueNames.push(source.slice(nameStart, nameEnd).toLowerCase());
+        if (id >= headCap) {
+          while (headCap <= id) headCap *= 2;
+          const next = new Int32Array(headCap); next.set(removedHead); removedHead = next;
+        }
+        removedHead[id] = -1;
+      }
+      isVoid = VOID_SHORT.has(key);
+    } else {
+      const name = source.slice(nameStart, nameEnd).toLowerCase();
+      if (ALLOWED_LONG.has(name)) continue;
+      if (closing) {
+        id = longTagIds.get(name);
+        if (id !== undefined) {
+          const top = removedHead[id];
+          if (top >= 0) { removedHead[id] = removedLink[top]; removedLink[top] = ~count; anyClosed = true; }
+        }
+        continue;
+      }
+      id = longTagIds.get(name);
+      if (id === undefined) {
+        id = uniqueNames.length;
+        longTagIds.set(name, id);
+        uniqueNames.push(name);
+        if (id >= headCap) {
+          while (headCap <= id) headCap *= 2;
+          const next = new Int32Array(headCap); next.set(removedHead); removedHead = next;
+        }
+        removedHead[id] = -1;
+      }
+      isVoid = VOID_LONG.has(name);
+    }
+    if (count >= removedCap) {
+      while (removedCap <= count) removedCap *= 2;
+      const nextTag = new Int32Array(removedCap), nextLink = new Int32Array(removedCap);
+      nextTag.set(removedTag); nextLink.set(removedLink);
+      removedTag = nextTag; removedLink = nextLink;
+    }
+    removedTag[count] = id;
+    if (!selfClosing && !isVoid) {
+      removedLink[count] = removedHead[id];
+      removedHead[id] = count;
+    } else {
+      removedLink[count] = -1;
+    }
+    count++;
   }
-  return [...removed];
+  shortTagIds.clear(); longTagIds.clear();
+  let result = uniqueNames;
+  if (count && anyClosed) {
+    const added = new Uint8Array(uniqueNames.length);
+    result = [];
+    for (let i = 0; i < count;) {
+      const id = removedTag[i];
+      if (!added[id]) { added[id] = 1; result.push(uniqueNames[id]); }
+      const v = removedLink[i];
+      i = v < -1 ? ~v : i + 1;
+    }
+  }
+  if (removedCap > 65536) { removedCap = 65536; removedTag = new Int32Array(removedCap); removedLink = new Int32Array(removedCap); }
+  if (headCap > 4096) { headCap = 4096; removedHead = new Int32Array(headCap); }
+  return result;
 }
 
 export function htmlAttributes(info) {

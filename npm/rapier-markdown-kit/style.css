@@ -1,8 +1,4 @@
-/* SPDX-License-Identifier: MIT
- * Self-contained Markdown reference style. See docs/markdown-standard.md, "Reference style".
- * Root defaults also expose the palette to an optional page frame and the shared task glyphs
- * to Notes. Visual rules stay inside .md-render; this sheet loads no fonts or network resources.
- */
+/* SPDX-License-Identifier: MIT */
 @property --md-unit{syntax:'<length>';inherits:true;initial-value:16px}
 @property --md-item-line{syntax:'<length>';inherits:true;initial-value:0px}
 :root,.md-render{

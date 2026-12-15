@@ -486,7 +486,6 @@ The example below renders trusted Markdown with `markdown-it` and the kit's read
 picture, a precise combined run, a semantic heading and a page break. Tasks, footnotes and diagrams are the caller's plugins. The full markup
 contract is [Reference style](https://github.com/jackskip22/rapier/blob/main/docs/markdown-standard.md#reference-style).
 
-<!-- reference-style-example -->
 ```js
 import MarkdownIt from 'markdown-it';
 import {rapierMarkdown} from 'rapier-markdown-kit/markdown-it';

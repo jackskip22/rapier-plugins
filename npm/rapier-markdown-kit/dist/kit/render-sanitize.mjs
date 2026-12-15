@@ -115,13 +115,53 @@ function _rapierImageDataAttributeAllowed(tag, attribute, value, verify) {
 		&& /^data:image\/(?:png|jpeg|webp|jxl);base64,/i.test(value)) && verify(value);
 }
 
+function _rapierDangerousSmilAttribute(tag, key, value, allowRemote = true) {
+	if (!/^(?:animate|animatecolor|animatemotion|animatetransform|set)$/.test(tag)) return false;
+	if (key === 'attributename') {
+		const target = String(value || '').trim().split(':').pop();
+		return /^(?:href|src|srcset|data|action|formaction|poster|background|codebase|manifest|ping|base|style|on[\w.-]*)$/i.test(target);
+	}
+	if (/^(?:values|to|from|by)$/.test(key)) {
+		for (const part of String(value || '').split(';')) {
+			const compact = part.replace(/[\u0000-\u0020\u00a0\u1680\u180e\u2000-\u2029\u205f\u3000]+/g, '');
+			if (/^(?:javascript|vbscript|livescript|mocha|data):/i.test(compact)) return true;
+			if (!allowRemote && (/^(?:https?:|ftp:|ftps:|wss?:|\/\/)/i.test(compact) || /url\s*\(\s*['"]?\s*(?:https?:|ftp:|ftps:|\/\/)/i.test(part))) return true;
+		}
+	}
+	return false;
+}
+
+function _rapierSrcsetAllowed(value, verifyRaster, checkRemote) {
+	for (const candidate of String(value || '').split(',')) {
+		const url = candidate.trim().split(/\s+/)[0] || '';
+		const compact = url.replace(/[\u0000-\u0020\u00a0\u1680\u180e\u2000-\u2029\u205f\u3000]+/g, '');
+		if (!compact) continue;
+		if (/^(?:javascript|vbscript|livescript|mocha):/i.test(compact)) return false;
+		if (/^data:/i.test(compact)) {
+			if (!/^data:image\/(?:png|jpeg|gif|webp|jxl)(?:;charset=[^;,]+)?;base64,/i.test(compact) || !verifyRaster(compact)) return false;
+		} else if (checkRemote && checkRemote(url)) return false;
+	}
+	return true;
+}
+
 function prepareMathSource(input, DOMParser) {
 	const html = typeof input === 'string';
 	const MARK = 'span[data-rapier-math-source],span.math-rendered[data-math-src]';
-	if (html ? !/data-(?:rapier-math-source|math-src)/i.test(input) : typeof input?.cloneNode !== 'function' ||
-		!(input.matches?.(MARK) || input.querySelector?.(MARK))) return input;
+	let deep = false;
+	if (html && input.length > 1024 && typeof DOMParser === 'function') {
+		for (let i = 0, d = 0; i < input.length; i++) {
+			if (input.charCodeAt(i) !== 60) continue;
+			const next = input.charCodeAt(i + 1);
+			if (next === 47) { if (d > 0) d--; }
+			else if ((next >= 65 && next <= 90) || (next >= 97 && next <= 122)) { if (++d > 160) { deep = true; break; } }
+		}
+	}
+	const hasMath = html ? /data-(?:rapier-math-source|math-src)/i.test(input) : typeof input?.cloneNode === 'function' &&
+		!!(input.matches?.(MARK) || input.querySelector?.(MARK));
+	if (!hasMath && !deep) return input;
 	const root = html ? new DOMParser().parseFromString(
 		'<x-turndown id="turndown-root">' + input + '</x-turndown>', 'text/html').getElementById('turndown-root') : input.cloneNode(true);
+	if (!hasMath) return root;
 	const nodes = Array.from(root.querySelectorAll(MARK));
 	const sourceRoot = root.nodeName === 'SPAN' && root.matches(MARK);
 	if (sourceRoot) nodes.push(root);
@@ -169,10 +209,12 @@ function createInertHtmlSanitizer({parseFragment, serialize, sanitizeHtml, safeR
 		const attributes = new Set(options.ALLOWED_ATTR);
 		const tree = parseFragment(String(value == null ? '' : value));
 		const dropContents = new Set(RAPIER_SANITIZE_DROP_CONTENTS);
-		const admitTree = parent => {
+		const treeStack = [[tree, 0]];
+		while (treeStack.length) {
+			const [parent, depth] = treeStack.pop();
 			for (let index = 0; index < (parent.childNodes || []).length;) {
 				const node = parent.childNodes[index], tag = node.tagName?.toLowerCase();
-				if (tag && !tags.has(tag)) {
+				if (tag && (!tags.has(tag) || depth >= 128)) {
 					const children = dropContents.has(tag) ? [] : node.childNodes || [];
 					for (const child of children) child.parentNode = parent;
 					parent.childNodes.splice(index, 1, ...children);
@@ -181,15 +223,11 @@ function createInertHtmlSanitizer({parseFragment, serialize, sanitizeHtml, safeR
 				if (tag && !validNamespace(node, parent) || node.nodeName === '#comment') {
 					parent.childNodes.splice(index, 1); continue;
 				}
-				admitTree(node); index++;
+				if (node.tagName && tags.has(tag)) tags.add(node.tagName);
+				if (node.childNodes?.length) treeStack.push([node, depth + 1]);
+				index++;
 			}
-		};
-		admitTree(tree);
-		const admitNames = node => {
-			if (node.tagName && tags.has(node.tagName.toLowerCase())) tags.add(node.tagName);
-			for (const child of node.childNodes || []) admitNames(child);
-		};
-		admitNames(tree);
+		}
 		const cleaned = sanitizeHtml(serialize(tree), {
 			allowedTags: [...tags], allowedAttributes: false,
 			disallowedTagsMode: 'discard', nonTextTags: RAPIER_SANITIZE_DROP_CONTENTS,
@@ -205,12 +243,13 @@ function createInertHtmlSanitizer({parseFragment, serialize, sanitizeHtml, safeR
 					if (forbiddenAttributes.has(key) || key.startsWith('on')) continue;
 					if ((key === 'id' || key === 'name') && chromeOwnsId(value)) continue;
 					if (/((--!?|])>)|<\/(style|script|title|xmp|textarea|noscript|iframe|noembed|noframes)/i.test(value)
-						|| key === 'attributename' && value.includes('href')) continue;
+						|| _rapierDangerousSmilAttribute(tag, key, value, true)) continue;
+					if (key === 'srcset' && !_rapierSrcsetAllowed(value, safeRasterDataUrl, null)) continue;
 					const data = /^data-[\-\w.\u00b7-\uffff]+$/.test(key), aria = /^aria-[\-\w]+$/.test(key);
-					const pageBreak = key === 'contenteditable' && value === 'false' && tag === 'div' && input['data-md-break'] === 'page';
+					const pageBreak = selected !== 'raw' && key === 'contenteditable' && value === 'false' && tag === 'div' && input['data-md-break'] === 'page';
 					if (!(data && selected !== 'raw') && !aria && !pageBreak && !attributes.has(key)) continue;
 					const compact = value.replace(/[\u0000-\u0020\u00a0\u1680\u180e\u2000-\u2029\u205f\u3000]/g, '');
-					if (!data && !aria && !pageBreak && !uriSafe.has(key) && compact) {
+					if (!data && !aria && !pageBreak && key !== 'srcset' && !uriSafe.has(key) && compact) {
 						if (/^data:/i.test(compact)) {
 							if (!_rapierImageDataAttributeAllowed(tag, key, compact, safeRasterDataUrl)) continue;
 						} else if (!uri.test(compact)) continue;
@@ -327,6 +366,7 @@ function _rapierInstallSanitizeHooks() {
 	DOMPurify.addHook('uponSanitizeElement', node => {
 		if (_rapierSanitizeRuntime.context !== 'paste' || !node || node.nodeName !== 'TABLE') return;
 		node.removeAttribute('data-rapier-paste-word-header');
+		if (node.parentElement?.closest('table')) return;
 		try {
 			const own = (node.getAttribute('style') || '') + ' ' + (node.getAttribute('class') || '');
 			const word = /mso-yfti-|MsoTable/i.test(own) || !!node.querySelector('[style*="mso-"],[class*="Mso"]');
@@ -353,14 +393,22 @@ function _rapierInstallSanitizeHooks() {
 
 function _rapierInstallDocumentSanitizeHooks() {
 	DOMPurify.addHook('uponSanitizeAttribute', (node, data) => {
-		if (!/^(?:src|href|xlink:href)$/i.test(data.attrName || '')) return;
+		const attrLc = String(data.attrName || '').toLowerCase();
+		const elemLc = String(node?.localName || node?.nodeName || '').toLowerCase();
+		const allowRemote = !!(_rapierRemoteContent.allowed || _rapierSanitizeRuntime.context === 'source');
+		if (_rapierDangerousSmilAttribute(elemLc, attrLc, data.attrValue, allowRemote)) { data.keepAttr = false; return; }
+		if (attrLc === 'srcset') {
+			if (!_rapierSrcsetAllowed(data.attrValue, _rapierSafeRasterDataUrl, allowRemote ? null : _rapierRemoteSubresourceOrigin)) data.keepAttr = false;
+			return;
+		}
+		if (!/^(?:src|href|xlink:href)$/i.test(attrLc)) return;
 		const compact = String(data.attrValue || '').replace(/[\u0000-\u0020\u00a0]+/g, '');
 		if (!/^data:/i.test(compact)) return;
 		const tag = node?.nodeName === 'IMG' ? 'img'
 			: node?.namespaceURI === DIAGRAM_LABEL_SVG_NAMESPACE && node.localName === 'image' ? 'image' : '';
 		const rasterAllowed = (/^(?:paste|render|export|raw|source)$/.test(_rapierSanitizeRuntime.context)
 			|| _rapierSanitizeRuntime.context === 'diagram' && tag === 'image')
-			&& _rapierImageDataAttributeAllowed(tag, data.attrName.toLowerCase(), compact, _rapierSafeRasterDataUrl);
+			&& _rapierImageDataAttributeAllowed(tag, attrLc, compact, _rapierSafeRasterDataUrl);
 		if (!rasterAllowed) data.keepAttr = false;
 	});
 	DOMPurify.addHook('uponSanitizeElement', node => {
@@ -400,14 +448,15 @@ function _rapierInstallDocumentSanitizeHooks() {
 		const element = String(node && node.nodeName || '').toUpperCase();
 		if (attribute === 'href' && (element === 'A' || element === 'AREA')) return;
 		if (attribute === 'src' && element === 'IMG' && globalThis.RapierEmbedPictureBase?.vouched?.has(value)) return;
-		if (_rapierCssPresentationIsRemote(attribute, value) ||
-			value.split(/[\s,]+/).some(token => _rapierRemoteSubresourceOrigin(token))) {
+		if (attribute !== 'xmlns' && attribute !== 'xmlns:xlink' && (_rapierCssPresentationIsRemote(attribute, value) ||
+			/url\s*\(\s*['"]?\s*(?:https?:|ftp:|ftps:|\/\/)/i.test(value) ||
+			value.split(/[\s,;]+/).some(token => _rapierRemoteSubresourceOrigin(token)))) {
 			data.keepAttr = false;
 		}
 	});
 
 	DOMPurify.addHook('uponSanitizeAttribute', (node, data) => {
-		if (String(data.attrName || '').toLowerCase() === 'contenteditable' && String(data.attrValue) === 'false' &&
+		if (_rapierSanitizeRuntime.context !== 'raw' && String(data.attrName || '').toLowerCase() === 'contenteditable' && String(data.attrValue) === 'false' &&
 				node && node.nodeName === 'DIV' && node.getAttribute && node.getAttribute('data-md-break') === 'page') {
 			data.keepAttr = true;
 			data.forceKeepAttr = true;

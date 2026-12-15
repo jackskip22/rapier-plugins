@@ -2,10 +2,10 @@
   "spdxVersion": "SPDX-2.3",
   "dataLicense": "CC0-1.0",
   "SPDXID": "SPDXRef-DOCUMENT",
-  "name": "rapier-math-2.7.0",
-  "documentNamespace": "https://rapier.website/spdx/rapier-math-2.7.0-cb1c935e84744d41d516c03607a8383ff801ecfc6acdfd63b2eb38be0bc20d80",
+  "name": "rapier-math-3.1.1",
+  "documentNamespace": "https://rapier.website/spdx/rapier-math-3.1.1-cf8174ca40aec34b52dc74beae467407c83835c3cc09a5d1cc7593581c49d2d2",
   "creationInfo": {
-    "created": "2026-12-13T22:46:31.269Z",
+    "created": "2026-12-15T18:01:54.390Z",
     "creators": [
       "Tool: rapier-math-components",
       "Organization: rapier.website"
@@ -15,17 +15,17 @@
     {
       "name": "rapier-math",
       "SPDXID": "SPDXRef-rapier-math",
-      "versionInfo": "2.7.0",
-      "downloadLocation": "https://rapier.website/plugins/math/rapier-math-2.7.0.js",
+      "versionInfo": "3.1.1",
+      "downloadLocation": "https://rapier.website/plugins/math/rapier-math-3.1.1.js",
       "filesAnalyzed": false,
       "licenseConcluded": "MIT AND LicenseRef-GUST-Font-License",
       "licenseDeclared": "MIT AND LicenseRef-GUST-Font-License",
       "copyrightText": "NOASSERTION",
-      "sourceInfo": "Original build inputs: math-resources.json (SHA-256 93a5cb763eb4ca02031f4783bbd561ff8e0c887f495d212e615a6c6c99aa64a4). Current source is independent of this pinned payload.",
+      "sourceInfo": "Original build inputs: math-resources.json (SHA-256 bd01f510a291b91f84738371c3b5f912ebc7d43fef89f3d362b4aff456f377eb). Current source is independent of this pinned payload.",
       "checksums": [
         {
           "algorithm": "SHA256",
-          "checksumValue": "cb1c935e84744d41d516c03607a8383ff801ecfc6acdfd63b2eb38be0bc20d80"
+          "checksumValue": "cf8174ca40aec34b52dc74beae467407c83835c3cc09a5d1cc7593581c49d2d2"
         }
       ]
     },

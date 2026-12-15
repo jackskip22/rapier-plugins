@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 export {};
 export interface MarkdownReference {href: string; title: string}
-/** Plugins may add their own entries; known references retain their concrete shape. */
 export interface MarkdownEnvironment {
   references?: Record<string, MarkdownReference>;
   [name: string | symbol]: unknown;
@@ -53,12 +52,10 @@ export interface MarkdownBlockState {
   getLines(begin: number, end: number, indent: number, keepLastLF: boolean): string;
   isEmpty(line: number): boolean;
 }
-// A parser may enrich these states. Rules receive the concrete state of their parser.
 export type MarkdownCoreRule = {run(state: MarkdownCoreState): void}['run'];
 export type MarkdownInlineRule = {run(state: MarkdownInlineState, silent: boolean): boolean}['run'];
 export type MarkdownBlockRule = {run(state: MarkdownBlockState, start: number, end: number, silent: boolean): boolean}['run'];
 export interface MarkdownRuler<Rule> {
-  /** Present on markdown-it at runtime; omitted by some upstream declaration versions. */
   __rules__?: {name: string; fn: Rule; enabled: boolean; alt: string[]}[];
   at(name: string, rule: Rule, options?: {alt: string[]}): void;
   before(before: string, name: string, rule: Rule, options?: {alt: string[]}): void;
@@ -76,7 +73,6 @@ export interface MarkdownRenderer {
   renderInlineAsText(tokens: MarkdownToken[], options: MarkdownOptions, env: MarkdownEnvironment): string;
   render(tokens: MarkdownToken[], options: MarkdownOptions, env: MarkdownEnvironment): string;
 }
-/** The markdown-it instance hooks used by the portable kit. No parser package is required for these types. */
 export interface MarkdownParser {
   core: {ruler: MarkdownRuler<MarkdownCoreRule>};
   inline: {
@@ -98,7 +94,6 @@ export interface MarkdownParser {
   render(source: string, env?: MarkdownEnvironment): string;
   renderInline(source: string, env?: MarkdownEnvironment): string;
 }
-/** Direct parser-internal consumers require markdown-it's runtime state constructor and rule records. */
 export interface MarkdownParserInternals extends MarkdownParser {
   core: {ruler: MarkdownRuler<MarkdownCoreRule> & {__rules__: {name: string; fn: MarkdownCoreRule; enabled: boolean; alt: string[]}[]}};
   inline: MarkdownParser['inline'] & {
@@ -163,7 +158,6 @@ export function normalizeFontFamily(value: unknown): string | null;
 export function fontFamilyCss(value: unknown): string;
 export function formatFontRun(family: string, content: string): string;
 export function formatColorRun(hex: string, content: string): string;
-/** This factory configures inline source typography, not DOM paragraph refinement. */
 export function createTypography(grammar: TypographyGrammar): Readonly<InlineTypography>;
 export const typography: Readonly<InlineTypography>;
 export function typographySourceRanges(source: string, parser: MarkdownParser): TypographySourceRange[];

@@ -21,12 +21,10 @@ export interface RenderMetadata {
   codeLang?: string;
   bom?: boolean;
 }
-/** BOM metadata is read from the source; callers cannot override it. */
 export interface RenderOptions extends Omit<RenderMetadata, 'bom'> {}
 export interface HtmlArtifact { html: string; filename: string; }
 export interface FileArtifact { blob: Blob; filename: string; }
 export interface FontChoice { family: string; css: string; stack: string; word: string; }
-/** Document settings use twips for page sizes and margins. */
 export interface RenderDocumentSettings {
   title?: string | null;
   subtitle?: string | null;
@@ -56,7 +54,6 @@ export interface FontRunOptions {
   fontCss?: string;
 }
 export interface FontValidationOptions {family: string; format?: string;}
-/** Only the boolean true admits a font. Errors, including cancellation, propagate. */
 export type FontValidator = (bytes: Uint8Array, options: FontValidationOptions) => Awaitable<boolean>;
 export type FontSubsetter = (bytes: Uint8Array, text: string) => Awaitable<Uint8Array | null>;
 export interface ExportFontOptions extends FontRunOptions {
@@ -65,7 +62,6 @@ export interface ExportFontOptions extends FontRunOptions {
   portableFactory?: boolean;
   customFontCss?: string;
 }
-/** The renderer calls a host wrapper which owns the subsetter and factory font CSS. */
 export interface HostExportFontOptions extends FontRunOptions {
   theme: RenderTheme;
   portableFactory?: boolean;
@@ -84,12 +80,9 @@ export interface RequiredFontOptions extends FontRunOptions {
 }
 export interface FontRequest {family: string; style: string; weight: string; stretch: string;}
 export interface WaitForFontOptions extends FontRunOptions {install?: boolean;}
-/** Returns CSS. Optional factory subsetting can return an empty string; cancellation still rejects. */
 export function exportFontCss(root: Element, options: ExportFontOptions): Promise<string>;
-/** Validates used captured font bytes; rejects with export_font_unavailable or export_font_invalid. Does not install fonts. */
 export function requireDocumentFonts(source: string, options: RequiredFontOptions): Promise<void>;
 export function fontRequests(root: Element, options?: FontRunOptions): FontRequest[];
-/** Resolves to the cleanup callback for the faces installed by this call. */
 export function waitForFonts(root: Element, options?: WaitForFontOptions): Promise<() => void>;
 export function waitForFontRequests(document: Pick<Document, 'fonts'>, requests?: readonly FontRequest[] | null): Promise<void>;
 
@@ -126,7 +119,6 @@ export interface SanitizerConfig {
   KEEP_CONTENT?: boolean;
   ALLOWED_URI_REGEXP?: RegExp;
 }
-/** The host supplies its sanitizer; this package does not bundle DOMPurify. */
 export interface RenderDOMPurify {
   sanitize(source: string): string | DocumentFragment;
   setConfig(options?: SanitizerConfig): void;
@@ -240,7 +232,6 @@ export interface PrintRenderer {
   _rapierPrintWillPlace(root: HTMLElement, plan: WillMarkerPlan): void;
   _rapierPrintWillLost(why: string, fix: string): Error;
   _rapierPrintWillPageCss(): string;
-  /** Uses an isolated print frame. Closes its film/removes the frame on success or refusal; rejects cancellation/document changes. */
   _rapierWritePrintPdf(source: PrintSource, options: PrintOptions): Promise<PrintPdf>;
 }
 export function createPrintRenderer(host: PrintRendererHost): PrintRenderer;
@@ -253,7 +244,6 @@ export interface PdfFontAsset {
 export interface PreparedPdfFont {
   bytes: Uint8Array; cids?: readonly number[]; postscriptName?: string; subset?: boolean;
 }
-/** Optional PDF font providers belong to the host, including their licenses. */
 export interface PrintRealm {
   document?: Document;
   RapierMath?: {fit(root: Element): number};
@@ -268,7 +258,6 @@ export interface PrintRealm {
   RapierDocxFonts?: {DOCX_FONTS: readonly PdfFontAsset[]};
 }
 
-/** Parser interfaces are shared with marks/assets and the bundled parser door. */
 export type RenderToken = MarkdownToken;
 export type RenderEnvironment = MarkdownEnvironment;
 export type RenderMarkdownParser = MarkdownParser;
@@ -322,11 +311,8 @@ export interface ClipboardPayload {plain: string; html?: string; withoutPictures
 export interface SourceBlock {type: string; raw: string; _sourceStart?: number; _sourceEnd?: number; rendered?: string | null;}
 export interface ImageGeometry {width: number; height: number;}
 export interface MarkdownRenderer {
-  /** A missing docKind uses the plain-document path; supply docKind: 'markdown' for Markdown. */
   render(source: string, metadata?: RenderMetadata): string;
-  /** Throws when a ready math provider with renderToString and renderWithMathML is unavailable. */
   renderWithMathML(source: string, metadata?: RenderMetadata): {html: string; equations: MathEquation[]};
-  /** Creates/configures the parser and replaces this instance's parser binding. */
   initMarkdownIt(): void;
   parser(): RenderMarkdownParser | null | undefined;
   _rapierReadPartDecorations(canonical: string, metadata: RenderMetadata, options?: SemanticOptions): Readonly<{headingIds: readonly string[]; captionStart: number}>;
@@ -405,7 +391,6 @@ export interface MarkdownRendererCommonHost {
   parseAsync?(source: string, options: SemanticOptions): Awaitable<{tokens: RenderToken[]; env: RenderEnvironment}>;
   prefixAnchorsSteps?: Renderer['_rapierPrefixPortableAnchorsSteps'];
 }
-/** Parser installation and image/typography helpers use these ports. A prebound parser can omit unused helpers. */
 export interface MarkdownInitializationPorts {
   RAPIER_HIGHLIGHT_COLOR_BY_MARKER: Readonly<Record<string, string>>;
   RAPIER_MARKDOWN_SPEC: {options: MarkdownOptions; rules: {mathBlock: string}};
@@ -501,7 +486,6 @@ export interface ArtifactFactories {
 }
 export interface ArtifactLayoutSession {reflow(): void; destroy(options?: {documentChanged?: boolean}): void;}
 export interface Renderer {
-  /** Writes an offline HTML page. Rejects invalid source/filename, unavailable resources, or host cancellation. */
   render(source: string, options?: RenderOptions): Promise<HtmlArtifact>;
   _rapierDataImageDestinationsAsync(source: string, work?: RenderWork): Promise<ImageDestination[]>;
   _rapierSharedSourceFormsAsync(source: string, root: Element, work?: RenderWork): Promise<SharedSourceForms>;
@@ -543,7 +527,6 @@ export interface Renderer {
   _rapierArtifactInkScript(root: Element, nonce?: string): string;
 }
 
-/** Feature ports may be omitted when the host refuses source/options requiring that feature. */
 export interface RendererHostPorts {
   RapierPageReturnAddress: {PAGE_SEED: string};
   RapierTextCodec: {normalizeDocument(source: string): string; maxDocumentBytes: number};
@@ -580,14 +563,12 @@ export interface RendererHostPorts {
   validateFont?: FontValidator;
   dataImageDestinationsAsync?(source: string, work?: RenderWork): Awaitable<ImageDestination[]>;
 }
-/** A ledger module and the callback that supplies its document parts are one capability. */
 export type RendererHost = RendererHostPorts & (
   {RapierLedgerCarried?: null; _rapierLedgerParts?: RendererHostPorts['_rapierLedgerParts']}
   | {RapierLedgerCarried: typeof import('./ledger/carried.mjs'); _rapierLedgerParts: NonNullable<RendererHostPorts['_rapierLedgerParts']>}
 );
 export function createRenderer<Host extends RendererHost>(host: Host): Renderer;
 
-/** These are the recipe fields read here; the drawing provider may retain more data. */
 export interface DrawingRecipe {
   canvas: {w: number; h: number};
   view?: {x: number; y: number; w: number; h: number};
@@ -625,7 +606,6 @@ export interface MarkdownRealm {
   rapierRenderPreview?(source: string): string;
 }
 
-/** Host-supplied module capabilities. Optional feature ports retain their own licenses. */
 export interface RenderRealm {
   document?: Document;
   navigator?: Pick<Navigator, 'language'>;

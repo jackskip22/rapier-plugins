@@ -69,7 +69,17 @@ export function markdownSourcePositions(source, parser) {
       for (let i = 0; i < rows.length; i++) {
         const start = lineAt(token.map[0] + i), end = lineAt(token.map[0] + i + 1), line = source.slice(start, end).replace(/\0/g, '\ufffd');
         let at = line.indexOf(rows[i]), lead = 0;
-        if (at < 0) { const rest = rows[i].replace(/^ +/, ''); lead = rows[i].length - rest.length; at = line.indexOf(rest); if (!lead || line[at - 1] !== '\t') at = -1; }
+        if (at < 0) {
+          const rest = rows[i].replace(/^ +/, ''), totalLead = rows[i].length - rest.length;
+          at = line.indexOf(rest);
+          if (at >= 0) {
+            let realSpaces = 0;
+            while (realSpaces < totalLead && at > realSpaces && line[at - 1 - realSpaces] === ' ') realSpaces++;
+            lead = totalLead - realSpaces;
+            if (!lead || at <= realSpaces || line[at - 1 - realSpaces] !== '\t') at = -1;
+            else at -= realSpaces;
+          }
+        }
         if (at < 0) throw new Error('Markdown inline source mapping failed');
         starts.push(local); spaces.push(lead); offsets.push(start + at - lead); local += rows[i].length + 1;
       }
@@ -133,10 +143,15 @@ function tableSource(row, base) {
   const trim = row.trimStart();
   base += row.length - trim.length; row = trim.trimEnd();
   const offsets = [], stops = [];
-  let text = '', cursor = 0;
+  let text = '', cursor = 0, backslashes = 0;
   for (let at = 0; at < row.length; at++) {
-    if (row[at] === '\\' && row[at + 1] === '|') at++;
-    else if (row[at] === '|') stops.push(text.length);
+    if (row[at] === '\\') {
+      if ((backslashes & 1) === 0 && row[at + 1] === '|') { at++; backslashes = 0; }
+      else backslashes++;
+    } else {
+      if (row[at] === '|') stops.push(text.length);
+      backslashes = 0;
+    }
     offsets.push(base + at); text += row[at];
   }
   offsets.push(base + row.length);

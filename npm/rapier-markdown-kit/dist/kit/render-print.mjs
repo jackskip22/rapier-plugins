@@ -192,7 +192,7 @@ function wrapMasks(main) {
 			float.style.setProperty('shape-outside', 'url("' + canvas.toDataURL('image/png') + '")');
 			float.style.setProperty('shape-image-threshold', '0.1');
 			float.style.setProperty('shape-margin', '1rem');
-		} catch (_) {  }
+		} catch (_) {   }
 	}
 }
 

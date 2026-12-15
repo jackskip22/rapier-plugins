@@ -29,8 +29,8 @@ when applicable. Never create a replacement without asking. Hosted workspaces ex
   `document` on later turns. Use `open {document}` when the editor needs reopening.
 - JPEG XL: open the inline converter with `convert` in ChatGPT. If the host didn't pass the file, ask
   the person to pick it there. An open converter is not a confirmed conversion or save.
-- Note (MCP adds `document` to each call): `read {search}` → `read {note}` with the returned `note_ref` → `edit`
-  with its content-digest revision. New Note: `open {note:"new", title, text}`.
+- Note (connected Notes store, MCP adds `document` to each call): `read {search}` → `read {note}` with the returned `note_ref` → `edit`
+  with its content-digest revision. New Note on MCP: `open {document, note:"new", title, text}` without `filename`.
 - Diagram or drawing: `read {guide:"draw"}` once → add or edit the fenced drawing by its id → inspect the returned
   picture → adjust → tell the person: "Drag any box to rearrange it. Tap a label to change its words." (On a phone they
   tap the diagram once first.)
@@ -55,9 +55,9 @@ when applicable. Never create a replacement without asking. Hosted workspaces ex
 
 1. **Open.** Call `open` with the source or the returned `document`. You get the whole text if it fits a page,
    otherwise a document map. In the page itself, `open {}` reads the current document. Name a document with
-   `filename`: `open {text:"# Plan\n", filename:"plan.md"}`. `title` is only for a new Note,
-   `open {note:"new", title, text}`. Anywhere else it refuses with `OPEN_ARGUMENTS_CONFLICT`. Opening never changes
-   existing source.
+   `filename`: `open {text:"# Plan\n", filename:"plan.md"}`. Omit `note` for ordinary Markdown documents, even study or
+   meeting notes. Only a connected Notes library uses `open {document, note:"new", title, text}` without `filename`.
+   Opening never changes existing source.
 2. **Read** the exact passage and its revision: a heading, block, lines or literal query. Maps and matches carry line
    numbers. Follow `next_cursor` with `cursor` alone.
 3. **Edit** at the revision you read. A change is `{old, new}` to replace, `{after, insert}` to add after a passage,

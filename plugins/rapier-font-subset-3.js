@@ -1,4 +1,4 @@
-/*! Rapier font subsetter.
+/*! Third-party notices
 HarfBuzz JavaScript 1.6.3
 
 Copyright (c) 2019-2026 The harfbuzzjs project authors

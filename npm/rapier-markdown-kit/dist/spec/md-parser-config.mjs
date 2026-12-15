@@ -537,7 +537,7 @@ function _rapierApplyMarkdownSpec(instance, root, spec = RAPIER_MARKDOWN_SPEC) {
 								if (r.lastIndex < f) r.lastIndex = f;
 								const t = r.exec(source);
 								if (!t) { c = true; break; }
-								u = {schema: t[2], index: t.index + t[1].length, lastIndex: t.index + t[0].length};
+								u = {schema: t[2].toLowerCase(), index: t.index + t[1].length, lastIndex: t.index + t[0].length};
 							}
 							if (u.index < p) { u = undefined; continue; }
 							if (g && u.index > g.index) break;
@@ -554,7 +554,10 @@ function _rapierApplyMarkdownSpec(instance, root, spec = RAPIER_MARKDOWN_SPEC) {
 					if (m === a) a = undefined;
 					else if (m === i) i = undefined;
 					const item = new MatchCtor(source, m.schema, m.index, m.lastIndex);
-					if (item.schema) this.__schemas__[item.schema].normalize(item, this);
+					let schemaDef = item.schema && Object.hasOwn(this.__compiled__ || {}, item.schema) ? this.__compiled__[item.schema]
+						: item.schema && Object.hasOwn(this.__schemas__ || {}, item.schema) ? this.__schemas__[item.schema] : null;
+					while (typeof schemaDef === 'string' && Object.hasOwn(this.__schemas__ || {}, schemaDef)) schemaDef = this.__schemas__[schemaDef];
+					if (schemaDef && typeof schemaDef === 'object' && typeof schemaDef.normalize === 'function') schemaDef.normalize(item, this);
 					else this.normalize(item);
 					list.push(item);
 					p = m.lastIndex;

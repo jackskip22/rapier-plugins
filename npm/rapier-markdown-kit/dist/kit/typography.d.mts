@@ -26,7 +26,6 @@ export interface DerivedFlowFragment extends FlowFragment {
   glyph?: string;
 }
 export interface TypographyController {
-  /** Pending work requires a subsequent call after the host yields. */
   apply(root: Element | Document | DocumentFragment, options?: {all?: boolean; editing?: boolean}): TypographyApplyResult;
   clear(root: Element | Document | DocumentFragment, options?: {forget?: boolean; keepSelection?: boolean}): void;
   clearSelection(root: Element | Document | DocumentFragment): number;
@@ -38,5 +37,4 @@ export interface TypographyController {
   slotPlan(paragraph: Element, items: readonly RichTextItem[],
     options: Pick<PreparationOptions, 'language' | 'wordBreak'>, input: TypographySlotInput): FlowPlan<DerivedFlowFragment> | null;
 }
-/** Creates an independent disposable DOM projection owner; it never changes Markdown source. */
 export function createTypography(): TypographyController;

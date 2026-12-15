@@ -79,7 +79,7 @@ export function offlineTemplate(pageHtml, address = null) {
 
 export const CHOICES = Object.freeze(['drawing', 'layout', 'math', 'mermaid']);
 export const BASE_PARTS = Object.freeze([
-	'rapier-part-acorn', 'rapier-part-agent', 'rapier-part-structure', 'rapier-part-sheets', 'rapier-part-find', 'rapier-part-fonts', 'rapier-part-tables', 'rapier-part-paste', 'rapier-part-imagetools', 'rapier-part-zoom', 'rapier-part-keystrips', 'rapier-part-speech', 'rapier-part-diff', 'rapier-part-compare', 'rapier-part-archive', 'rapier-part-partshared', 'rapier-part-share', 'rapier-part-ocr', 'rapier-part-convert', 'rapier-part-word', 'rapier-part-pdf', 'rapier-part-pen', 'rapier-part-review', 'rapier-part-sourceview', 'rapier-part-trace', 'rapier-part-embed', 'rapier-part-navigator', 'rapier-part-signature',
+	'rapier-part-acorn', 'rapier-part-agent', 'rapier-part-structure', 'rapier-part-sheets', 'rapier-part-find', 'rapier-part-fonts', 'rapier-part-tables', 'rapier-part-paste', 'rapier-part-imagetools', 'rapier-part-zoom', 'rapier-part-keystrips', 'rapier-part-speech', 'rapier-part-diff', 'rapier-part-compare', 'rapier-part-archive', 'rapier-part-partshared', 'rapier-part-share', 'rapier-part-ocr', 'rapier-part-convert', 'rapier-part-print', 'rapier-part-word', 'rapier-part-pdf', 'rapier-part-pen', 'rapier-part-review', 'rapier-part-sourceview', 'rapier-part-trace', 'rapier-part-embed', 'rapier-part-navigator', 'rapier-part-signature',
 ]);
 const INVENTORY = '<script type="application/json" id="rapier-builtin-plugins">';
 const element = (html, id) => {

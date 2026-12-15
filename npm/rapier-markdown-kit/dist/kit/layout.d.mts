@@ -24,7 +24,6 @@ type LayoutPosition =
   | {align?: Alignment; wrap?: never; x?: never; y?: never}
   | {align?: never; wrap: Wrap; x?: number; y?: number}
   | {align?: never; wrap?: never; width: number; x?: number; y?: never};
-/** Numeric bounds and precision are checked by validLayout and formatLayout. */
 export type Layout = LayoutFacts & LayoutSize & LayoutPosition;
 export type LayoutField = 'align' | 'width' | 'lines' | 'wrap' | 'x' | 'y' | 'rotate' | 'opacity' |
   'first' | 'indent' | 'marker' | 'lock' | 'hyphens' | 'caps' | 'hanging' | 'before' | 'after' | 'line';
@@ -57,5 +56,4 @@ export function wrapNeighbour<T extends Element, Stop = T | null>(node: T,
 export function wrapNeighbour<T, Stop = T | null>(node: T,
   classify: (node: T) => WrapClassification<Stop>, step: (node: T, direction: 1 | -1) => T | null | undefined): T | Stop | null;
 export function wrapColumnFloor(fontSize: number | null | undefined): number;
-/** Throws TypeError when the supplied values do not belong to the closed v1 grammar. */
 export function formatLayout(value: Layout): string;

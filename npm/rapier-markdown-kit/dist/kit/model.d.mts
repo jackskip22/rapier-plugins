@@ -23,14 +23,11 @@ export interface PreparationOptions {
 }
 declare const preparedInline: unique symbol;
 declare const preparedParagraph: unique symbol;
-/** Opaque measured source. Retain the handle rather than cloning or serializing it. */
 export interface PreparedRichParagraph {readonly [preparedInline]: true}
-/** Paragraph-fit geometry is distinct from the inline engine's handle. */
 export interface ParagraphGeometry {readonly [preparedParagraph]: true}
 export type PreparedHandle = PreparedRichParagraph | ParagraphGeometry;
 type WrapPreparation = PreparationOptions & {policy?: 'wrap'};
 type ParagraphPreparation = PreparationOptions & {policy: 'paragraph'};
-/** Cancellation with return() publishes no handle or plan. */
 export interface PreparationWork<T> extends IterableIterator<void, T | null | undefined, void> {
   return(value?: T | null): IteratorReturnResult<T | null | undefined>;
 }
@@ -63,7 +60,6 @@ export function prepareRichParagraph(items: readonly RichItem[], options?: WrapP
 export function prepareRichParagraph(items: readonly RichItem[], options: PreparationOptions): PreparedHandle | null;
 export function captureFontAuthority(document?: Document | null): number;
 export function invalidateRichMetrics(document?: Document | null): number;
-/** Unsupported properties are accepted as input and return false, without changing the source. */
 export interface RichStyle {
   writingMode?: string; direction?: string; unicodeBidi?: string; textTransform?: string;
   fontKerning?: string; fontOpticalSizing?: string; fontStretch?: string; fontSizeAdjust?: string;

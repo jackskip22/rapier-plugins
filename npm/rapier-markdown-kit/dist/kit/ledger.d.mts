@@ -18,15 +18,12 @@ export interface Transaction {
   contribution?: string; contributionBaseRevision?: number; remoteTransactionId?: string;
 }
 export interface AuthoredPlacement { basis: string[]; source: string; splices: Splice[]; }
-/** A retained journal may omit navigation splices: the target's exact rows supply them. */
 export interface JournalRecord {
   transaction: Transaction; splices?: Splice[]; beforeHash: string; afterHash: string;
   metadata?: MetadataEffect; authored?: AuthoredPlacement; derivedCommentIndex?: number;
   changeSet?: {[key: string]: LedgerData};
 }
-/** An exported envelope expands every navigation record to exact splices. */
 export interface LedgerRecord extends JournalRecord { splices: Splice[]; }
-/** rapier-ledger/2: plain JSON. */
 export interface LedgerEnvelope {
   format: 'rapier-ledger/2';
   documentAuthority: string;
@@ -36,17 +33,13 @@ export interface LedgerEnvelope {
   complete: boolean;
   sha256: string;
 }
-/** Runs of [start, end, actor kind, actor id, createdAt] over the current text. */
 export interface AuthorshipEnvelope { format: 'rapier-authorship/1'; sha256: string; runs: [number, number, ActorKind, string, number | null][]; }
 export interface ReadLedger { ledger: LedgerEnvelope; text: string; metadata: Metadata; root: string; revision: number; complete: boolean; }
 export interface LedgerInput { text: string; metadata: Metadata; records: JournalRecord[]; earlier?: JournalRecord[]; documentAuthority?: string; revision?: number; root?: string; complete?: boolean; }
 
-/** A new ledger with no history. Give every copy that may later merge the same documentAuthority. */
 export function openLedger(text: string, options?: {filename?: string; docKind?: DocKind; documentAuthority?: string}): LedgerEnvelope;
 export function exportLedger(input: LedgerInput): LedgerEnvelope;
-/** Verifies the envelope (and, when given, that it describes this text and metadata); throws when it does not. */
 export function readLedger(input: LedgerEnvelope, expectedText?: string, expectedMetadata?: Metadata): ReadLedger;
-/** Records one replacement of the whole text as an act by `actor`. */
 export function replaceLedgerText(input: LedgerEnvelope, text: string, options?: {actor?: Actor; operation?: string; at?: number | null}): LedgerEnvelope;
 export function ledgerWithStart(input: LedgerEnvelope, text: string): LedgerEnvelope;
 export interface HistoryEnvelope<Segment = unknown> {
@@ -56,11 +49,9 @@ export interface HistoryEnvelope<Segment = unknown> {
   segmentIdentity: Segment[]; historyComplete: boolean; trimReason: '' | 'carried_start'; trimmedBytes: 0;
 }
 export function historyEnvelope<Segment = unknown>(input: LedgerEnvelope, segmentIdentity?: Segment[], expectedText?: string, expectedMetadata?: Metadata): HistoryEnvelope<Segment>;
-/** The actor id an agent writes under, for a door and an agent name. */
 export function agentActorId(door: string, agent?: {name: string} | null): string;
 export function textRoot(text: string): string;
 export function rootAfter(root: string, splice: Splice): string;
-/** Feed bytes, then call finish once. `bytes` counts the input supplied so far. */
 export function sha256State(): {update(input: Uint8Array): void; finish(): string; readonly bytes: number};
 
 export function authorship(input: LedgerEnvelope): AuthorshipEnvelope;
@@ -74,12 +65,10 @@ export type MergeConflict =
   | (TextMergeConflict & {code: 'text_overlap_unpreserved'});
 export interface MergeResult {
   text: string; metadata: Metadata; ledger: LedgerEnvelope;
-  /** False when a person must review: conflicts, or Will keep regions that differ. */
   clean: boolean;
   conflicts: MergeConflict[];
   review: {required: boolean; base: string; proposed: string};
 }
-/** Merges two copies of one document (same documentAuthority) without a server. */
 export function merge(first: LedgerEnvelope, second: LedgerEnvelope): MergeResult;
 export function transportInterval(start: number, end: number, splices: Splice[]): {start: number; end: number} | null;
 export function transportTouchedInterval(start: number, end: number, splices: Splice[]): {start: number; end: number};
@@ -128,9 +117,7 @@ export interface UndoHunk {
 }
 export interface SelectiveUndoOptions {
   actor?: Actor;
-  /** Retain this exact hunk while reversing the other selected hunks. */
   keepHunk?: (hunk: UndoHunk) => boolean;
-  /** Refinements must replay to the same exact text as the supplied splice. */
   splitSplice?: (input: {actId: string; beforeSource: string; splice: Splice}) => Splice[];
 }
 export interface SupersededHunk { actId: string; hunk: string; laterActIds: string[]; reason: 'later_edit' | 'already_undone'; }
@@ -139,7 +126,6 @@ export interface SelectiveUndo {
   metadata: MetadataEffect | null; afterMetadata: Metadata; effectChanged: boolean; unchanged: boolean;
   superseded: SupersededHunk[]; overlaps: SupersededHunk[];
 }
-/** Reverses chosen acts while later work stays. */
 export function selectiveUndo(input: HistoryInput, actIds: string[], options?: SelectiveUndoOptions): SelectiveUndo | HistoryFailure;
 export function replayHistory(input: HistoryInput): HistoryReplay | HistoryFailure;
 export function sourceBefore(input: HistoryInput, actId: string): HistorySourceBefore | HistoryFailure;
@@ -148,7 +134,6 @@ export function historyProjections(input: HistoryInput, ranges: (HistoryRange | 
 export function historyPlaces<Id>(input: HistoryInput, blocks: HistoryBlock<Id>[]): HistoryPlaces<Id> | HistoryFailure;
 export function groupHistoryActs(acts: Pick<HistoryAct, 'id' | 'actor' | 'createdAt' | 'turnId'>[]): HistoryGroup[];
 export function pictureHistorySplices(input: Pick<HistoryInput, 'source' | 'records'>, target: HistoryRecord, redo: boolean): Splice[] | null;
-/** Canonical input splices use `pos/removed/inserted`; the host's reciprocal log uses `at/remove/insert`. */
 export interface SourceTransportEntry { client: string; splices: {at: number; remove: number; insert: string}[]; }
 export interface AuthoredRecord {
   transaction: Pick<Transaction, 'id'> & Partial<Transaction>; splices: Splice[];
@@ -185,7 +170,6 @@ export type TextMergeConflict =
   | {kind: 'existing-conflict'; advisory: true};
 export interface TextMerge { text: string; clean: boolean; conflicts: TextMergeConflict[]; }
 export interface TextMergeOptions { oursId: string; theirsId: string; }
-/** Exact three-way text merge; a region both sides changed becomes a marked choice in the text. */
 export function mergeText(base: string | null, ours: string, theirs: string, options?: TextMergeOptions): TextMerge;
 export function inspectTextConflicts(text: string, options?: {nested?: boolean}): TextConflict[];
 export function resolveTextConflict(text: string, conflict: TextConflictDescriptor, device: string | number): string;

@@ -2,7 +2,7 @@
 
 For videos, see [Video Shrinker for Obsidian](https://obsidian.md/plugins?id=video-shrinker): it trims videos without re-encoding, edits their details, and compresses and converts them, offline and free.
 
-Open `.jxl` pictures in your notes, and convert PNG, JPEG, WebP and GIF files to smaller JPEG XL files, as you paste or across the vault. Animated JPEG XL plays, including the files made from GIFs. Every feature is free in Obsidian.
+Open `.jxl` pictures in your notes, and convert PNG, JPEG, WebP, GIF and HEIC files to smaller JPEG XL files, as you paste or across the vault. Animated JPEG XL plays, including the files made from GIFs. Every feature is free in Obsidian.
 
 ![A .jxl picture embedded in a note](obsidian/docs/embed.png)
 ![Convert all pictures: the plan, before anything changes](obsidian/docs/convert.png)

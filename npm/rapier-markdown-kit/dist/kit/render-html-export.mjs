@@ -154,7 +154,7 @@ function* _rapierShareCapLongCodeBlocksSteps(root) {
 }
 
 async function _rapierBuildSharedPage(captured) {
-	const context = await _rapierPrepareInterchangeContext({kind: 'share'}, captured);
+	const context = await _rapierPrepareInterchangeContext({kind: 'share', work: captured?.work}, captured);
 	const artifact = await _rapierBuildArtifact({kind: 'standalone'}, context);
 	const blob = new Blob([artifact.html], {type: 'text/html;charset=utf-8'});
 	return {blob, filename: context.baseName + '.html'};

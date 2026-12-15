@@ -24,14 +24,10 @@ export interface MarkdownTokenInput {
   readonly children?: readonly MarkdownTokenInput[] | null;
 }
 export interface ParsedMarkdown {
-  /** The exact full document, before normalization or front matter removal. */
   readonly source: string;
   readonly revision: Revision;
-  /** Includes every option or plugin setting that can change this parse's meaning. */
   readonly grammar: GrammarIdentity;
   readonly complete: true;
-  /** The shared front matter owner's body offset; zero if the parser read the full source.
-   * Token maps and recorded layout target offsets must be relative to that parsed body. */
   readonly bodyOffset?: number;
   readonly tokens: readonly MarkdownTokenInput[];
   readonly env?: {
@@ -70,9 +66,7 @@ export interface MarkdownProjection {
   readonly coverage: {readonly tokens: 'complete'; readonly tokenCount: number; readonly spans: 'complete' | 'partial'};
   readonly omissions: readonly {readonly domain: string; readonly reason: string; readonly count?: number}[];
 }
-/** Project one completed parse. Does not parse again, normalize source, render or admit edits. */
 export function projectMarkdown(parsed: ParsedMarkdown): MarkdownProjection;
-/** Checks source, revision and grammar binding; does not authenticate an externally supplied projection. */
 export function projectionMatches(projection: MarkdownProjection, current: {
   readonly source: string; readonly revision: Revision; readonly grammar: GrammarIdentity;
 }): boolean;

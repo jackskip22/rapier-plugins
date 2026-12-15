@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
-import {htmlPlaceholder, mountHtmlBlocks, materializeObjects, objectPosterLabel, htmlImageRecord, htmlLayoutEdit, htmlModeEdit, mergeHtmlObjectBlocks} from '../spec/html-blocks.mjs';
+import {htmlPlaceholder, mountHtmlBlocks, materializeObjects, objectPosterLabel, htmlImageRecord, htmlLayoutEdit, htmlModeEdit, mergeHtmlObjectBlocks, _rapierHtmlCodePaint} from '../spec/html-blocks.mjs';
 import {finish, finishAsync, cloneTree, cleanTree, serializeTree, htmlParts, admitHtml, htmlBoundary, pause, check} from './render-work.mjs';
+import {parseMarkdownWork} from './parse-work.mjs';
 import {installWikiParser, wikiAddress} from './wiki.mjs';
 const RAPIER_TABLE_CAPTION_PREFIX_RE = /^(?:Table:|:) /;
 const RAPIER_PORTABLE_HIGHLIGHT_HEX = Object.freeze({
@@ -47,7 +48,7 @@ function createMarkdownRenderer(runtime) {
           node.setAttribute('data-rapier-visible', encodeURIComponent(node.textContent));
           node.setAttribute('data-rapier-wiki-ready', '');
           node.contentEditable = 'false';
-        } catch (_) {  }
+        } catch (_) {   }
         finally { wikiBusy.delete(node); }
       }
     }, 125);
@@ -769,11 +770,30 @@ async function _rapierRenderSemanticRootAsync(canonical, metadata, options = {})
 	const fallbackEnv = options.page ? {rapierPage: true} : {};
 	const wikiLinks = markdown.includes('[[') && wikiMode(options);
 	if (wikiLinks) fallbackEnv.rapierWikiLinks = wikiLinks;
-	const nesting = options.maxNesting > 0 ? options.maxNesting : 0, saved = md.options.maxNesting;
-	if (nesting) md.options.maxNesting = nesting;
-	let parsed;
-	try { parsed = !wikiLinks && options.parsed || (runtime.parseAsync && !wikiLinks && !nesting ? await runtime.parseAsync(markdown, options) : {tokens: md.parse(markdown, fallbackEnv), env: fallbackEnv}); }
-	finally { md.options.maxNesting = saved; }
+	const nesting = options.maxNesting > 0 ? options.maxNesting : 0;
+	let parsed = !wikiLinks && options.parsed || null;
+	if (!parsed) {
+		if (runtime.parseAsync && !wikiLinks && !nesting) {
+			parsed = await runtime.parseAsync(markdown, options);
+		} else {
+			const parserForRun = nesting && nesting !== md.options.maxNesting
+				? Object.create(md, {options: {value: {...md.options, maxNesting: nesting}}})
+				: md;
+			let parseBegan = performance.now();
+			const parseWork = {
+				signal: work?.signal,
+				async yield() {
+					check(work);
+					if (performance.now() - parseBegan >= 8 || typeof work?.onParseYield === 'function') {
+						work?.onParseYield?.();
+						await pause(work, .15, 'parse');
+						parseBegan = performance.now();
+					}
+				},
+			};
+			parsed = {tokens: await parseMarkdownWork(parserForRun, markdown, fallbackEnv, parseWork), env: fallbackEnv};
+		}
+	}
 	let {tokens, env} = parsed, labels = env.footnotes?.list?.map((item, index) => String(item?.label || ('inline-' + (index + 1))));
 	const cutAt = nesting ? _rapierNestingCutAt(tokens, nesting) : -1;
 	tokens = _rapierCloseOpenDetails(tokens);
@@ -1918,7 +1938,7 @@ function _rapierPortableTableText(table, options) { return finish(_rapierPortabl
 
 function* _rapierPortableTableTextSteps(table, options) {
 	const opts = options || {}, rows = [];
-	const walker = document.createTreeWalker(table, 1 );
+	const walker = document.createTreeWalker(table, 1 /* SHOW_ELEMENT */);
 	let row = table.tagName === 'TR' ? table : walker.nextNode();
 	while (row) {
 		yield;
@@ -2141,4 +2161,4 @@ function renderWithMathML(source, metadata = {}) {
 }
 export {RAPIER_TABLE_CAPTION_PREFIX_RE as tableCaptionPrefix, RAPIER_PORTABLE_HIGHLIGHT_HEX as portableHighlightHex, _RAPIER_RTL_SCRIPT as rtlScripts, createMarkdownRenderer};
 
-export {mountHtmlBlocks, materializeObjects, objectPosterLabel, htmlImageRecord, htmlLayoutEdit, htmlModeEdit, mergeHtmlObjectBlocks};
+export {mountHtmlBlocks, materializeObjects, objectPosterLabel, htmlImageRecord, htmlLayoutEdit, htmlModeEdit, mergeHtmlObjectBlocks, _rapierHtmlCodePaint};
