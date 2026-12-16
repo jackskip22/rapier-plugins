@@ -8,6 +8,41 @@ export const pictures = (n: number) => `${n} picture${n === 1 ? '' : 's'}`;
 export const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'heic', 'heif'];
 export const VIDEO_EXTENSIONS = ['mp4', 'mov', 'webm', 'mkv'];
 export const isVideoExt = (ext: string): boolean => VIDEO_EXTENSIONS.includes(ext.toLowerCase());
+export type FormatKey = 'png' | 'jpeg' | 'webp' | 'gif' | 'heic' | 'mp4' | 'mov' | 'webm' | 'mkv';
+export type FormatSelection = Record<FormatKey, boolean>;
+export const FORMAT_GROUPS: ReadonlyArray<{label: string; items: ReadonlyArray<{key: FormatKey; label: string}>}> = [
+  {label: 'Images', items: [
+    {key: 'png', label: 'PNG'},
+    {key: 'jpeg', label: 'JPEG'},
+    {key: 'webp', label: 'WebP'},
+    {key: 'gif', label: 'GIF'},
+    {key: 'heic', label: 'HEIC'},
+  ]},
+  {label: 'Videos', items: [
+    {key: 'mp4', label: 'MP4'},
+    {key: 'mov', label: 'MOV'},
+    {key: 'webm', label: 'WebM'},
+    {key: 'mkv', label: 'MKV'},
+  ]},
+];
+export const DEFAULT_FORMATS: FormatSelection = {
+  png: true, jpeg: true, webp: true, gif: true, heic: true,
+  mp4: false, mov: false, webm: false, mkv: false,
+};
+const EXT_TO_FORMAT: Readonly<Record<string, FormatKey>> = {
+  png: 'png', jpg: 'jpeg', jpeg: 'jpeg', webp: 'webp', gif: 'gif', heic: 'heic', heif: 'heic',
+  mp4: 'mp4', mov: 'mov', webm: 'webm', mkv: 'mkv',
+};
+export const formatOfExt = (ext: string): FormatKey | null => EXT_TO_FORMAT[ext.toLowerCase()] ?? null;
+export function normalizeFormats(raw: unknown): FormatSelection {
+  const out: FormatSelection = {...DEFAULT_FORMATS};
+  if (!raw || typeof raw !== 'object') return out;
+  const rec = raw as Record<string, unknown>;
+  for (const k of Object.keys(DEFAULT_FORMATS) as FormatKey[]) {
+    if (typeof rec[k] === 'boolean') out[k] = rec[k];
+  }
+  return out;
+}
 export const MAX_PIXELS = 64_000_000;
 export const maxPixelsFor = (mobile: boolean): number => (mobile ? 24_000_000 : MAX_PIXELS);
 export const ANIMATION_KEEP_BYTES = 64 * 1024 * 1024;

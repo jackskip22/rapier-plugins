@@ -39,7 +39,7 @@ One file each, converted by this plugin at its defaults (quality High). WebP mad
 
 rapier-jxl makes smaller files than other encoders and automatically keeps text exact inside screenshots while still compressing surrounding images.
 
-Animated GIFs, animated PNGs and lossless animated WebPs become animated JPEG XL, with every frame, its time and the loop count. Videos in the vault (MP4, MOV, WebM and MKV) convert to animated JPEG XL beside the original, trimmed and resized first. An image already saved with loss (a lossy WebP) is left as it is.
+Animated GIFs, animated PNGs and lossless animated WebPs become animated JPEG XL, with every frame, its time and the loop count. Videos (MP4, MOV, WebM and MKV) convert to animated JPEG XL when you pick Convert to JPEG XL on one, or automatically only when you turn their format on in settings. An image already saved with loss (a lossy WebP) is left as it is.
 
 ## JPEG XL
 

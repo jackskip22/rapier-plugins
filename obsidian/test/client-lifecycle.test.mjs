@@ -157,6 +157,12 @@ function host(imageDecoder, customDate) {
     return f;
   };
   state.putVaultFile = putVaultFile;
+  state.addVaultFile = (rawPath, content, mtime = 1, ctime = 1) => {
+    const f = putVaultFile(rawPath, content, mtime, ctime);
+    for (const fn of state.vaultEvents?.create ?? []) fn(f);
+    return f;
+  };
+  state.triggerLayoutReady = () => { while (state.layout.length) state.layout.shift()(); };
 
   const app = {
     workspace: {
@@ -194,17 +200,20 @@ function host(imageDecoder, customDate) {
       },
       adapter: {getResourcePath: p => 'vault:/' + p},
       getResourcePath(file) { state.resourcePaths++; return 'vault:' + file.path; },
+      on(name, cb) { ((state.vaultEvents ||= {})[name] ||= []).push(cb); return name; },
       async createBinary(path, buf, opts) {
         state.writes++;
         const clean = normalizePath(path);
         if (state.vaultFiles.has(clean)) throw new Error('File already exists: ' + clean);
         if (buf instanceof ArrayBuffer || ArrayBuffer.isView(buf)) {
-          return putVaultFile(
+          const created = putVaultFile(
             clean,
             buf instanceof ArrayBuffer ? new Uint8Array(buf) : new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength),
             opts?.mtime ?? 1,
             opts?.ctime ?? 1,
           );
+          for (const fn of state.vaultEvents?.create ?? []) fn(created);
+          return created;
         }
         return {path: clean};
       },
@@ -892,7 +901,9 @@ test('JxlSettingTab declares native Obsidian setting groups with no text under c
 
   const firstItems = groups[0].items;
   assert.deepEqual([...firstItems.map(i => i.name)], [
-    'Convert pasted and dropped pictures',
+    'Convert pasted and dropped files',
+    'Convert new files in the vault',
+    'Formats',
     'Name after the note',
     'Remove originals',
     'Quality',
@@ -902,12 +913,12 @@ test('JxlSettingTab declares native Obsidian setting groups with no text under c
     'You can test effort level and quality settings on rapier.website/jxl',
     'Treat pictures as',
   ]);
-  assert.deepEqual(JSON.parse(JSON.stringify(firstItems[3].control)), {
+  assert.deepEqual(JSON.parse(JSON.stringify(firstItems[5].control)), {
     type: 'dropdown',
     key: 'quality',
     options: {'90': 'High', '95': 'Very high', '100': 'Lossless'},
   });
-  assert.deepEqual(JSON.parse(JSON.stringify(firstItems[5].control)), {
+  assert.deepEqual(JSON.parse(JSON.stringify(firstItems[7].control)), {
     type: 'dropdown',
     key: 'largestSide',
     options: {'0': 'Original', '3840': '3840 px', '2560': '2560 px', '1920': '1920 px', '1280': '1280 px'},
@@ -932,7 +943,7 @@ test('JxlSettingTab declares native Obsidian setting groups with no text under c
       return this;
     },
   };
-  firstItems[4].render(fakeSetting);
+  firstItems[6].render(fakeSetting);
   assert.deepEqual(classes, ['jxl-sub-setting']);
   assert.equal(toggleVal, false);
   await toggleChange(true);
@@ -1435,4 +1446,375 @@ test('ConvertModal counts .heic and .heif in vault and folder, paste and drop ha
   assert.equal(h.state.vaultFiles.get('Attachments/IMG_4201.jxl')?.stat.ctime, 1720981000000);
   assert.ok(h.state.trashed.includes('Attachments/IMG_4201.heic'));
   assert.equal(h2.extension, 'heif');
+});
+
+const nextMsg = async h => { for (let i = 0; i < 400 && (h.state.workers.at(-1)?.messages.length ?? 0) === 0; i++) await new Promise(r => setTimeout(r, 2)); const w = h.state.workers.at(-1); assert.ok(w?.messages.length, 'expected worker call'); return w; };
+
+test('two automatic toggles sit one above the other, both off by default, and paste description and README line 42 follow copy rules', async t => {
+  const h = host(); t.after(h.unload);
+  await h.plugin.onload();
+  assert.equal(h.plugin.settings.convertOnImport, false);
+  assert.equal(h.plugin.settings.convertNewFiles, false);
+
+  const tab = h.state.settingTabs[0];
+  const items = tab.getSettingDefinitions()[0].items;
+  assert.equal(items[0].name, 'Convert pasted and dropped files');
+  assert.equal(items[0].control?.type, 'toggle');
+  assert.equal(items[0].control?.key, 'convertOnImport');
+  assert.ok(typeof items[0].desc === 'string' && items[0].desc.length > 0);
+  assert.doesNotMatch(items[0].desc, /\b(?:png|jpeg(?!\s+xl)|jpg|webp|gif|heic|heif|mp4|mov|webm|mkv)\b/i);
+  assert.equal(items[0].desc.includes(';'), false);
+
+  assert.equal(items[1].name, 'Convert new files in the vault');
+  assert.equal(items[1].control?.type, 'toggle');
+  assert.equal(items[1].control?.key, 'convertNewFiles');
+
+  const readme = await readFile(join(here, 'README.md'), 'utf8');
+  assert.equal(readme.includes(';'), false);
+  const line42 = readme.split('\n')[41];
+  assert.doesNotMatch(readme, /Videos in the vault \(MP4, MOV, WebM and MKV\) convert to animated JPEG XL beside the original/);
+  assert.match(line42, /Convert to JPEG XL/);
+  assert.match(line42, /automatically only when/i);
+});
+
+test('Formats badge row renders Images (on) and Videos (off) groups as shared sub-setting, toggles badges, tracks quiet vs active state, and uses Obsidian CSS variables with 44px touch targets', async t => {
+  const h = host(); t.after(h.unload);
+  await h.plugin.onload();
+  const tab = h.state.settingTabs[0];
+  const items = tab.getSettingDefinitions()[0].items;
+  const formatsItem = items[2];
+  assert.equal(formatsItem.name, 'Formats');
+  assert.equal(typeof formatsItem.render, 'function');
+
+  const settingEl = h.activeDocument.createElement('div');
+  const infoEl = settingEl.createDiv({cls: 'setting-item-info'});
+  const nameEl = infoEl.createDiv({cls: 'setting-item-name'});
+  const descEl = infoEl.createDiv({cls: 'setting-item-description'});
+  const controlEl = settingEl.createDiv({cls: 'setting-item-control'});
+  const fakeSetting = {
+    settingEl, infoEl, nameEl, descEl, controlEl,
+    setName(n) { nameEl.textContent = n; return this; },
+    setDesc(d) { descEl.textContent = d; return this; },
+  };
+  formatsItem.render(fakeSetting);
+
+  assert.equal(nameEl.textContent, 'Formats');
+  assert.equal(settingEl.classList.contains('jxl-sub-setting'), true);
+  assert.equal(settingEl.classList.contains('is-quiet'), true);
+
+  const findByClass = (root, cls) => [
+    ...(root.classes?.has(cls) ? [root] : []),
+    ...(root.children ?? []).flatMap(c => findByClass(c, cls)),
+  ];
+  const groups = findByClass(controlEl, 'jxl-format-group');
+  assert.equal(groups.length, 2);
+  const groupInfo = groups.map(g => ({
+    label: findByClass(g, 'jxl-format-group-label')[0]?.textContent,
+    badges: findByClass(g, 'jxl-format-badge').map(b => ({
+      text: b.textContent,
+      key: b.getAttribute('data-format'),
+      pressed: b.getAttribute('aria-pressed'),
+      active: b.classList.contains('is-active'),
+      el: b,
+    })),
+  }));
+
+  assert.equal(groupInfo[0].label, 'Images');
+  assert.deepEqual(groupInfo[0].badges.map(b => [b.text, b.key, b.pressed, b.active]), [
+    ['PNG', 'png', 'true', true],
+    ['JPEG', 'jpeg', 'true', true],
+    ['WebP', 'webp', 'true', true],
+    ['GIF', 'gif', 'true', true],
+    ['HEIC', 'heic', 'true', true],
+  ]);
+
+  assert.equal(groupInfo[1].label, 'Videos');
+  assert.deepEqual(groupInfo[1].badges.map(b => [b.text, b.key, b.pressed, b.active]), [
+    ['MP4', 'mp4', 'false', false],
+    ['MOV', 'mov', 'false', false],
+    ['WebM', 'webm', 'false', false],
+    ['MKV', 'mkv', 'false', false],
+  ]);
+
+  await tab.setControlValue('convertOnImport', true);
+  assert.equal(settingEl.classList.contains('is-quiet'), false);
+  await tab.setControlValue('convertOnImport', false);
+  assert.equal(settingEl.classList.contains('is-quiet'), true);
+  await tab.setControlValue('convertNewFiles', true);
+  assert.equal(settingEl.classList.contains('is-quiet'), false);
+  await tab.setControlValue('convertNewFiles', false);
+  assert.equal(settingEl.classList.contains('is-quiet'), true);
+
+  const heicBtn = groupInfo[0].badges.find(b => b.key === 'heic').el;
+  heicBtn.dispatch('click');
+  await turn();
+  assert.equal(h.plugin.settings.formats.heic, false);
+  assert.equal(h.state.savedData.formats.heic, false);
+  assert.equal(heicBtn.getAttribute('aria-pressed'), 'false');
+  assert.equal(heicBtn.classList.contains('is-active'), false);
+
+  const mp4Btn = groupInfo[1].badges.find(b => b.key === 'mp4').el;
+  mp4Btn.dispatch('click');
+  await turn();
+  assert.equal(h.plugin.settings.formats.mp4, true);
+  assert.equal(h.state.savedData.formats.mp4, true);
+  assert.equal(mp4Btn.getAttribute('aria-pressed'), 'true');
+  assert.equal(mp4Btn.classList.contains('is-active'), true);
+
+  const css = await readFile(join(here, 'styles.css'), 'utf8');
+  assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b/i);
+  assert.doesNotMatch(css, /--rapier-/);
+  assert.match(css, /\.jxl-format-badge\s*\{[^}]*min-height:\s*44px/s);
+  assert.match(css, /\.is-quiet/);
+});
+
+test('saved settings from older versions and partial format maps load with the new defaults', async t => {
+  const expectedDefaults = {png: true, jpeg: true, webp: true, gif: true, heic: true, mp4: false, mov: false, webm: false, mkv: false};
+  for (const [saved, wantImport, wantVault, wantFormats] of [
+    [null, false, false, expectedDefaults],
+    [{}, false, false, expectedDefaults],
+    [{convertOnImport: true, quality: 95, removeOriginals: true}, true, false, expectedDefaults],
+    [{convertNewFiles: true, formats: {heic: false, mp4: true}}, false, true, {...expectedDefaults, heic: false, mp4: true}],
+    [{convertOnImport: 'yes', convertNewFiles: 1, formats: {png: 'no', mov: 1, extra: true}}, false, false, expectedDefaults],
+  ]) {
+    const h = host(); t.after(h.unload);
+    h.state.loadData = async () => saved;
+    await h.plugin.onload();
+    assert.equal(h.plugin.settings.convertOnImport, wantImport);
+    assert.equal(h.plugin.settings.convertNewFiles, wantVault);
+    assert.deepEqual({...h.plugin.settings.formats}, wantFormats);
+  }
+});
+
+test('paste and drop convert only picked formats, leaving unpicked images alone and converting picked videos', async t => {
+  const h = host(); t.after(h.unload);
+  await h.plugin.onload();
+  h.plugin.settings.convertOnImport = true;
+  h.plugin.settings.formats.heic = false;
+  h.plugin.settings.formats.jpeg = false;
+
+  const inserted = [];
+  const editor = {getCursor: () => ({line: 0, ch: 0}), replaceRange: txt => { inserted.push(txt); }};
+
+  for (const [name, type] of [['IMG_1.heic', 'image/heic'], ['IMG_2.heif', ''], ['photo.jpg', 'image/jpeg'], ['photo.jpeg', ''], ['clip.mp4', 'video/mp4']]) {
+    let prevented = false;
+    const f = {name, type, arrayBuffer: async () => bytes().buffer};
+    h.state.workspaceEvents['editor-drop']({defaultPrevented: false, preventDefault() { prevented = true; }, dataTransfer: {files: [f]}}, editor, {file: {path: 'Note.md'}});
+    assert.equal(prevented, false, `${name} must not be intercepted when its badge is off`);
+  }
+  assert.equal(h.state.workers.length, 0);
+
+  let pngPrevented = false;
+  const pngFile = {name: 'diagram.png', type: 'image/png', arrayBuffer: async () => bytes().buffer};
+  h.state.workspaceEvents['editor-paste']({defaultPrevented: false, preventDefault() { pngPrevented = true; }, clipboardData: {files: [pngFile]}}, editor, {file: {path: 'Note.md'}});
+  assert.equal(pngPrevented, true);
+  await nextMsg(h);
+  h.state.workers.at(-1).reply({bytes: new Uint8Array([0xff, 0x0a, 1]), kept: 'pixels'});
+  await nextMsg(h);
+  h.state.workers.at(-1).reply({ok: true});
+  for (let i = 0; i < 30 && inserted.length < 1; i++) await turn();
+  assert.equal(inserted[0], '![[diagram.jxl]]');
+
+  let mixedPrevented = false;
+  const mixPng = {name: 'keep-jxl.png', type: 'image/png', arrayBuffer: async () => bytes().buffer};
+  const mixHeic = {name: 'leave-raw.heic', type: 'image/heic', arrayBuffer: async () => bytes().buffer};
+  h.state.workspaceEvents['editor-drop']({defaultPrevented: false, preventDefault() { mixedPrevented = true; }, dataTransfer: {files: [mixPng, mixHeic]}}, editor, {file: {path: 'Note.md'}});
+  assert.equal(mixedPrevented, true);
+  await nextMsg(h);
+  h.state.workers.at(-1).reply({bytes: new Uint8Array([0xff, 0x0a, 2]), kept: 'pixels'});
+  await nextMsg(h);
+  h.state.workers.at(-1).reply({ok: true});
+  for (let i = 0; i < 40 && inserted.length < 2; i++) await turn();
+  assert.equal(inserted[1], '![[keep-jxl.jxl]]\n![[leave-raw.heic]]');
+
+  let seenReadOpts = null;
+  h.plugin.readVideoFrames = async (_blob, opts) => {
+    seenReadOpts = opts;
+    return {width: 32, height: 24, loops: 0, frames: [{data: new Uint8Array(32 * 24 * 4), duration: 100}]};
+  };
+  h.plugin.settings.formats.mp4 = true;
+  h.plugin.settings.quality = 95;
+  h.plugin.settings.effort = 10;
+  h.plugin.settings.largestSide = 1280;
+  h.plugin.settings.nameAfterNote = true;
+
+  let vidPrevented = false;
+  const mp4File = {name: 'video.mp4', type: 'video/mp4', lastModified: 1740000000000, arrayBuffer: async () => new Uint8Array([0, 0, 0, 24]).buffer};
+  h.state.workspaceEvents['editor-drop']({defaultPrevented: false, preventDefault() { vidPrevented = true; }, dataTransfer: {files: [mp4File]}}, editor, {file: {path: 'Notes/Sprint Demo.md'}});
+  assert.equal(vidPrevented, true);
+  await nextMsg(h);
+  const encCall = h.state.workers.at(-1).messages[0];
+  assert.equal(encCall.op, 'encodeVideo');
+  assert.equal(encCall.args[1].quality, 95);
+  assert.equal(encCall.args[1].effort, EFFORT.max);
+  assert.equal(seenReadOpts?.longSide, 1280);
+  h.state.workers.at(-1).reply({bytes: new Uint8Array([0xff, 0x0a, 9]), kept: 'lossy'});
+  await nextMsg(h);
+  assert.equal(h.state.workers.at(-1).messages[0].op, 'verifyVideoJxl');
+  h.state.workers.at(-1).reply({ok: true});
+  for (let i = 0; i < 40 && inserted.length < 3; i++) await turn();
+  assert.equal(inserted[2], '![[Sprint Demo.jxl]]');
+});
+
+test('new vault files convert only picked formats with manual quality, effort, largestSide, collision naming, link update, and removeOriginals', async t => {
+  const h = host(); t.after(h.unload);
+  h.state.loadData = async () => ({
+    convertNewFiles: true,
+    quality: 95,
+    effort: 10,
+    exactScreenshots: true,
+    largestSide: 1280,
+    look: 'screenshot',
+    removeOriginals: true,
+    formats: {png: true, jpeg: true, webp: true, gif: true, heic: false, mp4: true, mov: false, webm: false, mkv: false},
+  });
+  h.state.putVaultFile('Notes/Log.md', 'Shot: ![[Attachments/shot.png]] and Clip: ![[Clips/demo.mp4]]');
+  h.state.getFirstLinkpathDest = () => null;
+  await h.plugin.onload();
+  h.state.triggerLayoutReady();
+
+  h.state.addVaultFile('Attachments/skip.heic', new Uint8Array([1, 2, 3, 4]), 2000, 2000);
+  h.state.addVaultFile('Attachments/skip2.heif', new Uint8Array([1, 2, 3, 4]), 2000, 2000);
+  h.state.addVaultFile('Clips/skip.mov', new Uint8Array([1, 2, 3, 4]), 2000, 2000);
+  await turn(); await turn();
+  assert.equal(h.state.workers.length, 0);
+  assert.equal(h.state.trashed.length, 0);
+
+  h.state.addVaultFile('Attachments/shot.png', new Uint8Array([137, 80, 78, 71, 1, 2, 3, 4]), 3000, 2500);
+  await nextMsg(h);
+  const imgCall = h.state.workers.at(-1).messages[0];
+  assert.equal(imgCall.op, 'convert');
+  assert.equal(imgCall.args[1], 'png');
+  assert.equal(imgCall.args[2].quality, 95);
+  assert.equal(imgCall.args[2].effort, 10);
+  assert.equal(imgCall.args[2].exactScreenshots, true);
+  assert.equal(imgCall.args[2].largestSide, 1280);
+  assert.equal(imgCall.args[2].mode, 'screenshot');
+  h.state.workers.at(-1).reply({bytes: new Uint8Array([0xff, 0x0a, 7]), kept: 'pixels'});
+  await nextMsg(h);
+  h.state.workers.at(-1).reply({ok: true});
+  await h.plugin.waitForIdle();
+
+  assert.ok(h.state.vaultFiles.has('Attachments/shot.jxl'));
+  assert.equal(h.state.vaultFiles.has('Attachments/shot.png'), false);
+  assert.ok(h.state.trashed.includes('Attachments/shot.png'));
+  assert.equal(h.state.vaultFiles.get('Attachments/shot.jxl')?.stat.mtime, 3000);
+  assert.equal(h.state.vaultText.get('Notes/Log.md'), 'Shot: ![[Attachments/shot.jxl]] and Clip: ![[Clips/demo.mp4]]');
+
+  h.state.addVaultFile('Attachments/shot.png', new Uint8Array([137, 80, 78, 71, 9, 9, 9, 9]), 9000, 9000);
+  await nextMsg(h);
+  h.state.workers.at(-1).reply({bytes: new Uint8Array([0xff, 0x0a, 8]), kept: 'pixels'});
+  await nextMsg(h);
+  h.state.workers.at(-1).reply({ok: true});
+  await h.plugin.waitForIdle();
+  assert.ok(h.state.vaultFiles.has('Attachments/shot 1.jxl'));
+
+  let vidReadOpts = null;
+  h.plugin.readVideoFrames = async (_blob, opts) => {
+    vidReadOpts = opts;
+    return {width: 16, height: 16, loops: 0, frames: [{data: new Uint8Array(16 * 16 * 4), duration: 100}]};
+  };
+  h.state.addVaultFile('Clips/demo.mp4', new Uint8Array([0, 0, 0, 24, 1, 2, 3, 4]), 4000, 4000);
+  await nextMsg(h);
+  const vidCall = h.state.workers.at(-1).messages[0];
+  assert.equal(vidCall.op, 'encodeVideo');
+  assert.equal(vidCall.args[1].quality, 95);
+  assert.equal(vidCall.args[1].effort, EFFORT.max);
+  assert.equal(vidReadOpts?.longSide, 1280);
+  h.state.workers.at(-1).reply({bytes: new Uint8Array([0xff, 0x0a, 11]), kept: 'lossy'});
+  await nextMsg(h);
+  assert.equal(h.state.workers.at(-1).messages[0].op, 'verifyVideoJxl');
+  h.state.workers.at(-1).reply({ok: true});
+  await h.plugin.waitForIdle();
+
+  assert.ok(h.state.vaultFiles.has('Clips/demo.jxl'));
+  assert.ok(h.state.trashed.includes('Clips/demo.mp4'));
+  assert.equal(h.state.vaultText.get('Notes/Log.md'), 'Shot: ![[Attachments/shot.jxl]] and Clip: ![[Clips/demo.jxl]]');
+});
+
+test('a new vault file converts once: ignores startup files before layoutReady, .jxl files, plugin-written files, duplicate events, and already-converted synced files', async t => {
+  const h = host(); t.after(h.unload);
+  h.state.loadData = async () => ({convertOnImport: true, convertNewFiles: true});
+  await h.plugin.onload();
+
+  h.state.addVaultFile('Attachments/startup.png', new Uint8Array([137, 80, 78, 71, 1, 2, 3]), 1000, 1000);
+  await turn(); await turn();
+  assert.equal(h.state.workers.length, 0);
+  assert.equal(h.state.vaultFiles.has('Attachments/startup.jxl'), false);
+
+  h.state.triggerLayoutReady();
+
+  h.state.addVaultFile('Attachments/already.jxl', new Uint8Array([0xff, 0x0a, 1, 2]), 2000, 2000);
+  await turn(); await turn();
+  assert.equal(h.state.workers.length, 0);
+
+  h.state.addVaultFile('Attachments/synced.jxl', new Uint8Array([0xff, 0x0a, 3, 4]), 5000, 5000);
+  h.state.addVaultFile('Attachments/synced.png', new Uint8Array([137, 80, 78, 71, 5, 6, 7]), 5000, 5000);
+  await turn(); await turn();
+  assert.equal(h.state.workers.length, 0);
+  assert.equal(h.state.vaultFiles.has('Attachments/synced 1.jxl'), false);
+
+  h.state.addVaultFile('Attachments/synced-reverse.png', new Uint8Array([137, 80, 78, 71, 5, 6, 7]), 5500, 5500);
+  h.state.addVaultFile('Attachments/synced-reverse.jxl', new Uint8Array([0xff, 0x0a, 3, 4]), 5500, 5500);
+  await h.plugin.waitForIdle();
+  assert.equal(h.state.workers.length, 0);
+  assert.equal(h.state.vaultFiles.has('Attachments/synced-reverse 1.jxl'), false);
+
+  const dup = h.state.putVaultFile('Attachments/once.png', new Uint8Array([137, 80, 78, 71, 8, 9, 10]), 6000, 6000);
+  for (const fn of h.state.vaultEvents?.create ?? []) { fn(dup); fn(dup); }
+  await nextMsg(h);
+  assert.equal(h.state.workers.at(-1).messages.length, 1);
+  h.state.workers.at(-1).reply({bytes: new Uint8Array([0xff, 0x0a, 12]), kept: 'pixels'});
+  await nextMsg(h);
+  h.state.workers.at(-1).reply({ok: true});
+  await h.plugin.waitForIdle();
+  assert.ok(h.state.vaultFiles.has('Attachments/once.jxl'));
+  assert.equal(h.state.vaultFiles.has('Attachments/once 1.jxl'), false);
+
+  h.plugin.startRun('png', [{src: {path: 'Attachments/once.jxl', size: 3, mtime: 6000}, dest: 'Attachments/restored.png'}]);
+  await nextMsg(h);
+  h.state.workers.at(-1).reply({bytes: new Uint8Array([137, 80, 78, 71, 1, 1, 1])});
+  await nextMsg(h);
+  h.state.workers.at(-1).reply({ok: true});
+  for (let i = 0; i < 50 && h.plugin.running; i++) await turn();
+  await turn(); await turn();
+  assert.ok(h.state.vaultFiles.has('Attachments/restored.png'));
+  assert.equal(h.state.vaultFiles.has('Attachments/restored.jxl'), false);
+
+  const editor = {getCursor: () => ({line: 0, ch: 0}), replaceRange() {}};
+  const unshrunk = {name: 'tiny.png', type: 'image/png', arrayBuffer: async () => bytes().buffer};
+  const imp = h.plugin.importAll([unshrunk], editor, {line: 0, ch: 0}, 'Note.md');
+  await nextMsg(h);
+  h.state.workers.at(-1).reply({bytes: null, reason: 'No smaller.'});
+  await imp;
+  await turn(); await turn();
+  assert.ok(h.state.vaultFiles.has('tiny.png'));
+  assert.equal(h.state.vaultFiles.has('tiny.jxl'), false);
+
+  h.plugin.settings.removeOriginals = true;
+  h.state.addVaultFile('Attachments/burst-a.png', new Uint8Array([137, 80, 78, 71, 1]), 8000, 8000);
+  h.state.addVaultFile('Attachments/burst-b.png', new Uint8Array([137, 80, 78, 71, 2]), 8000, 8000);
+  await nextMsg(h);
+  h.state.addVaultFile('Attachments/burst-c.png', new Uint8Array([137, 80, 78, 71, 3]), 8000, 8000);
+  for (let k = 0; k < 3; k++) {
+    await nextMsg(h);
+    h.state.workers.at(-1).reply({bytes: new Uint8Array([0xff, 0x0a, 20 + k]), kept: 'pixels'});
+    await nextMsg(h);
+    h.state.workers.at(-1).reply({ok: true});
+  }
+  await h.plugin.waitForIdle();
+  assert.ok(h.state.vaultFiles.has('Attachments/burst-a.jxl'));
+  assert.ok(h.state.vaultFiles.has('Attachments/burst-b.jxl'));
+  assert.ok(h.state.vaultFiles.has('Attachments/burst-c.jxl'));
+  assert.equal(h.state.notices.some(n => String(n.text).includes('already running')), false);
+
+  const undoCmd = h.state.commands.find(c => c.id === 'undo');
+  assert.equal(undoCmd.checkCallback(true), true);
+  undoCmd.checkCallback(false);
+  await nextMsg(h);
+  h.state.workers.at(-1).reply(new Uint8Array([137, 80, 78, 71, 3]));
+  for (let i = 0; i < 40 && h.plugin.settings.lastRun.length > 0; i++) await turn();
+  await h.plugin.waitForIdle();
+  assert.ok(h.state.vaultFiles.has('Attachments/burst-c.png'));
+  assert.equal(h.state.vaultFiles.has('Attachments/burst-c.jxl'), false);
 });

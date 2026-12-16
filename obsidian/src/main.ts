@@ -9,7 +9,7 @@ import type {Mode, Part} from './core/engine.js';
 import {LiveFrames, type Show} from './live.js';
 import {embedSizeInNote, embedSizeNow, embedsInText, type EmbedAttrs, type Size} from './core/text.js';
 import {countLinks, decodeLink, linkAtOffset, nonNoteMentionsFile, resolveVaultLink} from './core/links.js';
-import {ANIMATION_KEEP_BYTES, ANIMATION_KEEP_BYTES_MOBILE, bytes as fmt, IMAGE_EXTENSIONS, isVideoExt, jxlSize, maxPixelsFor, pictures} from './core/format.js';
+import {ANIMATION_KEEP_BYTES, ANIMATION_KEEP_BYTES_MOBILE, bytes as fmt, FORMAT_GROUPS, type FormatSelection, formatOfExt, IMAGE_EXTENSIONS, isVideoExt, jxlSize, maxPixelsFor, normalizeFormats, pictures} from './core/format.js';
 import {openVideoTrim, type VideoTrimChoice} from '../family/video-trim.mjs';
 import {EFFORT, SLOW_WORDS, STILL_EFFORT, effortOf} from '../jxl/choices.mjs';
 import {createMediabunnyReader} from '../jxl/mediabunny-reader.mjs';
@@ -18,13 +18,14 @@ import Mediabunny from '../.test/mediabunny.cjs';
 import {KEEPS} from './core/estimate.js';
 import {ANIMATED_JXL, TINY_JXL} from './core/tiny.js';
 import {journalOf, pending, plan, runBatch, undoRun, type BatchPort, type Job, type JournalEntry, type Outcome} from './core/batch.js';
-import {split} from './core/plan.js';
+import {join as joinPath, split} from './core/plan.js';
 import {FEEDBACK as W, reportLink} from './feedback';
 
 declare const __OBSIDIAN_DEFAULTS__: {fidelity: {quality: number}};
 
 interface Settings {
   convertOnImport: boolean;
+  convertNewFiles: boolean;
   nameAfterNote: boolean;
   quality?: number;
   effort: number;
@@ -33,8 +34,25 @@ interface Settings {
   look: Mode;
   removeOriginals: boolean;
   lastRun: JournalEntry[];
+  formats: FormatSelection;
 }
-const DEFAULTS: Settings = {convertOnImport: false, nameAfterNote: false, effort: STILL_EFFORT.start, exactScreenshots: false, largestSide: 0, look: 'auto', removeOriginals: false, lastRun: []};
+
+function normalizeSettings(raw: unknown): Settings {
+  const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  return {
+    convertOnImport: r.convertOnImport === true,
+    convertNewFiles: r.convertNewFiles === true,
+    nameAfterNote: r.nameAfterNote === true,
+    ...(typeof r.quality === 'number' ? {quality: r.quality} : {}),
+    effort: typeof r.effort === 'number' ? r.effort : STILL_EFFORT.start,
+    exactScreenshots: r.exactScreenshots === true,
+    largestSide: typeof r.largestSide === 'number' ? r.largestSide : 0,
+    look: r.look === 'screenshot' || r.look === 'photo' || r.look === 'auto' ? r.look : 'auto',
+    removeOriginals: r.removeOriginals === true,
+    lastRun: Array.isArray(r.lastRun) ? (r.lastRun as JournalEntry[]) : [],
+    formats: normalizeFormats(r.formats),
+  };
+}
 
 const VIEW_TYPE = 'jxl-picture';
 const MOBILE_PIXELS = 40_000_000;
@@ -43,10 +61,18 @@ const isConvertible = (f: TFile) => IMAGE_EXTENSIONS.includes(f.extension.toLowe
 const isVideo = (f: TFile) => isVideoExt(f.extension);
 const videoMime = (ext: string): string => ({mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mkv: 'video/x-matroska'})[ext.toLowerCase()] ?? 'video/mp4';
 const maxPixels = () => maxPixelsFor(Platform.isMobile);
-const imageKind = (f: File): string | null => {
-  const t = /^image\/(png|jpeg|webp|gif|heic|heif)(?:-sequence)?$/i.exec(f.type)?.[1]?.toLowerCase();
+const VIDEO_MIME_EXT: Readonly<Record<string, string>> = {
+  'video/mp4': 'mp4',
+  'video/quicktime': 'mov',
+  'video/webm': 'webm',
+  'video/x-matroska': 'mkv',
+};
+const importExt = (f: File): string | null => {
+  const t = /^image\/(png|jpeg|webp|gif|heic|heif)(?:-sequence)?$/i.exec(f.type ?? '')?.[1]?.toLowerCase();
   if (t) return t === 'jpeg' ? 'jpg' : t;
-  const e = /\.(png|jpe?g|webp|gif|heic|heif)$/i.exec(f.name)?.[1]?.toLowerCase();
+  const vt = VIDEO_MIME_EXT[(f.type ?? '').toLowerCase()];
+  if (vt) return vt;
+  const e = /\.(png|jpe?g|webp|gif|heic|heif|mp4|mov|webm|mkv)$/i.exec(f.name ?? '')?.[1]?.toLowerCase();
   return e ? (e === 'jpeg' ? 'jpg' : e) : null;
 };
 const toBuffer = (b: Uint8Array): ArrayBuffer => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
@@ -77,7 +103,7 @@ function resolveFileInVault(app: App, rawTarget: string, notePath: string): TFil
 }
 
 class VaultPort implements BatchPort {
-  constructor(private app: App) {}
+  constructor(private app: App, private createdPaths: Set<string> = new Set()) {}
   private file(path: string): TFile {
     const f = this.app.vault.getFileByPath(normalizePath(path));
     if (!f) throw new Error(`Missing file: ${path}`);
@@ -87,12 +113,19 @@ class VaultPort implements BatchPort {
   stat(path: string) { const f = this.app.vault.getFileByPath(normalizePath(path)); return f ? {size: f.stat.size, mtime: f.stat.mtime, ctime: f.stat.ctime} : null; }
   async read(path: string) { return new Uint8Array(await this.app.vault.readBinary(this.file(path))); }
   async create(path: string, bytes: Uint8Array, dates?: {ctime?: number; mtime?: number}) {
+    const clean = normalizePath(path);
     const opts = dates && (dates.ctime || dates.mtime) ? {
       ...(dates.ctime ? {ctime: dates.ctime} : {}),
       ...(dates.mtime ? {mtime: dates.mtime} : {}),
     } : undefined;
-    if (opts) await this.app.vault.createBinary(normalizePath(path), toBuffer(bytes), opts);
-    else await this.app.vault.createBinary(normalizePath(path), toBuffer(bytes));
+    this.createdPaths.add(clean);
+    try {
+      if (opts) await this.app.vault.createBinary(clean, toBuffer(bytes), opts);
+      else await this.app.vault.createBinary(clean, toBuffer(bytes));
+    } catch (e) {
+      this.createdPaths.delete(clean);
+      throw e;
+    }
   }
   private cachedReferrers(path: string): string[] {
     const target = normalizePath(path);
@@ -201,7 +234,7 @@ class JxlEmbedWidget extends WidgetType {
 }
 
 export default class JxlPlugin extends Plugin {
-  settings: Settings = {...DEFAULTS};
+  settings: Settings = normalizeSettings(null);
   private readonly lifetime = new AbortController();
   engine = new Engine(this.lifetime.signal);
   get active() { return !this.lifetime.signal.aborted; }
@@ -211,13 +244,19 @@ export default class JxlPlugin extends Plugin {
   private dims = new Map<string, {width: number; height: number}>();
   private inflight = new Map<string, {promise: Promise<string>; shows: Set<Show>; sizes: Set<(d: {width: number; height: number}) => void>}>();
   private trimClose: (() => void) | null = null;
+  private createdPaths = new Set<string>();
+  private queuedPaths = new Set<string>();
+  private pendingAuto: string[] = [];
+  private autoScheduled = false;
+  private autoChain: Promise<void> = Promise.resolve();
+  private activeRun: Promise<void> | null = null;
 
   async onload() {
     if (!this.active) return;
     const settings = (await this.loadData()) as Partial<Settings> | null;
     if (!this.active) return;
-    this.settings = {...DEFAULTS, ...settings};
-    this.port = new VaultPort(this.app);
+    this.settings = normalizeSettings(settings);
+    this.port = new VaultPort(this.app, this.createdPaths);
     this.addSettingTab(new JxlSettingTab(this.app, this));
 
     this.registerView(VIEW_TYPE, leaf => new JxlView(leaf, this));
@@ -230,6 +269,7 @@ export default class JxlPlugin extends Plugin {
     this.app.workspace.onLayoutReady(() => {
       if (!this.active) return;
       for (const leaf of this.app.workspace.getLeavesOfType('markdown')) (leaf.view as MarkdownView).previewMode?.rerender(true);
+      this.registerEvent(this.app.vault.on('create', file => this.onVaultCreate(file)));
     });
 
     this.registerEvent(this.app.workspace.on('editor-paste', (evt, editor, info) => this.paste(evt, evt.clipboardData?.files, editor, info)));
@@ -307,6 +347,8 @@ export default class JxlPlugin extends Plugin {
 
   onunload() {
     this.lifetime.abort(new Error('The converter stopped.'));
+    this.pendingAuto.length = 0;
+    this.queuedPaths.clear();
     this.trimClose?.();
     activeDocument?.getElementById?.('rapier-video-trim-style')?.remove();
     this.running?.abort();
@@ -757,30 +799,114 @@ export default class JxlPlugin extends Plugin {
 
   private running: AbortController | null = null;
 
+  async waitForIdle(): Promise<void> {
+    await this.autoChain;
+    if (this.activeRun) await this.activeRun;
+  }
+
+  private isPickedExt(ext: string | null | undefined): boolean {
+    const key = ext ? formatOfExt(ext) : null;
+    return key !== null && Boolean(this.settings.formats[key]);
+  }
+
+  private hasSyncedCounterpart(path: string, mtime: number): boolean {
+    const {dir, base} = split(path);
+    const jxl = this.port.stat(joinPath(dir, base, 'jxl'));
+    return jxl !== null && Math.abs(jxl.mtime - mtime) <= 2000;
+  }
+
+  private onVaultCreate(file: unknown) {
+    if (!this.active || !this.settings.convertNewFiles || !(file instanceof TFile)) return;
+    const path = normalizePath(file.path);
+    if (this.createdPaths.delete(path)) return;
+    if (!this.isPickedExt(file.extension) || this.queuedPaths.has(path)) return;
+    if (this.hasSyncedCounterpart(path, file.stat.mtime)) return;
+    this.queuedPaths.add(path);
+    this.pendingAuto.push(path);
+    if (this.autoScheduled) return;
+    this.autoScheduled = true;
+    void Promise.resolve().then(() => {
+      this.autoScheduled = false;
+      const batch = this.pendingAuto.splice(0);
+      if (!batch.length) return;
+      const step = () => this.runAutoBatch(batch);
+      this.autoChain = this.autoChain.then(step, step).catch(() => undefined);
+    });
+  }
+
+  private async runAutoBatch(paths: string[]) {
+    try {
+      while (this.activeRun && this.active) await this.activeRun.catch(() => undefined);
+      if (!this.active || !this.settings.convertNewFiles) return;
+      const candidates = [];
+      for (const p of paths) {
+        const f = this.app.vault.getFileByPath(p);
+        if (!f || !this.isPickedExt(f.extension) || this.hasSyncedCounterpart(f.path, f.stat.mtime)) continue;
+        candidates.push({path: f.path, size: f.stat.size, mtime: f.stat.mtime});
+      }
+      if (!candidates.length) return;
+      const planned = plan(this.port, candidates, 'jxl');
+      if (!planned.length) return;
+      await this.startJobRun(this.autoJob(), planned, true);
+    } finally {
+      for (const p of paths) this.queuedPaths.delete(p);
+    }
+  }
+
+  private async readVideoFrames(blob: File, opts: {signal?: AbortSignal; start?: number; end?: number; width?: number; height?: number; longSide?: number; budget: number}) {
+    const reader = createMediabunnyReader(Mediabunny);
+    try {
+      return await reader.read(blob, opts, videoPlan);
+    } catch (err) {
+      if (opts.signal?.aborted) throw err;
+      return await readVideo(blob, opts);
+    }
+  }
+
+  private autoJob(): Job {
+    const imgJob = this.jxlJob();
+    const {quality, largestSide, removeOriginals} = this.settings;
+    const vidEffort = effortOf(this.settings.effort, EFFORT);
+    let expected = {width: 0, height: 0, frames: 1};
+    return {
+      destExt: 'jxl', removeOriginals,
+      transform: async (b, ext, signal) => {
+        if (!isVideoExt(ext)) return imgJob.transform(b, ext, signal);
+        const blob = new File([toBuffer(b)], `clip.${ext.toLowerCase()}`, {type: videoMime(ext)});
+        const read = await this.readVideoFrames(blob, {
+          signal,
+          ...(largestSide > 0 ? {longSide: largestSide} : {}),
+          budget: FRAME_PIXELS,
+        });
+        expected = {width: read.width, height: read.height, frames: read.frames.length};
+        const r = await this.engine.encodeVideo(
+          {width: read.width, height: read.height, loops: 0, frames: read.frames},
+          {quality, effort: vidEffort, maxPixels: maxPixels()},
+          signal,
+        );
+        read.frames.length = 0;
+        return r.bytes ? {bytes: r.bytes, kept: r.kept} : {bytes: null, reason: r.reason ?? 'Not converted.'};
+      },
+      verify: (src, ext, out, kept) => isVideoExt(ext) ? this.engine.verifyVideoJxl(out, expected) : imgJob.verify(src, ext, out, kept),
+    };
+  }
+
   private videoJob(fileName: string, choice: VideoTrimChoice): Job {
     const {quality} = this.settings;
     const effort = effortOf(this.settings.effort, EFFORT);
-    const reader = createMediabunnyReader(Mediabunny);
     let expected = {width: choice.width, height: choice.height, frames: 1};
     return {
       destExt: 'jxl', removeOriginals: false,
       transform: async (b, ext, signal) => {
         const blob = new File([toBuffer(b)], fileName, {type: videoMime(ext)});
-        const opts = {
+        const read = await this.readVideoFrames(blob, {
           signal,
           start: choice.start,
           end: choice.end,
           width: choice.width,
           height: choice.height,
           budget: FRAME_PIXELS,
-        };
-        let read;
-        try {
-          read = await reader.read(blob, opts, videoPlan);
-        } catch (err) {
-          if (signal?.aborted) throw err;
-          read = await readVideo(blob, opts);
-        }
+        });
         expected = {width: read.width, height: read.height, frames: read.frames.length};
         const r = await this.engine.encodeVideo(
           {width: read.width, height: read.height, loops: 0, frames: read.frames},
@@ -816,15 +942,15 @@ export default class JxlPlugin extends Plugin {
     }
     if (!choice || !this.active || this.busy()) return;
     const planned = plan(this.port, [{path: file.path, size: file.stat.size, mtime: file.stat.mtime}], 'jxl');
-    this.startJobRun(this.videoJob(file.name, choice), planned);
+    void this.startJobRun(this.videoJob(file.name, choice), planned);
   }
 
   startRun(kind: 'jxl' | 'png' | 'jpg', planned: ReturnType<typeof plan>) {
-    this.startJobRun(this.job(kind), planned);
+    void this.startJobRun(this.job(kind), planned);
   }
 
-  private startJobRun(jobToRun: Job, planned: ReturnType<typeof plan>) {
-    if (!this.active) return;
+  private startJobRun(jobToRun: Job, planned: ReturnType<typeof plan>, auto = false): Promise<void> {
+    if (!this.active) return Promise.resolve();
     const controller = new AbortController();
     const multi = planned.length > 1;
     let notice: Notice;
@@ -844,7 +970,7 @@ export default class JxlPlugin extends Plugin {
       throw e;
     }
     this.running = controller;
-    void (async () => {
+    const run = (async () => {
       let results: Outcome[];
       try {
         results = await runBatch(this.port, jobToRun, planned, controller.signal, (i) => {
@@ -857,8 +983,13 @@ export default class JxlPlugin extends Plugin {
         this.running = null;
         notice.hide();
       }
+      if (auto && !controller.signal.aborted && !results.some(r => r.status === 'done')) return;
       await this.finish(results, controller.signal.aborted);
-    })();
+    })().finally(() => {
+      if (this.activeRun === run) this.activeRun = null;
+    });
+    this.activeRun = run;
+    return run;
   }
 
   job(kind: 'jxl' | 'png' | 'jpg'): Job { return kind === 'jxl' ? this.jxlJob() : this.backJob(kind); }
@@ -890,10 +1021,10 @@ export default class JxlPlugin extends Plugin {
 
   private paste(evt: ClipboardEvent | DragEvent, list: FileList | null | undefined, editor: Editor, info: MarkdownView | MarkdownFileInfo) {
     if (!this.active || !this.settings.convertOnImport || evt.defaultPrevented || !list?.length) return;
-    const files = [...list].filter(f => imageKind(f) !== null);
-    if (!files.length || files.length !== list.length) return;
+    const all = [...list];
+    if (!all.every(f => importExt(f) !== null) || !all.some(f => this.isPickedExt(importExt(f)))) return;
     evt.preventDefault();
-    void this.importAll(files, editor, editor.getCursor(), info.file?.path ?? '');
+    void this.importAll(all, editor, editor.getCursor(), info.file?.path ?? '');
   }
 
   private async importAll(files: File[], editor: Editor, at: {line: number; ch: number}, sourcePath: string) {
@@ -916,26 +1047,58 @@ export default class JxlPlugin extends Plugin {
   private async importOne(f: File, sourcePath: string): Promise<{link: string; note: string}> {
     const input = new Uint8Array(await f.arrayBuffer());
     this.lifetime.signal.throwIfAborted();
-    const ext = imageKind(f)!;
+    const ext = importExt(f)!;
     const d = new Date(), p2 = (n: number) => String(n).padStart(2, '0');
-    const own = f.name && !/^image\.\w+$/.test(f.name) ? split(f.name).base : '';
+    const own = f.name && !/^(?:image|video)\.\w+$/i.test(f.name) ? split(f.name).base : '';
     const noteName = this.settings.nameAfterNote && sourcePath ? split(sourcePath.split('/').pop()!).base.replace(/[\p{Cc}\\/:*?"<>|#[\]^]/gu, '').trim().replace(/[. ]+$/, '') : '';
-    const base = own || noteName || `Pasted image ${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
-    const effort = effortOf(this.settings.effort, STILL_EFFORT);
-    const out = await this.engine.convert(input, ext, {mode: this.settings.look, quality: this.settings.quality, effort, exactScreenshots: this.settings.exactScreenshots, largestSide: this.settings.largestSide, maxPixels: maxPixels()});
+    const kindWord = isVideoExt(ext) ? 'Pasted video' : 'Pasted image';
+    const base = own || noteName || `${kindWord} ${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
     let bytes: Uint8Array = input, outExt = ext, note = '';
-    if (out.bytes) {
-      const check = await this.engine.verifyJxl(input, ext, out.bytes, out.kept ?? 'lossy');
-      if (check.ok) { bytes = out.bytes; outExt = 'jxl'; note = `Saved as JPEG XL, ${fmt(input.length)} to ${fmt(bytes.length)}.`; }
-      else note = `Saved as ${ext.toUpperCase()}. ${check.reason}`;
-    } else if (out.reason !== 'No smaller.') note = `Saved as ${ext.toUpperCase()}. ${out.reason ?? ''}`;
+    if (this.isPickedExt(ext)) {
+      if (isVideoExt(ext)) {
+        const blob = new File([toBuffer(input)], f.name || `${base}.${ext}`, {type: videoMime(ext)});
+        const read = await this.readVideoFrames(blob, {
+          signal: this.lifetime.signal,
+          ...(this.settings.largestSide > 0 ? {longSide: this.settings.largestSide} : {}),
+          budget: FRAME_PIXELS,
+        });
+        const expected = {width: read.width, height: read.height, frames: read.frames.length};
+        const out = await this.engine.encodeVideo(
+          {width: read.width, height: read.height, loops: 0, frames: read.frames},
+          {quality: this.settings.quality, effort: effortOf(this.settings.effort, EFFORT), maxPixels: maxPixels()},
+          this.lifetime.signal,
+        );
+        read.frames.length = 0;
+        if (out.bytes) {
+          const check = await this.engine.verifyVideoJxl(out.bytes, expected);
+          if (check.ok) { bytes = out.bytes; outExt = 'jxl'; note = `Saved as JPEG XL, ${fmt(input.length)} to ${fmt(bytes.length)}.`; }
+          else note = `Saved as ${ext.toUpperCase()}. ${check.reason}`;
+        } else if (out.reason !== 'No smaller.') note = `Saved as ${ext.toUpperCase()}. ${out.reason ?? ''}`;
+      } else {
+        const effort = effortOf(this.settings.effort, STILL_EFFORT);
+        const out = await this.engine.convert(input, ext, {mode: this.settings.look, quality: this.settings.quality, effort, exactScreenshots: this.settings.exactScreenshots, largestSide: this.settings.largestSide, maxPixels: maxPixels()});
+        if (out.bytes) {
+          const check = await this.engine.verifyJxl(input, ext, out.bytes, out.kept ?? 'lossy');
+          if (check.ok) { bytes = out.bytes; outExt = 'jxl'; note = `Saved as JPEG XL, ${fmt(input.length)} to ${fmt(bytes.length)}.`; }
+          else note = `Saved as ${ext.toUpperCase()}. ${check.reason}`;
+        } else if (out.reason !== 'No smaller.') note = `Saved as ${ext.toUpperCase()}. ${out.reason ?? ''}`;
+      }
+    }
     this.lifetime.signal.throwIfAborted();
     const path = await this.app.fileManager.getAvailablePathForAttachment(`${base}.${outExt}`, sourcePath);
     this.lifetime.signal.throwIfAborted();
+    const cleanPath = normalizePath(path);
     const opts = typeof f.lastModified === 'number' && f.lastModified > 0 ? {mtime: f.lastModified} : undefined;
-    const file = opts
-      ? await this.app.vault.createBinary(path, toBuffer(bytes), opts)
-      : await this.app.vault.createBinary(path, toBuffer(bytes));
+    this.createdPaths.add(cleanPath);
+    let file: TFile;
+    try {
+      file = opts
+        ? await this.app.vault.createBinary(path, toBuffer(bytes), opts)
+        : await this.app.vault.createBinary(path, toBuffer(bytes));
+    } catch (e) {
+      this.createdPaths.delete(cleanPath);
+      throw e;
+    }
     this.lifetime.signal.throwIfAborted();
     let link = this.app.fileManager.generateMarkdownLink(file, sourcePath);
     if (!link.startsWith('!')) link = '!' + link;
@@ -1069,13 +1232,49 @@ class SlowEffortModal extends Modal {
 class JxlSettingTab extends PluginSettingTab {
   private feedbackKind = 'bug';
   private feedbackText = '';
+  private formatsRowEl: HTMLElement | null = null;
   constructor(app: App, private plugin: JxlPlugin) { super(app, plugin); }
+
+  private syncFormatsQuiet() {
+    this.formatsRowEl?.classList.toggle('is-quiet', !this.plugin.settings.convertOnImport && !this.plugin.settings.convertNewFiles);
+  }
 
   getSettingDefinitions(): SettingDefinitionItem[] {
     return [
       {type: 'group', items: [
-        {name: 'Convert pasted and dropped pictures', desc: 'PNG, JPEG, WebP, GIF and HEIC are saved as JPEG XL.',
+        {name: 'Convert pasted and dropped files', desc: 'Files pasted or dropped into a note are saved as JPEG XL.',
           aliases: ['paste', 'drop', 'import'], control: {type: 'toggle', key: 'convertOnImport'}},
+        {name: 'Convert new files in the vault',
+          aliases: ['automatic', 'vault', 'watch', 'folder'], control: {type: 'toggle', key: 'convertNewFiles'}},
+        {name: 'Formats',
+          aliases: ['format', 'images', 'videos', 'png', 'jpeg', 'jpg', 'webp', 'gif', 'heic', 'heif', 'mp4', 'mov', 'webm', 'mkv'],
+          render: setting => {
+            setting.setName('Formats');
+            setting.settingEl.addClass('jxl-sub-setting', 'jxl-formats-setting');
+            this.formatsRowEl = setting.settingEl;
+            this.syncFormatsQuiet();
+            const groupsEl = setting.controlEl.createDiv({cls: 'jxl-format-groups'});
+            for (const group of FORMAT_GROUPS) {
+              const groupEl = groupsEl.createDiv({cls: 'jxl-format-group'});
+              groupEl.createSpan({cls: 'jxl-format-group-label', text: group.label});
+              const badgesEl = groupEl.createDiv({cls: 'jxl-format-badges', attr: {role: 'group', 'aria-label': group.label}});
+              for (const item of group.items) {
+                const on = Boolean(this.plugin.settings.formats[item.key]);
+                const btn = badgesEl.createEl('button', {
+                  cls: on ? 'jxl-format-badge is-active' : 'jxl-format-badge',
+                  text: item.label,
+                  attr: {type: 'button', 'data-format': item.key, 'aria-pressed': String(on)},
+                });
+                btn.addEventListener('click', () => {
+                  const next = !this.plugin.settings.formats[item.key];
+                  this.plugin.settings.formats[item.key] = next;
+                  btn.classList.toggle('is-active', next);
+                  btn.setAttribute('aria-pressed', String(next));
+                  void this.plugin.saveSettings();
+                });
+              }
+            }
+          }},
         {name: 'Name after the note', aliases: ['rename', 'name', 'paste'],
           render: setting => {
             setting.setName('Name after the note');
@@ -1200,6 +1399,7 @@ class JxlSettingTab extends PluginSettingTab {
     if (key === 'feedbackKind') { this.feedbackKind = String(value); return; }
     if (key === 'feedbackText') { this.feedbackText = String(value); return; }
     (this.plugin.settings as unknown as Record<string, unknown>)[key] = key === 'quality' || key === 'largestSide' ? Number(value) : value;
+    if (key === 'convertOnImport' || key === 'convertNewFiles') this.syncFormatsQuiet();
     await this.plugin.saveSettings();
   }
 }

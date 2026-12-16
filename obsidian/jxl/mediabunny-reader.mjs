@@ -2,7 +2,8 @@
 export function createMediabunnyReader(M) {
 	async function withTrack(file, signal, use) {
 		signal?.throwIfAborted();
-		const input = new M.Input({formats: M.ALL_FORMATS, source: new M.BlobSource(file)});
+		const source = (M.Source && file instanceof M.Source) ? file : new M.BlobSource(file);
+		const input = new M.Input({formats: M.ALL_FORMATS, source});
 		const abort = () => input.dispose();
 		signal?.addEventListener('abort', abort, {once: true});
 		try {

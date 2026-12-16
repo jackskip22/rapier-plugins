@@ -618,3 +618,22 @@ test('jxlSize reads oriented dimensions from codestream and container headers', 
   assert.deepEqual(jxlSize(fx('anim.jxl')), {width: h.width, height: h.height});
   assert.equal(jxlSize(new Uint8Array([1, 2, 3])), null);
 });
+
+import {DEFAULT_FORMATS, FORMAT_GROUPS, formatOfExt, normalizeFormats} from '../src/core/format.js';
+test('format badge groups, extension mapping, and saved formats normalization cover images (on) and videos (off)', () => {
+  assert.deepEqual(FORMAT_GROUPS.map(g => [g.label, g.items.map(i => [i.key, i.label])]), [
+    ['Images', [['png', 'PNG'], ['jpeg', 'JPEG'], ['webp', 'WebP'], ['gif', 'GIF'], ['heic', 'HEIC']]],
+    ['Videos', [['mp4', 'MP4'], ['mov', 'MOV'], ['webm', 'WebM'], ['mkv', 'MKV']]],
+  ]);
+  assert.deepEqual(DEFAULT_FORMATS, {
+    png: true, jpeg: true, webp: true, gif: true, heic: true,
+    mp4: false, mov: false, webm: false, mkv: false,
+  });
+  for (const [ext, want] of [['png', 'png'], ['PNG', 'png'], ['jpg', 'jpeg'], ['JPEG', 'jpeg'], ['webp', 'webp'], ['gif', 'gif'], ['heic', 'heic'], ['HEIF', 'heic'], ['mp4', 'mp4'], ['MOV', 'mov'], ['webm', 'webm'], ['MKV', 'mkv'], ['jxl', null], ['md', null]] as [string, string | null][]) {
+    assert.equal(formatOfExt(ext), want);
+  }
+  assert.deepEqual(normalizeFormats(null), DEFAULT_FORMATS);
+  assert.deepEqual(normalizeFormats({heic: false, mp4: true, png: 'bad', extra: true}), {
+    ...DEFAULT_FORMATS, heic: false, mp4: true,
+  });
+});

@@ -39,8 +39,16 @@ async function rgbaOf(image, width, height) {
 	return data;
 }
 
+function scaledRgba(bitmap) {
+	const canvas = new OffscreenCanvas(bitmap.width, bitmap.height), context = canvas.getContext('2d', {willReadFrequently: true});
+	context.drawImage(bitmap, 0, 0);
+	const data = new Uint8Array(context.getImageData(0, 0, bitmap.width, bitmap.height).data.buffer);
+	canvas.width = canvas.height = 0;
+	return data;
+}
+
 const OVER_LEFT = 'Over the pixels left for this call. Send it in another call.';
-export async function readAnimation(bytes, type, {signal, say = () => {}, progress = () => {}, convert = false, budget = FRAME_PIXELS} = {}) {
+export async function readAnimation(bytes, type, {signal, say = () => {}, progress = () => {}, convert = false, budget = FRAME_PIXELS, longSide = 0, box = null} = {}) {
 	if (typeof ImageDecoder !== 'function' || !await ImageDecoder.isTypeSupported(type).catch(() => false)) throw shown('This browser cannot read animations.');
 	const decoder = new ImageDecoder({data: bytes, type, premultiplyAlpha: 'none', colorSpaceConversion: convert ? 'default' : 'none', preferAnimation: true});
 	try {
@@ -48,29 +56,34 @@ export async function readAnimation(bytes, type, {signal, say = () => {}, progre
 		const track = decoder.tracks.selectedTrack, count = track?.frameCount || 0;
 		if (count < 2) return null;
 		const frames = [];
-		let width = 0, height = 0, kept = count;
+		let width = 0, height = 0, kept = count, resized = false;
 		for (let at = 0; at < kept; at++) {
 			signal?.throwIfAborted();
 			say('Frame ' + (at + 1) + ' of ' + kept); progress(at / kept);
 			const {image} = await decoder.decode({frameIndex: at, completeFramesOnly: true});
+			let small = null;
 			try {
 				if (!at) {
 					width = image.displayWidth; height = image.displayHeight;
 					if (width * height > PIXELS) throw shown('Over ' + PIXELS / 1e6 + ' megapixels.');
+					const long = Math.max(width, height);
+					if (box) longSide = Math.max(1, Math.round(long * Math.min(1, box.width / width, box.height / height)));
+					if (longSide > 0 && long > longSide) { resized = true; width = Math.max(1, Math.round(width * longSide / long)); height = Math.max(1, Math.round(height * longSide / long)); }
 					if (width * height > budget) throw shown(OVER_LEFT);
 					kept = Math.max(1, Math.min(count, FRAMES, Math.floor(budget / (width * height))));
 				}
-				const data = await rgbaOf(image, width, height);
+				const data = width === image.displayWidth && height === image.displayHeight ? await rgbaOf(image, width, height)
+					: scaledRgba(small = await createImageBitmap(image, {resizeWidth: width, resizeHeight: height, resizeQuality: 'high'}));
 				const ms = (image.duration || 0) / 1000;
 				frames.push({data, duration: type === 'image/gif' && ms <= 10 ? 100 : Math.max(1, ms)});
-			} finally { image.close(); }
+			} finally { small?.close(); image.close(); }
 		}
 		const loops = Number.isFinite(track.repetitionCount) ? track.repetitionCount + 1 : 0;
-		return {width, height, loops, frames, total: count, cut: kept < count, sound: false, scaled: false};
+		return {width, height, loops, frames, total: count, cut: kept < count, sound: false, scaled: resized};
 	} finally { decoder.close(); }
 }
 
-export function videoPlan(width, height, seconds, {fps = FPS, longSide = LONG_SIDE, width: chosenWidth = 0, height: chosenHeight = 0, budget = FRAME_PIXELS} = {}) {
+export function videoPlan(width, height, seconds, {fps = FPS, longSide = LONG_SIDE, width: chosenWidth = 0, height: chosenHeight = 0, box = null, budget = FRAME_PIXELS} = {}) {
 	const rate = Math.min(FPS, Math.max(1, fps)), span = Math.min(Number.isFinite(seconds) && seconds > 0 ? seconds : SECONDS, SECONDS);
 	let size;
 	if (chosenWidth > 0 && chosenHeight > 0) {
@@ -78,8 +91,9 @@ export function videoPlan(width, height, seconds, {fps = FPS, longSide = LONG_SI
 		const even = value => Math.max(2, Math.floor(value * fit / 2) * 2);
 		size = {width: even(chosenWidth), height: even(chosenHeight)};
 	} else {
-		const side = Math.min(LONG_SIDE, Math.max(16, longSide));
 		const long = Math.max(width, height), frames = Math.ceil(span * rate);
+		const boxSide = box ? Math.max(16, Math.round(long * Math.min(1, box.width / width, box.height / height))) : LONG_SIDE;
+		const side = Math.min(LONG_SIDE, boxSide, Math.max(16, longSide));
 		const floor = Math.min(1, Math.min(SHORT_LONG_SIDE, side) / long) ** 2 * width * height;
 		const most = Math.max(floor, Math.min(Math.min(1, side / long) ** 2 * width * height, PIXEL_RATE / rate, budget / frames));
 		const scale = Math.min(1, Math.sqrt(most / (width * height)));
@@ -105,8 +119,8 @@ export async function androidVideoReader(error, signal) {
 	return globalThis._rapierMediabunnyPart;
 }
 
-export async function readVideo(file, {signal, say = () => {}, progress = () => {}, start = 0, end = Infinity, fps = FPS, longSide = LONG_SIDE, width = 0, height = 0, budget = FRAME_PIXELS} = {}) {
-	const options = {signal, say, progress, start, end, fps, longSide, width, height, budget};
+export async function readVideo(file, {signal, say = () => {}, progress = () => {}, start = 0, end = Infinity, fps = FPS, longSide = LONG_SIDE, width = 0, height = 0, box = null, budget = FRAME_PIXELS} = {}) {
+	const options = {signal, say, progress, start, end, fps, longSide, width, height, box, budget};
 	if (width > 0 && height > 0 && (globalThis._rapierMediabunnyPart || (typeof RapierParts !== 'undefined' && RapierParts.has('mediabunny')))) {
 		try {
 			const reader = globalThis._rapierMediabunnyPart || await androidVideoReader(new Error('No video reader.'), signal);
@@ -124,7 +138,7 @@ export async function readVideo(file, {signal, say = () => {}, progress = () => 
 	}
 }
 
-async function readVideoElement(file, {signal, say, progress, start, end, fps, longSide, width = 0, height = 0, budget}) {
+async function readVideoElement(file, {signal, say, progress, start, end, fps, longSide, width = 0, height = 0, box = null, budget}) {
 	const video = document.createElement('video'), url = URL.createObjectURL(file), bitmaps = [];
 	video.muted = true; video.playsInline = true; video.preload = 'auto'; video.disablePictureInPicture = true;
 	video.setAttribute('aria-hidden', 'true');
@@ -143,7 +157,7 @@ async function readVideoElement(file, {signal, say, progress, start, end, fps, l
 			await once(video, 'seeked', signal);
 		}
 		const from = Math.max(0, Math.min(Number(start) || 0, Math.max(0, video.duration - 1e-3))), to = Math.min(video.duration, end > from ? end : video.duration);
-		const length = to - from, plan = videoPlan(video.videoWidth, video.videoHeight, length, {fps, longSide, width, height, budget});
+		const length = to - from, plan = videoPlan(video.videoWidth, video.videoHeight, length, {fps, longSide, width, height, box, budget});
 		if (plan.width * plan.height > budget || plan.seconds <= 0) throw shown(OVER_LEFT);
 		const step = 1 / plan.fps;
 		const expected = () => {
@@ -240,22 +254,35 @@ export function mediaNote(row) {
 		(row.cut ? (row.video ? ' · cut to fit this device' : ' · first ' + row.frames + ' of ' + row.total + ' frames, to fit this device') : '') + (row.sound ? ' · sound dropped' : '') + (row.size > DOCUMENT_BYTES ? ' · too large to play in a Rapier document' : '');
 }
 
-export async function convertMedia(file, bytes, kind, {mode, quality, effortFor, resultOf, signal, say = () => {}, progress = () => {}, codec, complete = async () => {}, colors = {}, budget = FRAME_PIXELS}) {
+export async function convertMedia(file, bytes, kind, {mode, quality, effortFor, resultOf, signal, say = () => {}, progress = () => {}, codec, complete = async () => {}, colors = {}, budget = FRAME_PIXELS, side = 0, box = null, maxBytes = 0, mark = null}) {
 	return oneAtATime(async () => {
 		signal?.throwIfAborted();
 		const video = kind === 'video';
 		if (video) await complete();
 		budget = Math.min(budget, FRAME_PIXELS);
-		const read = video ? await readVideo(file, {signal, say, progress, budget}) : await readAnimation(bytes, kind, {signal, say, progress, convert: !!colors.browser, budget});
+		const read = video ? await readVideo(file, {signal, say, progress, budget, ...side > 0 && {longSide: side}, ...box && {box}})
+			: await readAnimation(bytes, kind, {signal, say, progress, convert: !!colors.browser || !!mark, budget, longSide: side, box});
 		if (!read) return null;
+		if (mark) for (const frame of read.frames) await mark({data: frame.data, width: read.width, height: read.height});
 		if (!video) await complete();
 		const {width, height, loops, frames} = read, count = frames.length, length = seconds(frames), lossless = mode === 'lossless';
 		say('Making the file'); progress(0);
 		const effort = effortFor(width * height * Math.min(count, 4));
-		const {browser, ...declared} = colors, options = lossless ? {fidelity: 'exact', effort} : {fidelity: {quality}, effort};
-		const made = await codec('encode', {width, height, loops, frames, ...declared}, options, {signal, progress: value => { say('Making frame ' + Math.min(count, Math.max(1, Math.ceil(value * count))) + ' of ' + count); progress(value); }});
+		const {browser, ...declared} = mark ? {} : colors;
+		const encode = (at, copy) => codec('encode', {width, height, loops, frames: copy ? frames.map(frame => ({...frame, data: frame.data.slice()})) : frames, ...declared},
+			at === 100 ? {fidelity: 'exact', effort} : {fidelity: {quality: at}, effort}, {signal, progress: value => { say('Making frame ' + Math.min(count, Math.max(1, Math.ceil(value * count))) + ' of ' + count); progress(value); }});
+		let at = lossless ? 100 : quality, madeRes = resultOf(await encode(at, maxBytes > 0));
+		if (maxBytes > 0 && madeRes.size > maxBytes) {
+			let low = 0, high = at, bestRes = null;
+			while (high - low > 1) {
+				const middle = Math.floor((low + high) / 2), triedRes = resultOf(await encode(middle, true));
+				if (triedRes.size <= maxBytes) { low = middle; bestRes = triedRes; } else high = middle;
+			}
+			if (!bestRes) throw shown('Cannot fit under ' + (maxBytes >= 1e6 ? maxBytes / 1e6 + ' MB' : maxBytes / 1e3 + ' KB') + '.');
+			madeRes = bestRes; at = low;
+		}
 		frames.length = 0;
-		return {...resultOf(made), before: file.size, exact: false, jpeg: false, mode, fallback: false, refused: false, note: colors.browser ? 'colors' : '', width, height,
+		return {...madeRes, before: file.size, exact: false, jpeg: false, mode: at === 100 ? 'lossless' : mode, quality: at, fallback: false, refused: false, note: colors.browser && !mark ? 'colors' : '', width, height,
 			frames: count, total: read.total, seconds: length, cut: read.cut, sound: read.sound, scaled: read.scaled, video};
 	});
 }
