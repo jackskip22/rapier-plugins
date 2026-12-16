@@ -111,8 +111,28 @@ export function sha256Parts(parts) {
   for (const part of parts) hash.update(part);
   return hash.digest();
 }
+const sharedEncoder = new TextEncoder();
 export async function sha256PartsAsync(parts, {yield: yieldWork, signal, byteLength} = {}) {
-  const encoder = new TextEncoder(), chunks = [];
+  if (Array.isArray(parts) && (byteLength !== undefined ? byteLength < 65536 : parts.length <= 16)) {
+    let charSum = 0, small = true;
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i];
+      const len = typeof p === 'string' ? p.length : p === undefined ? 0 : String(p).length;
+      charSum += len;
+      if (charSum >= 21845) { small = false; break; }
+    }
+    if (small && (byteLength === undefined || byteLength < 65536)) {
+      signal?.throwIfAborted();
+      const h = createSHA256();
+      for (let i = 0; i < parts.length; i++) h.update(parts[i]);
+      const out = h.digest();
+      if (byteLength !== undefined && h.bytes !== byteLength) throw new RangeError('SHA-256 byte length differs');
+      const pending = yieldWork?.(); if (pending) await pending;
+      signal?.throwIfAborted();
+      return out;
+    }
+  }
+  const encoder = sharedEncoder, chunks = [];
   let bytes = byteLength === undefined ? null : new Uint8Array(byteLength);
   let high = '', length = 0;
   const write = text => {
@@ -148,6 +168,10 @@ export async function sha256PartsAsync(parts, {yield: yieldWork, signal, byteLen
   }
   chunks.length = 0;
   signal?.throwIfAborted();
+  if (bytes.byteLength < 65536) {
+    const h = sha256State(); h.update(bytes);
+    return h.finish();
+  }
   const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
   signal?.throwIfAborted();
   return Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, '0')).join('');

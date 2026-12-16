@@ -20,13 +20,15 @@ the document in chat. Use fullscreen for writing or painting, return to chat as 
 document. A workspace being open doesn't mean the person has seen its editor. In ChatGPT offer `editor_url` as a
 fallback when the view cannot serve the task or the person asks for a browser. In other clients use the browser editor link. A browser editor link
 does not give a new chat access to the document. If the reference is missing, suggest returning to the original chat
-when applicable. Never create a replacement without asking. Hosted workspaces expire after 30 idle days.
+when applicable. Never create a replacement without asking. Rapier keeps no copy: the document lives in the open view, so keep your own.
 
 ## Simplest path for each job
 
 - Document: `open {text, filename}` → use the in-chat editor when available in ChatGPT → `read` the passage →
   `edit {document, revision, changes:[{old, new}]}` with that revision. Export if requested. Reuse the private
   `document` on later turns. Use `open {document}` when the editor needs reopening.
+  In ChatGPT the view saves the document to the person's files and names its file_id. On another device use
+  `open {file:{file_id}}`. Each save adds a copy, since Rapier cannot replace files in the ChatGPT library.
 - JPEG XL: open the inline converter with `convert` in ChatGPT. If the host didn't pass the file, ask
   the person to pick it there. An open converter is not a confirmed conversion or save.
 - Note (connected Notes store, MCP adds `document` to each call): `read {search}` → `read {note}` with the returned `note_ref` → `edit`

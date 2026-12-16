@@ -108,7 +108,7 @@ authority.
 3. `show {target:"ask",wait:"message"}` wakes with `returned: {return_id, name, receivedAt, bytes, chars}`. Read the
    copy with `read {return_id}`, then `cursor` alone until complete. After reconnecting, `read {state:true}` lists
    receipts. Pass the last id you saw as `after_return_id` to the next `show` wait.
-4. The workspace document and the returned copy are both kept. Bring the person's words in through exact-text edits
+4. A return overwrites nothing: the open document and the returned copy stay apart. Bring the person's words in through exact-text edits
    at the current revision.
 
 When a return expires or is used, the page offers Save and keeps the local work. Treat a saved copy or pasted text as

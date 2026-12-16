@@ -4,7 +4,7 @@ Rapier is a Markdown editor with art built in. With this plugin your agent write
 one page you both edit, draws diagrams whose boxes you move by hand, and paints watercolors that spread, mix and dry.
 Keep the result as Markdown, or as one offline HTML file that is the whole editor with your document inside.
 
-Version 1.3.9. MCP server: `https://mcp.rapier.website/door/mcp`. No Rapier account, key or sign-in is needed.
+Version 1.3.12. MCP server: `https://mcp.rapier.website/door/mcp`. No Rapier account, key or sign-in is needed.
 
 ## Write together
 
@@ -66,8 +66,8 @@ directory. An installed marketplace copy with the same name takes precedence. No
   browser that has it.
 - Notes use the store you configured on your own device. The hosted workspace cannot read encrypted Notes and
   reports them as locked or unavailable, not empty. Sync runs only when you ask and can replace files.
-- Word, PDF and rendered-page exports need an available editor or renderer. Hosted workspaces expire after 30 idle days. Export links last
-  up to 24 hours. Download your work to keep it.
+- Word, PDF and rendered-page exports need an available editor or renderer. Rapier keeps no copy of a document, and an
+  export link works while the document is open. Download your work to keep it.
 - The rapier-html and rapier-markdown skills' local helpers need Node and npm. With the MCP server alone, the agent
   exports the file instead.
 

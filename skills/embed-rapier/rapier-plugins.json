@@ -1,45 +1,45 @@
 {
   "schema": 1,
-  "release": "1.3.9",
+  "release": "1.3.12",
   "directory": "Put every file in one directory, keeping each file's folder, and give the page its address with `plugins`. The reader and the full editor read the same directory; `builds` says which use a plug-in.",
   "plugins": [
     {
       "name": "flowchart",
-      "rapier": "1.3.9",
+      "rapier": "1.3.12",
       "adds": "Draws Mermaid flowcharts and graphs natively, in the editor's own style.",
       "builds": [
         "reader"
       ],
       "files": [
         {
-          "file": "rapier-flowchart-1.3.9.js",
-          "bytes": 384480,
-          "sha384": "086731601b1b5ad1cbbf56ccdddc9b8bc23b154de7a0a92df4177fa9c90c15400edb923a933bef886c29e317ee091be1",
-          "sri": "CGcxYBsbWtHLv1bM3dybi8I7FU3noKkt9Bd/qckMFUAO25I6kzvviGwp4xfuCRvh",
-          "url": "https://rapier.website/plugins/flowchart/rapier-flowchart-1.3.9.js"
+          "file": "rapier-flowchart-1.3.12.js",
+          "bytes": 386194,
+          "sha384": "0d3d41966ec2a3ea8d22f790844cadb27af1cd8658d7bd346527dacfe7f1a6f6b9a4da5c6956a363da69cdb6966d1f76",
+          "sri": "DT1Blm7Co+qNIveQhEytsnrxzYZY1700ZSfaz+fxpva5pNpcaVajY9ppzbaWbR92",
+          "url": "https://rapier.website/plugins/flowchart/rapier-flowchart-1.3.12.js"
         }
       ]
     },
     {
       "name": "docx",
-      "rapier": "1.3.9",
+      "rapier": "1.3.12",
       "adds": "Opens a Word document (.docx) as a Markdown document: headings, lists, tables, pictures and comments.",
       "builds": [
         "reader"
       ],
       "files": [
         {
-          "file": "rapier-docx-1.3.9.js",
-          "bytes": 882150,
-          "sha384": "aa22467d694fd3930850445032b134d9ab4855018e86c7411d34c8fd6bd8d93bc54bb4e0f8b26318d5e0db45889cae5b",
-          "sri": "qiJGfWlP05MIUERQMrE02atIVQGOhsdBHTTI/WvY2TvFS7Tg+LJjGNXg20WInK5b",
-          "url": "https://rapier.website/plugins/docx/rapier-docx-1.3.9.js"
+          "file": "rapier-docx-1.3.12.js",
+          "bytes": 882514,
+          "sha384": "767b2dd6e5e2f57e0bb792c312f40183f320130509a4fd1917d715935b2df498985d353a5c59fccc3a616eaebfde9b50",
+          "sri": "dnst1uXi9X4Lt5LDEvQBg/MgEwUJpP0ZF9cVk1st9JiYXTU6XFn8zDphbq6/3ptQ",
+          "url": "https://rapier.website/plugins/docx/rapier-docx-1.3.12.js"
         }
       ]
     },
     {
       "name": "math",
-      "rapier": "1.3.9",
+      "rapier": "1.3.12",
       "adds": "Typesets TeX math ($...$ and $$...$$) as SVG.",
       "builds": [
         "reader",
@@ -57,7 +57,7 @@
     },
     {
       "name": "diagrams",
-      "rapier": "1.3.9",
+      "rapier": "1.3.12",
       "adds": "Draws every other Mermaid diagram: sequence, class, state, ER, Gantt, pie and more.",
       "builds": [
         "reader",
@@ -82,7 +82,7 @@
     },
     {
       "name": "pdf",
-      "rapier": "1.3.9",
+      "rapier": "1.3.12",
       "adds": "Opens a PDF as a Markdown document: its text layer, or each page as a picture. Fetches the pdf.js files itself.",
       "builds": [
         "reader",
@@ -90,11 +90,11 @@
       ],
       "files": [
         {
-          "file": "rapier-pdf-1.3.9.js",
+          "file": "rapier-pdf-1.3.12.js",
           "bytes": 51050,
           "sha384": "d60726a1e34a091fc6fdc9d8bb1f509e05fa7dbdd2e2d4ac496bd1257aaa7341b439ae954521f43ff6d04c2df53aafbe",
           "sri": "1gcmoeNKCR/G/cnYux9QngX6fb3S4tSsSWvRJXqqc0G0Oa6VRSH0P/bQTC31Oq++",
-          "url": "https://rapier.website/plugins/pdf/rapier-pdf-1.3.9.js",
+          "url": "https://rapier.website/plugins/pdf/rapier-pdf-1.3.12.js",
           "builds": [
             "reader"
           ]
@@ -1482,7 +1482,7 @@
     },
     {
       "name": "heic",
-      "rapier": "1.3.9",
+      "rapier": "1.3.12",
       "adds": "Opens HEIC and HEIF photos on hosts without a built-in HEVC decoder (libheif 1.23.7 WebAssembly, LGPL-3.0-or-later).",
       "builds": [
         "full"
@@ -1506,7 +1506,7 @@
     },
     {
       "name": "ocr",
-      "rapier": "1.3.9",
+      "rapier": "1.3.12",
       "adds": "Reads the words in pictures on the device (PP-OCRv6 tiny on ONNX Runtime Web), so search finds them. About 21 MB.",
       "builds": [
         "reader",
@@ -1566,7 +1566,7 @@
     },
     {
       "name": "font-subset",
-      "rapier": "1.3.9",
+      "rapier": "1.3.12",
       "adds": "Keeps the used characters in fonts embedded in exported pages.",
       "builds": [
         "full"
@@ -1583,7 +1583,7 @@
     },
     {
       "name": "letters",
-      "rapier": "1.3.9",
+      "rapier": "1.3.12",
       "adds": "Draw's ornamental letter sets: Field, Relief, Leaf, Arabesque, Silhouette, Gothic, Sugar, Illuminated 1490, Tuscan 1845, Renaissance alphabet.",
       "builds": [
         "full"
@@ -1663,7 +1663,7 @@
     },
     {
       "name": "templates",
-      "rapier": "1.3.9",
+      "rapier": "1.3.12",
       "adds": "Starters' traced page borders: 72 borders from the ornament book.",
       "builds": [
         "full"
@@ -1671,513 +1671,513 @@
       "files": [
         {
           "file": "templates-border-002.json.gz",
-          "bytes": 46829,
-          "sha384": "e6bfb83437f759428bb993ee98808fedb0c0f67508450e919bcf32ddafaff4954b82416dcbfcefafaa9cfaa6cf9cdb9f",
-          "sri": "5r+4NDf3WUKLuZPumICP7bDA9nUIRQ6Rm88y3a+v9JVLgkFty/zvr6qc+qbPnNuf",
+          "bytes": 44334,
+          "sha384": "21d1a3638332126b74775f2b7bb5c06181d9fd7199d74736f4ff51b954b942ee0cdc47eed9ae3788af907b276c0814fa",
+          "sri": "IdGjY4MyEmt0d18re7XAYYHZ/XGZ10c29P9RuVS5Qu4M3Efu2a43iK+QeydsCBT6",
           "url": "https://rapier.website/plugins/templates/border-002.json.gz"
         },
         {
           "file": "templates-border-005.json.gz",
-          "bytes": 59664,
-          "sha384": "0085263dd6c37dcb1963aaab02b4e3ec8ff5d5742b476608f9a32855150782ec074c0b4c631a623220d5e490ae623274",
-          "sri": "AIUmPdbDfcsZY6qrArTj7I/11XQrR2YI+aMoVRUHguwHTAtMYxpiMiDV5JCuYjJ0",
+          "bytes": 56489,
+          "sha384": "6fcbcef63204c4ac6066ce11b2014f7afc44d2596be45014d65eb7d01a26870f3afff8a092860f06eee13414b1594a80",
+          "sri": "b8vO9jIExKxgZs4RsgFPevxE0llr5FAU1l630Bomhw86//igkoYPBu7hNBSxWUqA",
           "url": "https://rapier.website/plugins/templates/border-005.json.gz"
         },
         {
           "file": "templates-border-006.json.gz",
-          "bytes": 128598,
-          "sha384": "34821a0e64307261ce1f9f2ce43fccf8f7040eff603885d4e1cb6c8c5169f0d082c6d451e07a07e84dab4c31dba513ac",
-          "sri": "NIIaDmQwcmHOH58s5D/M+PcEDv9gOIXU4ctsjFFp8NCCxtRR4HoH6E2rTDHbpROs",
+          "bytes": 121530,
+          "sha384": "78ba0398c851a02200701a1c511d97e4db29974e39e94c6a17be7e0cdcf3e7adc0a22c8af0e0d9865d6f1f0846073e5f",
+          "sri": "eLoDmMhRoCIAcBocUR2X5Nspl0456UxqF75+DNzz563AoiyK8ODZhl1vHwhGBz5f",
           "url": "https://rapier.website/plugins/templates/border-006.json.gz"
         },
         {
           "file": "templates-border-007.json.gz",
-          "bytes": 261061,
-          "sha384": "39736b947b7d578eafbdcd8516af3e316e723326093212715cb3d814b705032e6c96b530759595da6900827143bd28ac",
-          "sri": "OXNrlHt9V46vvc2FFq8+MW5yMyYJMhJxXLPYFLcFAy5slrUwdZWV2mkAgnFDvSis",
+          "bytes": 249086,
+          "sha384": "9cee62a40d19bbf6ad1d8a23c7a4a5cc8d8b6fa6103147bc01d56b2b3869045b899428dac54931dce971e2be721fa5c4",
+          "sri": "nO5ipA0Zu/atHYojx6SlzI2Lb6YQMUe8AdVrKzhpBFuJlCjaxUkx3Olx4r5yH6XE",
           "url": "https://rapier.website/plugins/templates/border-007.json.gz"
         },
         {
           "file": "templates-border-019.json.gz",
-          "bytes": 81801,
-          "sha384": "47313984906333493ade0b2bcb3a73c5a8b44a70be24731596ed032977d9dfbb857a765ff9b5ee4fa29764bb9a4feaa7",
-          "sri": "RzE5hJBjM0k63gsryzpzxai0SnC+JHMVlu0DKXfZ37uFenZf+bXuT6KXZLuaT+qn",
+          "bytes": 77335,
+          "sha384": "bcd0f4374c4cba17ff78da34eb9cfaa3875b86214b8ea25f71583d1ca7dcc69ba7540601a462bbdfc0a6055d29aa59f9",
+          "sri": "vND0N0xMuhf/eNo065z6o4dbhiFLjqJfcVg9HKfcxpunVAYBpGK738CmBV0pqln5",
           "url": "https://rapier.website/plugins/templates/border-019.json.gz"
         },
         {
           "file": "templates-border-020.json.gz",
-          "bytes": 19239,
-          "sha384": "73df1c5176cf338e67f17853fd3171743875b7bbe261562788657fa10b29d9d4c60c7d237de7b1b8718bd18b9cf0aa9c",
-          "sri": "c98cUXbPM45n8XhT/TFxdDh1t7viYVYniGV/oQsp2dTGDH0jfeexuHGL0Yuc8Kqc",
+          "bytes": 18051,
+          "sha384": "78449bd818256876831715eefba4f8e52ca99eda8e46870360c0aaf657f62115d1e3e09e754d0eee218d3867ebdf62fe",
+          "sri": "eESb2BglaHaDFxXu+6T45SypntqORocDYMCq9lf2IRXR4+CedU0O7iGNOGfr32L+",
           "url": "https://rapier.website/plugins/templates/border-020.json.gz"
         },
         {
           "file": "templates-border-034.json.gz",
-          "bytes": 217169,
-          "sha384": "909c141146542812ce5159835e596ae077744a5342f27584783f3e03d088a8394c6853aa851d06d874955c048cd627a9",
-          "sri": "kJwUEUZUKBLOUVmDXllq4Hd0SlNC8nWEeD8+A9CIqDlMaFOqhR0G2HSVXASM1iep",
+          "bytes": 205365,
+          "sha384": "0d19f2998c0875e28444fc98c7ef84bd92253296ad04f7ee1e988cc41aa3c8f30ce856318127bf1614a7a341aec9517c",
+          "sri": "DRnymYwIdeKERPyYx++EvZIlMpatBPfuHpiMxBqjyPMM6FYxgSe/FhSno0GuyVF8",
           "url": "https://rapier.website/plugins/templates/border-034.json.gz"
         },
         {
           "file": "templates-border-061.json.gz",
-          "bytes": 112112,
-          "sha384": "04772e635aad49313fca76c01aed40fa113a716755902f7c0289e735d6b5b8854ce03b7704379a79574ed7ca0933f2b9",
-          "sri": "BHcuY1qtSTE/ynbAGu1A+hE6cWdVkC98AonnNda1uIVM4Dt3BDeaeVdO18oJM/K5",
+          "bytes": 105859,
+          "sha384": "08602bc83a2a1f532b148e453c042d00b892568b4971aab52fc7659bcca6c9b616b55a4f3d315286eb8a4b6dda73fbde",
+          "sri": "CGAryDoqH1MrFI5FPAQtALiSVotJcaq1L8dlm8ymybYWtVpPPTFShuuKS23ac/ve",
           "url": "https://rapier.website/plugins/templates/border-061.json.gz"
         },
         {
           "file": "templates-border-065.json.gz",
-          "bytes": 5567,
-          "sha384": "a8691c679ec1c03a6eb4c543eda5504a896cc344ce177f14868fb9ef41e018934cb45bbfdd0c9caeb63b7f542c390403",
-          "sri": "qGkcZ57BwDputMVD7aVQSolsw0TOF38Uho+570HgGJNMtFu/3QycrrY7f1QsOQQD",
+          "bytes": 5288,
+          "sha384": "5d27390219bb3b00e5d345b652ce28d3de924ad1cb20b9939c6acdb09a9252a3ac177a79469a810eb3d17c9919172e11",
+          "sri": "XSc5Ahm7OwDl00W2Us4o096SStHLILmTnGrNsJqSUqOsF3p5RpqBDrPRfJkZFy4R",
           "url": "https://rapier.website/plugins/templates/border-065.json.gz"
         },
         {
           "file": "templates-border-066.json.gz",
-          "bytes": 5111,
-          "sha384": "63c90d00a2d79af8b75fc8965343d10c11f53c21f6ed241f61552ba4409f36a1c2dc52232981a52b3dbbc9f1cccadd1b",
-          "sri": "Y8kNAKLXmvi3X8iWU0PRDBH1PCH27SQfYVUrpECfNqHC3FIjKYGlKz27yfHMyt0b",
+          "bytes": 4819,
+          "sha384": "a710e9e3e685ec56fc8d9be7b4d413686b15a695a30d5289973b2c87677b7075335de3cde6d1410acf9fb1a2ed30b5bd",
+          "sri": "pxDp4+aF7Fb8jZvntNQTaGsVppWjDVKJlzssh2d7cHUzXePN5tFBCs+fsaLtMLW9",
           "url": "https://rapier.website/plugins/templates/border-066.json.gz"
         },
         {
           "file": "templates-border-067.json.gz",
-          "bytes": 142160,
-          "sha384": "4706f27a011d2143f120b8a3308c94362c12bddece496d37bafa346e332e2fca787ad8319aea4b690db0da7af896736e",
-          "sri": "RwbyegEdIUPxILijMIyUNiwSvd7OSW03uvo0bjMuL8p4etgxmupLaQ2w2nr4lnNu",
+          "bytes": 134436,
+          "sha384": "6f2b7bcdba97b0f3e7e8786a725fa350744e08c5a77c0cd600b92e132ae7fba8f30390327369d3808673bb20f71921c4",
+          "sri": "byt7zbqXsPPn6Hhqcl+jUHROCMWnfAzWALkuEyrn+6jzA5Ayc2nTgIZzuyD3GSHE",
           "url": "https://rapier.website/plugins/templates/border-067.json.gz"
         },
         {
           "file": "templates-border-068.json.gz",
-          "bytes": 20948,
-          "sha384": "e2a0180ed085f7bf6e340b77a8d7cc33eb5731af363ba5b3374a5337cc6c32d908508d64ec03db180f40c770bbaca88a",
-          "sri": "4qAYDtCF979uNAt3qNfMM+tXMa82O6WzN0pTN8xsMtkIUI1k7APbGA9Ax3C7rKiK",
+          "bytes": 19713,
+          "sha384": "8079f639bfdb13619a098699ae955f7a9636f2fb09a864b59293afaa7b6c9db7f97b9247e73470f3710f86cc8b4b41a3",
+          "sri": "gHn2Ob/bE2GaCYaZrpVfepY28vsJqGS1kpOvqntsnbf5e5JH5zRw83EPhsyLS0Gj",
           "url": "https://rapier.website/plugins/templates/border-068.json.gz"
         },
         {
           "file": "templates-border-069.json.gz",
-          "bytes": 163064,
-          "sha384": "c91a19540ccf9df1b11a2b689f479f3e7f139fe7535d748ab16e42da44889fd03b768c4a6a4a35af4358c02ea04f3440",
-          "sri": "yRoZVAzPnfGxGiton0efPn8Tn+dTXXSKsW5C2kSIn9A7doxKako1r0NYwC6gTzRA",
+          "bytes": 154303,
+          "sha384": "1d3b737c9a00f46f977de39dc06566d9a85ddc1b7737d6a2a8b8b6ca06512bc40cc1696cd82ac38d035210be21a46868",
+          "sri": "HTtzfJoA9G+XfeOdwGVm2ahd3Bt3N9aiqLi2ygZRK8QMwWls2CrDjQNSEL4hpGho",
           "url": "https://rapier.website/plugins/templates/border-069.json.gz"
         },
         {
           "file": "templates-border-072.json.gz",
-          "bytes": 37794,
-          "sha384": "037f133d77c44c8a9bb4fc26c1d738919f379eacced8573a82acbcd77865128cb2f610045b3dd94d4909ae4a25629b61",
-          "sri": "A38TPXfETIqbtPwmwdc4kZ83nqzO2Fc6gqy813hlEoyy9hAEWz3ZTUkJrkolYpth",
+          "bytes": 35584,
+          "sha384": "0bced80fb6a9fd67e1a8f2a05df5e4b311d2996fe6417ceb442ed339cb1d9068fcc76850c323974456732e64d95ee0cc",
+          "sri": "C87YD7ap/WfhqPKgXfXksxHSmW/mQXzrRC7TOcsdkGj8x2hQwyOXRFZzLmTZXuDM",
           "url": "https://rapier.website/plugins/templates/border-072.json.gz"
         },
         {
           "file": "templates-border-073.json.gz",
-          "bytes": 29125,
-          "sha384": "ada7577cf0deb68f26ab4d8fc99e93e8367b9c774dac707c5fb75e9734595438abc279f6c27618f04d43ce9993cfe5cb",
-          "sri": "radXfPDeto8mq02PyZ6T6DZ7nHdNrHB8X7delzRZVDirwnn2wnYY8E1DzpmTz+XL",
+          "bytes": 27299,
+          "sha384": "e44313fb3a5cb99a75a46c59d00888f515983656975b5e895665f9b52c9c5317022d44f5445dd2c854acd91eaf1427d1",
+          "sri": "5EMT+zpcuZp1pGxZ0AiI9RWYNlaXW16JVmX5tSycUxcCLUT1RF3SyFSs2R6vFCfR",
           "url": "https://rapier.website/plugins/templates/border-073.json.gz"
         },
         {
           "file": "templates-border-074.json.gz",
-          "bytes": 58223,
-          "sha384": "d701249a3beff4ba450cd09f82abc2a19f536fcfdbbf414ee56543239b911bd15b266798bfd17e744b730f9aab6fcfb4",
-          "sri": "1wEkmjvv9LpFDNCfgqvCoZ9Tb8/bv0FO5WVDI5uRG9FbJmeYv9F+dEtzD5qrb8+0",
+          "bytes": 55194,
+          "sha384": "4b913515a7e5607ccef9ac247ba734a4cac6b4540e117d6d159e03cac9e60c4695132aac01f3bc5eff5f84bd586a9d4f",
+          "sri": "S5E1FaflYHzO+awke6c0pMrGtFQOEX1tFZ4DysnmDEaVEyqsAfO8Xv9fhL1Yap1P",
           "url": "https://rapier.website/plugins/templates/border-074.json.gz"
         },
         {
           "file": "templates-border-075.json.gz",
-          "bytes": 32633,
-          "sha384": "727cd791271e91946c7a3bb06f8f3487ecf5add68aa3376658b62c3567aa1122faad0274c76f619ea2daf1612f2dca75",
-          "sri": "cnzXkScekZRsejuwb480h+z1rdaKozdmWLYsNWeqESL6rQJ0x29hnqLa8WEvLcp1",
+          "bytes": 30669,
+          "sha384": "6bad22eaca576fb41c3fa0a06a7cbcfb5a9a9558fb340a1e7a340240e46097bee9c3bfd8d3bc6bfad0c4599e39fafa15",
+          "sri": "a60i6spXb7QcP6Cgany8+1qalVj7NAoeejQCQORgl77pw7/Y07xr+tDEWZ45+voV",
           "url": "https://rapier.website/plugins/templates/border-075.json.gz"
         },
         {
           "file": "templates-border-076.json.gz",
-          "bytes": 38644,
-          "sha384": "bf9702bce2c756a75f9b72e117138826889f4729fd6be5f4cdcde78375e2f2589b66e4a6f0329d80ade6ce96e947a4b8",
-          "sri": "v5cCvOLHVqdfm3LhFxOIJoifRyn9a+X0zc3ng3Xi8libZuSm8DKdgK3mzpbpR6S4",
+          "bytes": 36378,
+          "sha384": "f7b244c12d9dcb9ec72fd162aa6226007ecc184f6619df963c293abf82bf4e8eca5184816648735419d17334993f2f73",
+          "sri": "97JEwS2dy57HL9FiqmImAH7MGE9mGd+WPCk6v4K/To7KUYSBZkhzVBnRczSZPy9z",
           "url": "https://rapier.website/plugins/templates/border-076.json.gz"
         },
         {
           "file": "templates-border-077.json.gz",
-          "bytes": 122451,
-          "sha384": "fca26c93972606b3367523fc73212f01b5cd76e8ca20938533b15045ba4387c1bda9f341b78acc7c505a6b595f3e1be6",
-          "sri": "/KJsk5cmBrM2dSP8cyEvAbXNdujKIJOFM7FQRbpDh8G9qfNBt4rMfFBaa1lfPhvm",
+          "bytes": 115735,
+          "sha384": "3080d69ae7330e3f49a503956b7d866cbde9c0dea0d456f30281edc7dc7b7c799a1c9b7d5a5b8c0cbc3e6aaabdf0a528",
+          "sri": "MIDWmuczDj9JpQOVa32GbL3pwN6g1FbzAoHtx9x7fHmaHJt9WluMDLw+aqq98KUo",
           "url": "https://rapier.website/plugins/templates/border-077.json.gz"
         },
         {
           "file": "templates-border-086.json.gz",
-          "bytes": 95238,
-          "sha384": "34660444c595cce7c827db59d7269cb1d209da7ed81c645b19195fecca0ae346f906f5d80ebb2852d27b526e9ead925e",
-          "sri": "NGYERMWVzOfIJ9tZ1yacsdIJ2n7YHGRbGRlf7MoK40b5BvXYDrsoUtJ7Um6erZJe",
+          "bytes": 89057,
+          "sha384": "335f32c823d5c78b68bca58b8226fa8c22b0ec686bc6b3adb9a62898c768298b9e82f757be485f725eaee547dfe69587",
+          "sri": "M18yyCPVx4tovKWLgib6jCKw7GhrxrOtuaYomMdoKYuegvdXvkhfcl6u5Uff5pWH",
           "url": "https://rapier.website/plugins/templates/border-086.json.gz"
         },
         {
           "file": "templates-border-087.json.gz",
-          "bytes": 164642,
-          "sha384": "367118829e9694b920172f1ab279a2ba09f2fc43a6e519c084fa4da2b1d05c9ae55da5606305f8d0f1d9571b83c4f436",
-          "sri": "NnEYgp6WlLkgFy8asnmiugny/EOm5RnAhPpNorHQXJrlXaVgYwX40PHZVxuDxPQ2",
+          "bytes": 156319,
+          "sha384": "84ce956eb28e065973d10a1e1a70596160d979b83718cdd2b59d5f6bd755a0fb84d3c8202d53058b3e574f49338cc859",
+          "sri": "hM6VbrKOBllz0QoeGnBZYWDZebg3GM3StZ1fa9dVoPuE08ggLVMFiz5XT0kzjMhZ",
           "url": "https://rapier.website/plugins/templates/border-087.json.gz"
         },
         {
           "file": "templates-border-088.json.gz",
-          "bytes": 81338,
-          "sha384": "f2c26a027a76022fe1084bd72f086a989c33d00557023f2172300b8ed9103f702b5baa37e7d96a1a902daa8999268a28",
-          "sri": "8sJqAnp2Ai/hCEvXLwhqmJwz0AVXAj8hcjALjtkQP3ArW6o359lqGpAtqomZJooo",
+          "bytes": 76900,
+          "sha384": "0b466a5e9c06303efcf7ce16cce2f7067ac7faf45378a5120e88c3a4fce6eee70fd0336b7118a92baa93e970673f70b2",
+          "sri": "C0ZqXpwGMD78984WzOL3BnrH+vRTeKUSDojDpPzm7ucP0DNrcRipK6qT6XBnP3Cy",
           "url": "https://rapier.website/plugins/templates/border-088.json.gz"
         },
         {
           "file": "templates-border-089.json.gz",
-          "bytes": 83560,
-          "sha384": "0e5173eb9badac3a2b3a74ef54ee9b0bb913a4d1c72225e22b705deabcabbac13579594952c44529d6e3a8a84b35423e",
-          "sri": "DlFz65utrDorOnTvVO6bC7kTpNHHIiXiK3Bd6ryrusE1eVlJUsRFKdbjqKhLNUI+",
+          "bytes": 79034,
+          "sha384": "18f035737178edaaa7a5644d3a1d1df47ca25c2f8dc4a014d36f97c966d81c5b8380b706f00a403ea32e4e377523c49e",
+          "sri": "GPA1c3F47aqnpWRNOh0d9HyiXC+NxKAU02+XyWbYHFuDgLcG8ApAPqMuTjd1I8Se",
           "url": "https://rapier.website/plugins/templates/border-089.json.gz"
         },
         {
           "file": "templates-border-090.json.gz",
-          "bytes": 61789,
-          "sha384": "0ff768cf0e7cd256f6ac8619a9ca3e09635c86f5a307b33a4a7d9ff3a63f209f3d71c8b9d5b2f838436860741dee06b9",
-          "sri": "D/dozw580lb2rIYZqco+CWNchvWjB7M6Sn2f86Y/IJ89cci51bL4OENoYHQd7ga5",
+          "bytes": 58165,
+          "sha384": "e97d4469b5f723f62a2767533b607e45313658ae666b3b7bca3394a2cc6db21461031a4a41d4d95cfc3d1e13bf878091",
+          "sri": "6X1EabX3I/YqJ2dTO2B+RTE2WK5mazt7yjOUosxtshRhAxpKQdTZXPw9HhO/h4CR",
           "url": "https://rapier.website/plugins/templates/border-090.json.gz"
         },
         {
           "file": "templates-border-091.json.gz",
-          "bytes": 118175,
-          "sha384": "2951c01d3102b8ed14cb79ac5fb7e394edd76a325b946c59794265914d23d8d875715e835aae5719d1e61850cc73d9a1",
-          "sri": "KVHAHTECuO0Uy3msX7fjlO3XajJblGxZeUJlkU0j2Nh1cV6DWq5XGdHmGFDMc9mh",
+          "bytes": 111759,
+          "sha384": "0bc23df4375303fc2c408628eb07b26eeb6e44e5cc495a8d06473e1156c15e8bff7e0a225600aa777bb8ff1875a03560",
+          "sri": "C8I99DdTA/wsQIYo6weybutuROXMSVqNBkc+EVbBXov/fgoiVgCqd3u4/xh1oDVg",
           "url": "https://rapier.website/plugins/templates/border-091.json.gz"
         },
         {
           "file": "templates-border-092.json.gz",
-          "bytes": 87160,
-          "sha384": "d8a650f25c17509052f74f425ccf594d1619adb61bdf0c99af37fd997e3f534e9e285e78d31378d54beec9331d16d445",
-          "sri": "2KZQ8lwXUJBS909CXM9ZTRYZrbYb3wyZrzf9mX4/U06eKF540xN41UvuyTMdFtRF",
+          "bytes": 82341,
+          "sha384": "3397848cc6d4d59351c9fa20ae67aca5c26e40a602ac2c35dafc4d8507d793ebe13c3c04001ed591a964250316054290",
+          "sri": "M5eEjMbU1ZNRyfogrmespcJuQKYCrCw12vxNhQfXk+vhPDwEAB7VkalkJQMWBUKQ",
           "url": "https://rapier.website/plugins/templates/border-092.json.gz"
         },
         {
           "file": "templates-border-093.json.gz",
-          "bytes": 111888,
-          "sha384": "ea505a2acbdc8c6adcaf64075e147f665067a1d2baa7743004b26b3f98c25db5b214c5f02b4803af7c74a3d8c9753a75",
-          "sri": "6lBaKsvcjGrcr2QHXhR/ZlBnodK6p3QwBLJrP5jCXbWyFMXwK0gDr3x0o9jJdTp1",
+          "bytes": 105895,
+          "sha384": "47223cce959f848a2399321b2623db58ee4c3d26f4a4514239c6ed0170301ba73b5b8853c505d52f456a2d5e8552ab24",
+          "sri": "RyI8zpWfhIojmTIbJiPbWO5MPSb0pFFCOcbtAXAwG6c7W4hTxQXVL0VqLV6FUqsk",
           "url": "https://rapier.website/plugins/templates/border-093.json.gz"
         },
         {
           "file": "templates-border-094.json.gz",
-          "bytes": 83523,
-          "sha384": "2998327ec3bc6bf620d11831d1ee095bcbf6d83a02de5e643d9dcf032c06e632d3e515c5fc6eca90660d430cbc0eddf8",
-          "sri": "KZgyfsO8a/Yg0Rgx0e4JW8v22DoC3l5kPZ3PAywG5jLT5RXF/G7KkGYNQwy8Dt34",
+          "bytes": 79040,
+          "sha384": "306be1c1839b101fa1bf5941865892be81c571a65129dc80cdba70bfd0bcf378561dc0bd8627eded7e4524924e067929",
+          "sri": "MGvhwYObEB+hv1lBhliSvoHFcaZRKdyAzbpwv9C883hWHcC9hift7X5FJJJOBnkp",
           "url": "https://rapier.website/plugins/templates/border-094.json.gz"
         },
         {
           "file": "templates-border-095.json.gz",
-          "bytes": 127634,
-          "sha384": "9f19ecb6a0296c047700c1b09f6600428b42c23246eb13bc2ba4108fcbf5d8fa2c752e6b804d6ea38618660b13237876",
-          "sri": "nxnstqApbAR3AMGwn2YAQotCwjJG6xO8K6QQj8v12PosdS5rgE1uo4YYZgsTI3h2",
+          "bytes": 120539,
+          "sha384": "33d845be7450a6a8084f5a208769f99ebe16aec8df27758627dea1e717316c8f90f3cef9a0e5c745e60c02afbae6d9f6",
+          "sri": "M9hFvnRQpqgIT1ogh2n5nr4WrsjfJ3WGJ96h5xcxbI+Q8875oOXHReYMAq+65tn2",
           "url": "https://rapier.website/plugins/templates/border-095.json.gz"
         },
         {
           "file": "templates-border-096.json.gz",
-          "bytes": 150992,
-          "sha384": "3bd2f4a438360b27d87259e16fd3a25467bdc7194dada26b2e72efb6f90ce360c5a6395ac68bf080d9ccadd7e9e3d887",
-          "sri": "O9L0pDg2CyfYclnhb9OiVGe9xxlNraJrLnLvtvkM42DFpjlaxovwgNnMrdfp49iH",
+          "bytes": 143769,
+          "sha384": "439b6a5988c555da7666be62ccf2ffe854b58f8b222556efca4942e6580da53c846b41ec6cb095a6fceba9ea3aa3d6ab",
+          "sri": "Q5tqWYjFVdp2Zr5izPL/6FS1j4siJVbvyklC5lgNpTyEa0HsbLCVpvzrqeo6o9ar",
           "url": "https://rapier.website/plugins/templates/border-096.json.gz"
         },
         {
           "file": "templates-border-060.json.gz",
-          "bytes": 89822,
-          "sha384": "40ac29098bec9fd41659ccd2b44034449b1ab8fb69f301173ec12a15debeb57d30f40d03b23efbb8387dee507b7bb6c6",
-          "sri": "QKwpCYvsn9QWWczStEA0RJsauPtp8wEXPsEqFd6+tX0w9A0Dsj77uDh97lB7e7bG",
+          "bytes": 84864,
+          "sha384": "6f47a06f93462e6120d36455d2d9a4a9f6d670e8423a6edfc833c02f03ff6471dc7443a3206b0bc878f63e2c297c7b61",
+          "sri": "b0egb5NGLmEg02RV0tmkqfbWcOhCOm7fyDPALwP/ZHHcdEOjIGsLyHj2PiwpfHth",
           "url": "https://rapier.website/plugins/templates/border-060.json.gz"
         },
         {
           "file": "templates-border-032.json.gz",
-          "bytes": 201075,
-          "sha384": "8749e438f61433fc1c8043d531eda7b4d10b95bd7b68fa7d5b763302e22003e95cb2d10fa5061ab4f02fc75b077aec37",
-          "sri": "h0nkOPYUM/wcgEPVMe2ntNELlb17aPp9W3YzAuIgA+lcstEPpQYatPAvx1sHeuw3",
+          "bytes": 190538,
+          "sha384": "203aff47a098cf7f9f2a3538118e3e2f4184b2c95650c29f638847566c8c58c03352fd432931806915122a360d6872a4",
+          "sri": "IDr/R6CYz3+fKjU4EY4+L0GEsslWUMKfY4hHVmyMWMAzUv1DKTGAaRUSKjYNaHKk",
           "url": "https://rapier.website/plugins/templates/border-032.json.gz"
         },
         {
           "file": "templates-border-033.json.gz",
-          "bytes": 42998,
-          "sha384": "78d9eef73cfe478bfae8013e36c91c9d6d4c839e77f46826f654021e9962c67309b4bc63ec974d9f2052af1074430b3e",
-          "sri": "eNnu9zz+R4v66AE+NskcnW1Mg5539Ggm9lQCHplixnMJtLxj7JdNnyBSrxB0Qws+",
+          "bytes": 40393,
+          "sha384": "24ccb58f927ccd8f0232d0ccc852626fbc92e1926f4f4adb87644dfe3d68f76d95317de13716d04481d42fce669ed99e",
+          "sri": "JMy1j5J8zY8CMtDMyFJib7yS4ZJvT0rbh2RN/j1o922VMX3hNxbQRIHUL85mntme",
           "url": "https://rapier.website/plugins/templates/border-033.json.gz"
         },
         {
           "file": "templates-border-038.json.gz",
-          "bytes": 81944,
-          "sha384": "13e8db4d3a8226cee2975c654e10724f0277cbda6a5b7bf8695dc38ea138cb16eb29303c1b49c0a0e2f07058321e9e62",
-          "sri": "E+jbTTqCJs7il1xlThByTwJ3y9pqW3v4aV3DjqE4yxbrKTA8G0nAoOLwcFgyHp5i",
+          "bytes": 77458,
+          "sha384": "4517df9cf62712fd585d352311d810e3fb37144f165398c30cea14c0b20b8a36d21c1b7888cc7ee451e23779dab38394",
+          "sri": "RRffnPYnEv1YXTUjEdgQ4/s3FE8WU5jDDOoUwLILijbSHBt4iMx+5FHiN3nas4OU",
           "url": "https://rapier.website/plugins/templates/border-038.json.gz"
         },
         {
           "file": "templates-border-039.json.gz",
-          "bytes": 49017,
-          "sha384": "1284634bc99969b16f4c0495670260c45aa4d8206645c3c2a467fd0228d979cc061f4460eab2e241b82025cb224ae998",
-          "sri": "EoRjS8mZabFvTASVZwJgxFqk2CBmRcPCpGf9AijZecwGH0Rg6rLiQbggJcsiSumY",
+          "bytes": 45950,
+          "sha384": "50b9c890d3be9c7e91c47b529fd4986d68dc0a73216576ae1e0540695a539d490a731d675ddaa81bf13b7518709b46b1",
+          "sri": "ULnIkNO+nH6RxHtSn9SYbWjcCnMhZXauHgVAaVpTnUkKcx1nXdqoG/E7dRhwm0ax",
           "url": "https://rapier.website/plugins/templates/border-039.json.gz"
         },
         {
           "file": "templates-border-022.json.gz",
-          "bytes": 76204,
-          "sha384": "3396ef9df41eba5ee8c1823d6ff376e0292109a7250a216c10c7a537171daeb1c4653b7f704c57daea53542a45f97200",
-          "sri": "M5bvnfQeul7owYI9b/N24CkhCaclCiFsEMelNxcdrrHEZTt/cExX2upTVCpF+XIA",
+          "bytes": 72054,
+          "sha384": "b40327b08bf377ea727d3c628df96984187e4411c3065c5b327b3519401b2eab10614eef7460b8346c211da269e2f704",
+          "sri": "tAMnsIvzd+pyfTxijflphBh+RBHDBlxbMns1GUAbLqsQYU7vdGC4NGwhHaJp4vcE",
           "url": "https://rapier.website/plugins/templates/border-022.json.gz"
         },
         {
           "file": "templates-border-023.json.gz",
-          "bytes": 23523,
-          "sha384": "181b77d4d35081a897490af84becceb69f25821546e2bcfb46f927fa51c3074b2261f6da85bcfd353b4bc9de0704f82d",
-          "sri": "GBt31NNQgaiXSQr4S+zOtp8lghVG4rz7Rvkn+lHDB0siYfbahbz9NTtLyd4HBPgt",
+          "bytes": 22069,
+          "sha384": "798966ccca95df55740126c13a85de33778d9796df521ed1d4cc742698d6eed8a078f9b69927848b8ca6a39fffac475a",
+          "sri": "eYlmzMqV31V0ASbBOoXeM3eNl5bfUh7R1Mx0JpjW7tigePm2mSeEi4ymo5//rEda",
           "url": "https://rapier.website/plugins/templates/border-023.json.gz"
         },
         {
           "file": "templates-border-028.json.gz",
-          "bytes": 147330,
-          "sha384": "1c1d2eeb312d2120185303c7dbb684b01083adfc6800ce011654f083b1f044ffc918b7f647898ca178ddf9cf56065afb",
-          "sri": "HB0u6zEtISAYUwPH27aEsBCDrfxoAM4BFlTwg7HwRP/JGLf2R4mMoXjd+c9WBlr7",
+          "bytes": 139265,
+          "sha384": "057d884bea3f531379c347e9cfdcca749977b84fb6f2e405a8a212408777103debda49de41bb51e15d81b0ecc853e0ae",
+          "sri": "BX2IS+o/UxN5w0fpz9zKdJl3uE+28uQFqKISQId3ED3r2kneQbtR4V2BsOzIU+Cu",
           "url": "https://rapier.website/plugins/templates/border-028.json.gz"
         },
         {
           "file": "templates-border-029.json.gz",
-          "bytes": 49448,
-          "sha384": "ad03d4537f264c039ddebd67a77a6917e2b696dd31415b8c6fc124f128a14917e3706e94510a5a2ecddf5ae8be70dadd",
-          "sri": "rQPUU38mTAOd3r1np3ppF+K2lt0xQVuMb8Ek8SihSRfjcG6UUQpaLs3fWui+cNrd",
+          "bytes": 46496,
+          "sha384": "b58973a86b20abeecbc14af6a8e01e101000473bf65342cfa65ca12ddbe1446d4039c5b762c6d1530fe4bd077e557dbd",
+          "sri": "tYlzqGsgq+7LwUr2qOAeEBAARzv2U0LPplyhLdvhRG1AOcW3YsbRUw/kvQd+VX29",
           "url": "https://rapier.website/plugins/templates/border-029.json.gz"
         },
         {
           "file": "templates-border-071.json.gz",
-          "bytes": 149526,
-          "sha384": "fff7ce82c6f8dde5a84ef42fb48a4487c18162e7d56d39c4f816ba0428e3271323102ea6420cf4706c1a26be62faf32e",
-          "sri": "//fOgsb43eWoTvQvtIpEh8GBYufVbTnE+Ba6BCjjJxMjEC6mQgz0cGwaJr5i+vMu",
+          "bytes": 142274,
+          "sha384": "698f04ad32d15a2f002685682e94539c03c149438fc47375a72cfc220f44001230b5b93dee8607ea24e71ec030a97638",
+          "sri": "aY8ErTLRWi8AJoVoLpRTnAPBSUOPxHN1pyz8Ig9EABIwtbk97oYH6iTnHsAwqXY4",
           "url": "https://rapier.website/plugins/templates/border-071.json.gz"
         },
         {
           "file": "templates-border-062.json.gz",
-          "bytes": 118251,
-          "sha384": "86d70671d9dbe42868d6b3a93d5d6b0252de06dc8e42d5ab94e42391a44f6b54ca5c1cb8a44c44fc2f78b90381228231",
-          "sri": "htcGcdnb5Cho1rOpPV1rAlLeBtyOQtWrlOQjkaRPa1TKXBy4pExE/C94uQOBIoIx",
+          "bytes": 112279,
+          "sha384": "588380e19ec0e330dee3bf98ff167105d622d1ea25e9d777aa01eaaebad988b16348f802f1f7bfca085b3c2785036154",
+          "sri": "WIOA4Z7A4zDe47+Y/xZxBdYi0eol6dd3qgHqrrrZiLFjSPgC8fe/yghbPCeFA2FU",
           "url": "https://rapier.website/plugins/templates/border-062.json.gz"
         },
         {
           "file": "templates-border-070.json.gz",
-          "bytes": 19114,
-          "sha384": "012875d27451f05a78cdf3ce9bfa327fcb136052f35cfd84c24c7ffce59c1d5776ce78fabb75f2abda419af13033fa5f",
-          "sri": "ASh10nRR8Fp4zfPOm/oyf8sTYFLzXP2Ewkx//OWcHVd2znj6u3Xyq9pBmvEwM/pf",
+          "bytes": 17882,
+          "sha384": "e057e644cc048ee2e362ce6fc0808b1803f2ac1633f2a273acd1fad58a4a3a58d8ab3dc4a3d89ebf7052cecebb4db3c6",
+          "sri": "4FfmRMwEjuLjYs5vwICLGAPyrBYz8qJzrNH61YpKOljYqz3Eo9iev3BSzs67TbPG",
           "url": "https://rapier.website/plugins/templates/border-070.json.gz"
         },
         {
           "file": "templates-border-078.json.gz",
-          "bytes": 67978,
-          "sha384": "fdf3328bdffe8c5ca6cf8a1734ed1ce06d4d9d18fba15d2935f0dd7efaab376084641eeeefc3c978ec099bd85b918308",
-          "sri": "/fMyi9/+jFymz4oXNO0c4G1NnRj7oV0pNfDdfvqrN2CEZB7u78PJeOwJm9hbkYMI",
+          "bytes": 64265,
+          "sha384": "c07901830d39cdbd9c702962e1823164de11ebbf9433105c054b53916c87a42fc5f148b821bf02f035034fac2cc6d1ee",
+          "sri": "wHkBgw05zb2ccCli4YIxZN4R67+UMxBcBUtTkWyHpC/F8Ui4Ib8C8DUDT6wsxtHu",
           "url": "https://rapier.website/plugins/templates/border-078.json.gz"
         },
         {
           "file": "templates-border-085.json.gz",
-          "bytes": 36229,
-          "sha384": "05fa41c02f531a93303e246faac0abaefe91fb6ea8bf268b2b3f2ee5bd0d28f3be41d5b8bb0adac3867c3be7a5926455",
-          "sri": "BfpBwC9TGpMwPiRvqsCrrv6R+26ovyaLKz8u5b0NKPO+QdW4uwraw4Z8O+elkmRV",
+          "bytes": 34150,
+          "sha384": "66bc2a95787263a258d5ae55556d79763cdef54d77511f6a9667555e35ea639ab0759c406a375732485123dedc5c6b8b",
+          "sri": "ZrwqlXhyY6JY1a5VVW15djze9U13UR9qlmdVXjXqY5qwdZxAajdXMkhRI97cXGuL",
           "url": "https://rapier.website/plugins/templates/border-085.json.gz"
         },
         {
           "file": "templates-border-036.json.gz",
-          "bytes": 36865,
-          "sha384": "315a1e5b31b81c9778c02e75c46b518937dcb9e9f93d5e930c17840efb66a0ea4a9cf1fdb54b1d43a210283bb44d60fe",
-          "sri": "MVoeWzG4HJd4wC51xGtRiTfcuen5PV6TDBeEDvtmoOpKnPH9tUsdQ6IQKDu0TWD+",
+          "bytes": 34629,
+          "sha384": "67303d8fc717d3c8b1e0abe528621bcb207abfb97a9a3f10960c63ca99b3c59d52c96142b6f1f40aec004c65f41bbb91",
+          "sri": "ZzA9j8cX08ix4KvlKGIbyyB6v7l6mj8QlgxjypmzxZ1SyWFCtvH0CuwATGX0G7uR",
           "url": "https://rapier.website/plugins/templates/border-036.json.gz"
         },
         {
           "file": "templates-border-009.json.gz",
-          "bytes": 130216,
-          "sha384": "8c7fc16455f87e90704d4bcb5ecbe871e3c769a2ee63486b8d456b2b400066a439ba9fce483f0d65a5fca8b1af52bd9c",
-          "sri": "jH/BZFX4fpBwTUvLXsvocePHaaLuY0hrjUVrK0AAZqQ5up/OSD8NZaX8qLGvUr2c",
+          "bytes": 123228,
+          "sha384": "f84a5905c5e589208243cab16b5286653cc42945dab89a616ab75a865c37d8ba298ec9a5b153f27180bf578dbd3de969",
+          "sri": "+EpZBcXliSCCQ8qxa1KGZTzEKUXauJphardahlw32LopjsmlsVPycYC/V429Pelp",
           "url": "https://rapier.website/plugins/templates/border-009.json.gz"
         },
         {
           "file": "templates-border-011.json.gz",
-          "bytes": 203959,
-          "sha384": "475bf8c7ec6b6558d8f3c2213f24f8855e3db897564f32383438c28dee8fcde539b66729f1542fa78cfdf39568d88ce3",
-          "sri": "R1v4x+xrZVjY88IhPyT4hV49uJdWTzI4NDjCje6PzeU5tmcp8VQvp4z985Vo2Izj",
+          "bytes": 194319,
+          "sha384": "9c5db9cdcef65900ea0de0edaf11dd404c8df050b8aab893ca06e23e62f88cf06c92c3286292af0fc112f2c1d8d2e41a",
+          "sri": "nF25zc72WQDqDeDtrxHdQEyN8FC4qriTygbiPmL4jPBsksMoYpKvD8ES8sHY0uQa",
           "url": "https://rapier.website/plugins/templates/border-011.json.gz"
         },
         {
           "file": "templates-border-013.json.gz",
-          "bytes": 86902,
-          "sha384": "7d1235d4941a9b6367a3247fff0e366cccc3a06831e6d942149ead505eda1a09e352ff0a2bb036770e556393ef145f88",
-          "sri": "fRI11JQam2NnoyR//w42bMzDoGgx5tlCFJ6tUF7aGgnjUv8KK7A2dw5VY5PvFF+I",
+          "bytes": 82142,
+          "sha384": "938f755ecd260c4d828dcb27e51efb87d7b6e0418f271dbb5719225694983b1c86e623628a73d383e7aacc623b40e8a9",
+          "sri": "k491Xs0mDE2Cjcsn5R77h9e24EGPJx27VxkiVpSYOxyG5iNiinPTg+eqzGI7QOip",
           "url": "https://rapier.website/plugins/templates/border-013.json.gz"
         },
         {
           "file": "templates-border-015.json.gz",
-          "bytes": 125964,
-          "sha384": "2c59bb5e805f332df65f59e8eba79d3f778308dffbe50d95521e455dd6ea4ba5172832abc31b3918513a9d48c5c7b0fe",
-          "sri": "LFm7XoBfMy32X1no66edP3eDCN/75Q2VUh5FXdbqS6UXKDKrwxs5GFE6nUjFx7D+",
+          "bytes": 119056,
+          "sha384": "1581e81fbdb18bf64f203607b7404cae97f5369f32c979789c3ea523f12774782abb4af21b56c52ab18ed7e8a7939958",
+          "sri": "FYHoH72xi/ZPIDYHt0BMrpf1Np8yyXl4nD6lI/EndHgqu0ryG1bFKrGO1+ink5lY",
           "url": "https://rapier.website/plugins/templates/border-015.json.gz"
         },
         {
           "file": "templates-border-025.json.gz",
-          "bytes": 227470,
-          "sha384": "731964b61abb3ea80a1b2e687b592d5e4350e70521080ed3491856ed4c228058b0deb6461ac072b02cd7487b6711e22a",
-          "sri": "cxlkthq7PqgKGy5oe1ktXkNQ5wUhCA7TSRhW7UwigFiw3rZGGsBysCzXSHtnEeIq",
+          "bytes": 216258,
+          "sha384": "e832e312326f35b7eff5e1064afcc7c4ca6dde772b571914a4265284ac008cb1eb674c207feb58850ff93574aa847b05",
+          "sri": "6DLjEjJvNbfv9eEGSvzHxMpt3ncrVxkUpCZShKwAjLHrZ0wgf+tYhQ/5NXSqhHsF",
           "url": "https://rapier.website/plugins/templates/border-025.json.gz"
         },
         {
           "file": "templates-border-017.json.gz",
-          "bytes": 65428,
-          "sha384": "19149c40601134db3adf315119ac428cbf3027a5e323a0395857250ed8dc137289556a31bd6c7fbfbdf9b2ac2d25fb9d",
-          "sri": "GRScQGARNNs63zFRGaxCjL8wJ6XjI6A5WFclDtjcE3KJVWoxvWx/v735sqwtJfud",
+          "bytes": 61780,
+          "sha384": "9d162525225c2b59ceb48f620341ede6320e43aa3396c2be76e214ef16eab73aec0196bf21b9182a50b42d0077ff72a4",
+          "sri": "nRYlJSJcK1nOtI9iA0Ht5jIOQ6ozlsK+duIU7xbqtzrsAZa/IbkYKlC0LQB3/3Kk",
           "url": "https://rapier.website/plugins/templates/border-017.json.gz"
         },
         {
           "file": "templates-border-014.json.gz",
-          "bytes": 136716,
-          "sha384": "458ad2c2513898480739f99e235a1415c283a646246151f2073f7222df48ff1d1b1d018e62c61a1fe911112ccf73ed0a",
-          "sri": "RYrSwlE4mEgHOfmeI1oUFcKDpkYkYVHyBz9yIt9I/x0bHQGOYsYaH+kRESzPc+0K",
+          "bytes": 130114,
+          "sha384": "7a3ba89424cbe07aeee422a7170ce934dde5d6f16a5cbfbaad24f66f95cf6b192bad68a519d78446640190f3acb29547",
+          "sri": "ejuolCTL4Hru5CKnFwzpNN3l1vFqXL+6rST2b5XPaxkrrWilGdeERmQBkPOsspVH",
           "url": "https://rapier.website/plugins/templates/border-014.json.gz"
         },
         {
           "file": "templates-border-018.json.gz",
-          "bytes": 104510,
-          "sha384": "d70a8774887cdee34042e5d12a868889a7d5db551b80b4d2c27f5108b91693bc146e1828ed46fce8d1e587a7fdbfa485",
-          "sri": "1wqHdIh83uNAQuXRKoaIiafV21UbgLTSwn9RCLkWk7wUbhgo7Ub86NHlh6f9v6SF",
+          "bytes": 98872,
+          "sha384": "daa6d96462d52cb9ac8a8a05d64746e50e1ac24c658c9d3bccf3039217baabca33e81dfe82b14ef7f23764d7c4a83422",
+          "sri": "2qbZZGLVLLmsiooF1kdG5Q4awkxljJ07zPMDkhe6q8oz6B3+grFO9/I3ZNfEqDQi",
           "url": "https://rapier.website/plugins/templates/border-018.json.gz"
         },
         {
           "file": "templates-border-024.json.gz",
-          "bytes": 127295,
-          "sha384": "d9cede3c1edef9cb68ab9641fb903a5b7a094f0a917821cd07d315485ad227644e8ef3431fe42788abff666b65144572",
-          "sri": "2c7ePB7e+ctoq5ZB+5A6W3oJTwqReCHNB9MVSFrSJ2ROjvNDH+QniKv/ZmtlFEVy",
+          "bytes": 120920,
+          "sha384": "6935b84329c9a0952ce6d2811ea6e889dac84b9c947495dccf29ffeeb5dcc26712d63f32ce798ab89d7fa45fe108dd86",
+          "sri": "aTW4QynJoJUs5tKBHqboidrIS5yUdJXczyn/7rXcwmcS1j8yznmKuJ1/pF/hCN2G",
           "url": "https://rapier.website/plugins/templates/border-024.json.gz"
         },
         {
           "file": "templates-border-027.json.gz",
-          "bytes": 69923,
-          "sha384": "18c6c471597b5b30d95edc5901496ffdffb7df14b02a10f387441671032a8f933bc7a0aece9b414fc9fac67eb4bf4c0e",
-          "sri": "GMbEcVl7WzDZXtxZAUlv/f+33xSwKhDzh0QWcQMqj5M7x6CuzptBT8n6xn60v0wO",
+          "bytes": 65992,
+          "sha384": "bd6daab48e813e031e392b2dff298e71ed18fa2f7f4767959b85a9fb38dc1eea0d276e9e59d0b3e717bfed717f72177d",
+          "sri": "vW2qtI6BPgMeOSst/ymOce0Y+i9/R2eVm4Wp+zjcHuoNJ26eWdCz5xe/7XF/chd9",
           "url": "https://rapier.website/plugins/templates/border-027.json.gz"
         },
         {
           "file": "templates-border-026.json.gz",
-          "bytes": 75574,
-          "sha384": "7d85b705c0d273e9a97bd9beecf54a3059c5022ee4763923a1a1c25f2c358568ac652d435d8582852eaa23ef0de53a1e",
-          "sri": "fYW3BcDSc+mpe9m+7PVKMFnFAi7kdjkjoaHCXyw1hWisZS1DXYWChS6qI+8N5Toe",
+          "bytes": 71509,
+          "sha384": "c4383bb958ed7b9d5a0bf9d7f4c147fd6614a01112e6469e86d8ef76e70551b844c8f755df79f820c069c14d0bac59b8",
+          "sri": "xDg7uVjte51aC/nX9MFH/WYUoBES5kaehtjvducFUbhEyPdV33n4IMBpwU0LrFm4",
           "url": "https://rapier.website/plugins/templates/border-026.json.gz"
         },
         {
           "file": "templates-border-012.json.gz",
-          "bytes": 38963,
-          "sha384": "6b82d0435e845b594986f9d65ae471aef69e470d58dbdc1fdf8c9175a5260188c4b11751c80ce825c784ef12b84e0167",
-          "sri": "a4LQQ16EW1lJhvnWWuRxrvaeRw1Y29wf34yRdaUmAYjEsRdRyAzoJceE7xK4TgFn",
+          "bytes": 36566,
+          "sha384": "d47d8f0bfae3075f6809ded8cf6c9acb8ef739bbdae57e49f53347332ce2fd7dd46846727b1578d775cd52fd6deaf577",
+          "sri": "1H2PC/rjB19oCd7Yz2yay473Obva5X5J9TNHMyzi/X3UaEZyexV413XNUv1t6vV3",
           "url": "https://rapier.website/plugins/templates/border-012.json.gz"
         },
         {
           "file": "templates-border-016.json.gz",
-          "bytes": 105011,
-          "sha384": "186a72cdb75159bb19ce92be83e6a032c510a183319904d0adcebbcedc8ea81aaa7bee5762a563de7cdbd9148342b0e8",
-          "sri": "GGpyzbdRWbsZzpK+g+agMsUQoYMxmQTQrc67ztyOqBqqe+5XYqVj3nzb2RSDQrDo",
+          "bytes": 99764,
+          "sha384": "5311da8aaa8fe2bcd91b996d89bfe35ecf090ef848d9b74ade63b2708a348fbc62e7f47af4c41074480f7339ac6eae24",
+          "sri": "UxHaiqqP4rzZG5ltib/jXs8JDvhI2bdK3mOycIo0j7xi5/R69MQQdEgPczmsbq4k",
           "url": "https://rapier.website/plugins/templates/border-016.json.gz"
         },
         {
           "file": "templates-border-010.json.gz",
-          "bytes": 42414,
-          "sha384": "a97054520ec4504ea727c6a9b534dde2c66a86a50d550aeb6af68bf620ab85cfe42c8c6a6592ded5a6967685659808e9",
-          "sri": "qXBUUg7EUE6nJ8aptTTd4sZqhqUNVQrravaL9iCrhc/kLIxqZZLe1aaWdoVlmAjp",
+          "bytes": 39883,
+          "sha384": "683f4dcf6483798264cb5a515a299dec18e38d7ccd0a4b1a981b784697cdb21f7dc6055407fcf3999c73e6881166108e",
+          "sri": "aD9Nz2SDeYJky1pRWimd7BjjjXzNCksamBt4RpfNsh99xgVUB/zzmZxz5ogRZhCO",
           "url": "https://rapier.website/plugins/templates/border-010.json.gz"
         },
         {
           "file": "templates-border-021.json.gz",
-          "bytes": 8971,
-          "sha384": "a8c39b98cf895488054183495103f1704499a5b56538420266027180a30c98cd6431a5670de0347769fcce44803df9e8",
-          "sri": "qMObmM+JVIgFQYNJUQPxcESZpbVlOEICZgJxgKMMmM1kMaVnDeA0d2n8zkSAPfno",
+          "bytes": 8247,
+          "sha384": "02728d03eb4a9ea2b7a01cd1d85377015f0dee5d7ec9a03fdc20fdbfdaf14cf113c41ab6ec0866240929443d4acd73ca",
+          "sri": "AnKNA+tKnqK3oBzR2FN3AV8N7l1+yaA/3CD9v9rxTPETxBq27AhmJAkpRD1KzXPK",
           "url": "https://rapier.website/plugins/templates/border-021.json.gz"
         },
         {
           "file": "templates-border-030.json.gz",
-          "bytes": 29421,
-          "sha384": "0246fa88b3202de73343c50cfc0d08a8a8aae9ca5d4cc632e60a6a552009c3a756ea35b2c90e475abc336c503170a552",
-          "sri": "Akb6iLMgLeczQ8UM/A0IqKiq6cpdTMYy5gpqVSAJw6dW6jWyyQ5HWrwzbFAxcKVS",
+          "bytes": 27516,
+          "sha384": "a01a79c05a5e9a4c014a707dca32dfbcf7770ac91b800d3abfdccfe2e2d37c794eab58150df7b8dc3663c7a6dafd6b7d",
+          "sri": "oBp5wFpemkwBSnB9yjLfvPd3CskbgA06v9zP4uLTfHlOq1gVDfe43DZjx6ba/Wt9",
           "url": "https://rapier.website/plugins/templates/border-030.json.gz"
         },
         {
           "file": "templates-border-031.json.gz",
-          "bytes": 38661,
-          "sha384": "fb8b0dd70348ab0ea27bd370770cf9504ecad655599a269ce6043ee1680ffbacccf36bff2f2f8a51f1ed45c638935ecd",
-          "sri": "+4sN1wNIqw6ie9Nwdwz5UE7K1lVZmiac5gQ+4WgP+6zM82v/Ly+KUfHtRcY4k17N",
+          "bytes": 36369,
+          "sha384": "606b8d832962767bad459db74538ee05b6927d9cc705519a163f576b5a805fcd5694b6303c8084c8e9e992f15c3a0799",
+          "sri": "YGuNgylidnutRZ23RTjuBbaSfZzHBVGaFj9Xa1qAX81WlLYwPICEyOnpkvFcOgeZ",
           "url": "https://rapier.website/plugins/templates/border-031.json.gz"
         },
         {
           "file": "templates-border-035.json.gz",
-          "bytes": 58260,
-          "sha384": "badcfbdf650e98e451f5ee08960c39bc522e6c2fcd1df46349f704160df4b413f4e0cb30a44c11cba2da0134b6dcbca5",
-          "sri": "utz732UOmORR9e4Ilgw5vFIubC/NHfRjSfcEFg30tBP04MswpEwRy6LaATS23Lyl",
+          "bytes": 55012,
+          "sha384": "3104ebaf668373ae4488a957818de509f98312ba64c1ba4d41d5ef091bfc7e23a91cc7bd1972ba456e56607158a99bfb",
+          "sri": "MQTrr2aDc65EiKlXgY3lCfmDErpkwbpNQdXvCRv8fiOpHMe9GXK6RW5WYHFYqZv7",
           "url": "https://rapier.website/plugins/templates/border-035.json.gz"
         },
         {
           "file": "templates-border-037.json.gz",
-          "bytes": 22698,
-          "sha384": "02df43a26b73e8bd96d7949a0d4fdbdc804ebb1036d2d3fda3c19b6d6fb3c532fcc03af37e404fbc82e2a45eaad24493",
-          "sri": "At9Domtz6L2W15SaDU/b3IBOuxA20tP9o8GbbW+zxTL8wDrzfkBPvILipF6q0kST",
+          "bytes": 21258,
+          "sha384": "9fb2a99c40b4be16a3081b97279fee7dc4d65d22ecffe82c83ad34031d84928b021ef1e494195402d2a0b017d02ba230",
+          "sri": "n7KpnEC0vhajCBuXJ5/ufcTWXSLs/+gsg600Ax2EkosCHvHklBlUAtKgsBfQK6Iw",
           "url": "https://rapier.website/plugins/templates/border-037.json.gz"
         },
         {
           "file": "templates-border-040.json.gz",
-          "bytes": 17548,
-          "sha384": "f3c02c9a19d2fe7c0b8757941f78e26e0ebde60e9bb518c895d094fca56d9e0ff8ce2dd66909fbf7dee0156d57d64141",
-          "sri": "88AsmhnS/nwLh1eUH3jibg695g6btRjIldCU/KVtng/4zi3WaQn7997gFW1X1kFB",
+          "bytes": 16405,
+          "sha384": "7f8bc7daf8dba3525e94b18f61fb9bc5cb24a4ab4a1091e6c239a084af31653bf395ce75dd5fd413dc52c9d96d73b743",
+          "sri": "f4vH2vjbo1JelLGPYfubxcskpKtKEJHmwjmghK8xZTvzlc513V/UE9xSydltc7dD",
           "url": "https://rapier.website/plugins/templates/border-040.json.gz"
         },
         {
           "file": "templates-border-041.json.gz",
-          "bytes": 49064,
-          "sha384": "9c67aac2e1f4f74820085b7ff82844f2ad9c35d5a2deb492b7c1e3638a2c62a0a520df16d527be762f6252e85d6387a7",
-          "sri": "nGeqwuH090ggCFt/+ChE8q2cNdWi3rSSt8HjY4osYqClIN8W1Se+di9iUuhdY4en",
+          "bytes": 46133,
+          "sha384": "cf4e6d0b14298907935f54554d0cdd4715bbf518350d936b07abdacc0a139785d9e0e77cbf5c333bd27436c2efad6ae5",
+          "sri": "z05tCxQpiQeTX1RVTQzdRxW79Rg1DZNrB6vazAoTl4XZ4Od8v1wzO9J0NsLvrWrl",
           "url": "https://rapier.website/plugins/templates/border-041.json.gz"
         },
         {
           "file": "templates-border-079.json.gz",
-          "bytes": 43865,
-          "sha384": "6c79f4441c89b07e3b960287293149fb4c731ec0a26040c9d92b6c78688bf2bac2960d01bdf1210e1b051ade7c7d67a9",
-          "sri": "bHn0RByJsH47lgKHKTFJ+0xzHsCiYEDJ2StseGiL8rrClg0BvfEhDhsFGt58fWep",
+          "bytes": 41322,
+          "sha384": "0279a7edbbf6bdde1ead8671ad2193bfdd6389d4fa397491472a7d78025fc1b7c0ad1a9fd91e8370c2add717690f5609",
+          "sri": "Anmn7bv2vd4erYZxrSGTv91jidT6OXSRRyp9eAJfwbfArRqf2R6DcMKt1xdpD1YJ",
           "url": "https://rapier.website/plugins/templates/border-079.json.gz"
         },
         {
           "file": "templates-border-080.json.gz",
-          "bytes": 35523,
-          "sha384": "d3fa6eb8b076baebc857335d19308fcc101248243eab953640968a5d47c862406e197b864845acc6be660e9e1b832f13",
-          "sri": "0/puuLB2uuvIVzNdGTCPzBASSCQ+q5U2QJaKXUfIYkBuGXuGSEWsxr5mDp4bgy8T",
+          "bytes": 33319,
+          "sha384": "d59029c041de3bf51ab6a3c25f8aca84a82d72dd64d99174e9ba45b7532070e9e52d2fd364d485f2a22e38b033aeb9a6",
+          "sri": "1ZApwEHeO/UatqPCX4rKhKgtct1k2ZF06bpFt1MgcOnlLS/TZNSF8qIuOLAzrrmm",
           "url": "https://rapier.website/plugins/templates/border-080.json.gz"
         },
         {
           "file": "templates-border-081.json.gz",
-          "bytes": 59117,
-          "sha384": "c6bd0d15b0c923e076d54a635e78648c8b2011af5dbee455f7b0066a746026ee2c8c1908404815c031e1ebcac2a605d8",
-          "sri": "xr0NFbDJI+B21UpjXnhkjIsgEa9dvuRV97AGanRgJu4sjBkIQEgVwDHh68rCpgXY",
+          "bytes": 55754,
+          "sha384": "8290eef23e3389ad6f2969105729641d178339690853db2237d15575b2420eae9ae5fc43f25d32b0bfee07e46187bd4a",
+          "sri": "gpDu8j4zia1vKWkQVylkHReDOWkIU9siN9FVdbJCDq6a5fxD8l0ysL/uB+Rhh71K",
           "url": "https://rapier.website/plugins/templates/border-081.json.gz"
         },
         {
           "file": "templates-border-082.json.gz",
-          "bytes": 47394,
-          "sha384": "ebf0044fc537de17acf70d3d9059179ae41aab9851410aa56a398e36d30413380d246b1cc3cb62b6be6e46aac944687c",
-          "sri": "6/AET8U33hes9w09kFkXmuQaq5hRQQqlajmONtMEEzgNJGscw8titr5uRqrJRGh8",
+          "bytes": 44746,
+          "sha384": "a88bd0518f0ac722cbe9f7f8be9b9b4683ce35d23c51d3edbaa3ebe4d17e85bfd877790c9dfc0a3abc3b147aea9d2a7e",
+          "sri": "qIvQUY8KxyLL6ff4vpubRoPONdI8UdPtuqPr5NF+hb/Yd3kMnfwKOrw7FHrqnSp+",
           "url": "https://rapier.website/plugins/templates/border-082.json.gz"
         },
         {
           "file": "templates-border-083.json.gz",
-          "bytes": 58202,
-          "sha384": "def93e35e618b8d4afbf82ef16e9b55dc5934dd9c67d02addff79913ca2c2fd2f852a8b4c5c8532d9714dba2284f24bc",
-          "sri": "3vk+NeYYuNSvv4LvFum1XcWTTdnGfQKt3/eZE8osL9L4Uqi0xchTLZcU26IoTyS8",
+          "bytes": 55041,
+          "sha384": "eee93fd4c37ed3594773ce806bda2cc0e1b4fa1e7812940a501f9de5c8ee18e0b5781e87ae7d2d83a3faa512b0a9d90a",
+          "sri": "7uk/1MN+01lHc86Aa9oswOG0+h54EpQKUB+d5cjuGOC1eB6Hrn0tg6P6pRKwqdkK",
           "url": "https://rapier.website/plugins/templates/border-083.json.gz"
         },
         {
           "file": "templates-border-084.json.gz",
-          "bytes": 79705,
-          "sha384": "6313eabce20d8cf9e6f1e663e0fce279779a557e67eeb9f2fc2eb95d8bf631d8f49edd32df50b3f98a325f67f653a114",
-          "sri": "YxPqvOINjPnm8eZj4PzieXeaVX5n7rny/C65XYv2Mdj0nt0y31Cz+YoyX2f2U6EU",
+          "bytes": 75697,
+          "sha384": "f1eae3d2f3a1efe0bf7456d62ead8b78e01f183b472790b836950053d98983a1ba751d26d2f9949322dfe81c1a6432ce",
+          "sri": "8erj0vOh7+C/dFbWLq2LeOAfGDtHJ5C4NpUAU9mJg6G6dR0m0vmUkyLf6BwaZDLO",
           "url": "https://rapier.website/plugins/templates/border-084.json.gz"
         }
       ]
     },
     {
       "name": "elements",
-      "rapier": "1.3.9",
+      "rapier": "1.3.12",
       "adds": "The Elements sheet's traced ornaments: 3,155 pieces from the ornament book.",
       "builds": [
         "full"
@@ -2185,366 +2185,366 @@
       "files": [
         {
           "file": "elements-elements-arabesques-1.json.gz",
-          "bytes": 150166,
-          "sha384": "f7ef0f3bdb75c4786ff75b81643f5d0f9ed0e478dfcf20218e6ffe03013f46f8bcd218734072d199ba07a619f5321800",
-          "sri": "9+8PO9t1xHhv91uBZD9dD57Q5HjfzyAhjm/+AwE/Rvi80hhzQHLRmboHphn1MhgA",
+          "bytes": 143654,
+          "sha384": "93f7c3cc6a2288412d037319460ea72fe3f819edd96e909afa92001fb47c4d958fa5fcdbfbd21b64fb2cf9d53e29db96",
+          "sri": "k/fDzGoiiEEtA3MZRg6nL+P4Ge3ZbpCa+pIAH7R8TZWPpfzb+9IbZPss+dU+KduW",
           "url": "https://rapier.website/plugins/elements/elements-arabesques-1.json.gz"
         },
         {
           "file": "elements-elements-arabesques-2.json.gz",
-          "bytes": 397552,
-          "sha384": "9c56fe42d3ec1e4b33e4273e9362b5da4ee48ed0b07781398f3ae25a4abbc17e81a2570a49a977d2da5e345ea404b30b",
-          "sri": "nFb+QtPsHksz5Cc+k2K12k7kjtCwd4E5jzriWkq7wX6BolcKSal30tpeNF6kBLML",
+          "bytes": 378786,
+          "sha384": "1e4c33a5fcc4db797481a98b7dc34c0c1bed1f63b82a6dfaf1e4bc811a8f696e4c1b3bc9b8bd88c75dbf7b1d272864a6",
+          "sri": "HkwzpfzE23l0gamLfcNMDBvtH2O4Km368eS8gRqPaW5MGzvJuL2Ix12/ex0nKGSm",
           "url": "https://rapier.website/plugins/elements/elements-arabesques-2.json.gz"
         },
         {
           "file": "elements-elements-bands-1.json.gz",
-          "bytes": 394045,
-          "sha384": "23fb64a8d3a14d83a7001f3e688e8effaaf45843cc6d603f358d951b29cd8eca9673ff70f6cb87b59c8429860570bc68",
-          "sri": "I/tkqNOhTYOnAB8+aI6O/6r0WEPMbWA/NY2VGynNjsqWc/9w9suHtZyEKYYFcLxo",
+          "bytes": 376379,
+          "sha384": "2df78cf271d04ae476422a81f15e4f5b56b5cb31690503baa3ecf7946dc03ed7ff379fa10ed19900be5b80937a49a5aa",
+          "sri": "LfeM8nHQSuR2QiqB8V5PW1a1yzFpBQO6o+z3lG3APtf/N5+hDtGZAL5bgJN6SaWq",
           "url": "https://rapier.website/plugins/elements/elements-bands-1.json.gz"
         },
         {
           "file": "elements-elements-bands-10.json.gz",
-          "bytes": 239441,
-          "sha384": "4680c5f4c28c4cde28f98f51650f79ce408b01f62296c3baa452f87ef9bb00002a07158ced010e88f42c6ce66e20abaa",
-          "sri": "RoDF9MKMTN4o+Y9RZQ95zkCLAfYilsO6pFL4fvm7AAAqBxWM7QEOiPQsbOZuIKuq",
+          "bytes": 228337,
+          "sha384": "76138d80f43826f02fd5683f0e72ab9727497290d4157e4ee1cc84db974ddf6498e7e09d3bf3b5b83dcd06c366a75c08",
+          "sri": "dhONgPQ4JvAv1Wg/DnKrlydJcpDUFX5O4cyE25dN32SY5+CdO/O1uD3NBsNmp1wI",
           "url": "https://rapier.website/plugins/elements/elements-bands-10.json.gz"
         },
         {
           "file": "elements-elements-bands-2.json.gz",
-          "bytes": 395319,
-          "sha384": "56f5eef056199a655519325cbc74176c333066ecb4998752709fb520f9a66f689c845965200adbf0918c0f58403269a2",
-          "sri": "VvXu8FYZmmVVGTJcvHQXbDMwZuy0mYdScJ+1IPmmb2ichFllIArb8JGMD1hAMmmi",
+          "bytes": 377205,
+          "sha384": "a3aa61fc9966e1792e92a5b5ef35baed237e061495b5c774d2be0586834b04f60eab71773e27d055dab0bbccab64cd7f",
+          "sri": "o6ph/Jlm4XkukqW17zW67SN+BhSVtcd00r4FhoNLBPYOq3F3PifQVdqwu8yrZM1/",
           "url": "https://rapier.website/plugins/elements/elements-bands-2.json.gz"
         },
         {
           "file": "elements-elements-bands-3.json.gz",
-          "bytes": 376206,
-          "sha384": "0ddb944549313e90ce50c2ab33318e82f51df08f60ebd73e6711b8c0865a275f41e33799dc330b8da2ac3b0b2fb6570b",
-          "sri": "DduURUkxPpDOUMKrMzGOgvUd8I9g69c+ZxG4wIZaJ19B4zeZ3DMLjaKsOwsvtlcL",
+          "bytes": 359928,
+          "sha384": "63a71bbfeb3ef3c260e4805fb1f2b0fee14e2ef0bd19ada467ee65006371a59d0e33c6d5b80917395dfd846f5c9e8421",
+          "sri": "Y6cbv+s+88Jg5IBfsfKw/uFOLvC9Ga2kZ+5lAGNxpZ0OM8bVuAkXOV39hG9cnoQh",
           "url": "https://rapier.website/plugins/elements/elements-bands-3.json.gz"
         },
         {
           "file": "elements-elements-bands-4.json.gz",
-          "bytes": 387368,
-          "sha384": "d54e76824ed85b1cf717ef0da662dbfe82a7162612b08913c685211714a3843b690090fd9f8b6451582a48e6f7c2d86c",
-          "sri": "1U52gk7YWxz3F+8NpmLb/oKnFiYSsIkTxoUhFxSjhDtpAJD9n4tkUVgqSOb3wths",
+          "bytes": 370018,
+          "sha384": "20faee4ab6cd15582b534cc1b88f59aaaab19601cd32aed9dd2719ed716216caa54a3c3f3b98265f9e3f6805acc46637",
+          "sri": "IPruSrbNFVgrU0zBuI9ZqqqxlgHNMq7Z3ScZ7XFiFsqlSjw/O5gmX54/aAWsxGY3",
           "url": "https://rapier.website/plugins/elements/elements-bands-4.json.gz"
         },
         {
           "file": "elements-elements-bands-5.json.gz",
-          "bytes": 379268,
-          "sha384": "ae25d66d5a65e06680caa05f1148ccb9e98ba4d540340f865561ea9c0be61195a032bbf335e444e5e901904e87b107ae",
-          "sri": "riXWbVpl4GaAyqBfEUjMuemLpNVANA+GVWHqnAvmEZWgMrvzNeRE5ekBkE6HsQeu",
+          "bytes": 361463,
+          "sha384": "d802f0d1975a07528e0800fb482741ac4921ebddd5bbbf258d728b94602aa84028c2bb2d250aa911aebbfd7b9b4a5fca",
+          "sri": "2ALw0ZdaB1KOCAD7SCdBrEkh693Vu78ljXKLlGAqqEAowrstJQqpEa67/XubSl/K",
           "url": "https://rapier.website/plugins/elements/elements-bands-5.json.gz"
         },
         {
           "file": "elements-elements-bands-6.json.gz",
-          "bytes": 397106,
-          "sha384": "d2a4720ca86bdddd5d7e4a4572feb9c3ec94f4df01e6b0f3c2668e5ab6f5f7ffd2182efa742122d076a7cad92877df6c",
-          "sri": "0qRyDKhr3d1dfkpFcv65w+yU9N8B5rDzwmaOWrb19//SGC76dCEi0Hanytkod99s",
+          "bytes": 378996,
+          "sha384": "3d4bd5efdc1113e31de5679051c20c5c01058338c57dd10cfd3afc022cacaada03d2f437d3ea472be5b51efb21a62e96",
+          "sri": "PUvV79wRE+Md5WeQUcIMXAEFgzjFfdEM/Tr8AiysqtoD0vQ30+pHK+W1Hvshpi6W",
           "url": "https://rapier.website/plugins/elements/elements-bands-6.json.gz"
         },
         {
           "file": "elements-elements-bands-7.json.gz",
-          "bytes": 385986,
-          "sha384": "0b4963d2a1e6bb5e0dfd5f3fb25194f62e26fcb072d959c590b82af8f514c02e4fe10c414ea57bc686702c0d897955f6",
-          "sri": "C0lj0qHmu14N/V8/slGU9i4m/LBy2VnFkLgq+PUUwC5P4QxBTqV7xoZwLA2JeVX2",
+          "bytes": 369206,
+          "sha384": "4a9eecf2bfef9dfc655fe18c9fcb3f0d0e2708f42432f9756f4f6bf632db47b4d7060b54c08c3cd26a6b170c64299847",
+          "sri": "Sp7s8r/vnfxlX+GMn8s/DQ4nCPQkMvl1b09r9jLbR7TXBgtUwIw80mprFwxkKZhH",
           "url": "https://rapier.website/plugins/elements/elements-bands-7.json.gz"
         },
         {
           "file": "elements-elements-bands-8.json.gz",
-          "bytes": 336198,
-          "sha384": "c409280f78582daa9864c2bec252e84e83251b958d93bac7ac990a6e2d532e6c40fe8616c2aa718331a11e1e40a93604",
-          "sri": "xAkoD3hYLaqYZMK+wlLoToMlG5WNk7rHrJkKbi1TLmxA/oYWwqpxgzGhHh5AqTYE",
+          "bytes": 320442,
+          "sha384": "47c0661d69f89dee2afed9aef681c462c79e0c1aadcc7c7f681e7e081afbea354a3df81688ee075db5db374b5644227c",
+          "sri": "R8BmHWn4ne4q/tmu9oHEYseeDBqtzHx/aB5+CBr76jVKPfgWiO4HXbXbN0tWRCJ8",
           "url": "https://rapier.website/plugins/elements/elements-bands-8.json.gz"
         },
         {
           "file": "elements-elements-bands-9.json.gz",
-          "bytes": 381346,
-          "sha384": "0b9bfafd8848d343d26fe14cb5b8d87980f8937ba019fb6fb6b849e66d3e1d09253b59fa5cc163bc46b4cf5ffb69cdf4",
-          "sri": "C5v6/YhI00PSb+FMtbjYeYD4k3ugGftvtrhJ5m0+HQklO1n6XMFjvEa0z1/7ac30",
+          "bytes": 364376,
+          "sha384": "5bee962af77bc06e9b18883e2358584f64a2ff1e37da19c327b6069d81ce855ec55b463abefcd0a68ae8edc2404e6358",
+          "sri": "W+6WKvd7wG6bGIg+I1hYT2Si/x432hnDJ7YGnYHOhV7FW0Y6vvzQporo7cJATmNY",
           "url": "https://rapier.website/plugins/elements/elements-bands-9.json.gz"
         },
         {
           "file": "elements-elements-cartouches-1.json.gz",
-          "bytes": 393493,
-          "sha384": "a7c61362392e6ce6d5f8c568a930349c571621a32fb963c33e166f4015fa86106e151f4d8cda9987240c151e1065530a",
-          "sri": "p8YTYjkubObV+MVoqTA0nFcWIaMvuWPDPhZvQBX6hhBuFR9NjNqZhyQMFR4QZVMK",
+          "bytes": 375934,
+          "sha384": "239a158cfdfa9054e3e311f2cf19ca3307cb08c80b98ea8b380a80d918e216470c59c001ab131d559d9ab859896f4109",
+          "sri": "I5oVjP36kFTj4xHyzxnKMwfLCMgLmOqLOAqA2RjiFkcMWcABqxMdVZ2auFmJb0EJ",
           "url": "https://rapier.website/plugins/elements/elements-cartouches-1.json.gz"
         },
         {
           "file": "elements-elements-cartouches-2.json.gz",
-          "bytes": 302430,
-          "sha384": "8162872e19de2cc9540fa30d14bf83ee3f8331ba1f0862ab84cd00c9aaf17feed2660728c8e863d828786bc259af8bda",
-          "sri": "gWKHLhneLMlUD6MNFL+D7j+DMbofCGKrhM0Ayarxf+7SZgcoyOhj2Ch4a8JZr4va",
+          "bytes": 287661,
+          "sha384": "8ea116609439207624c3d90cc0032af3f51bdb39b3b26d122d72605834b9fa1587738618c1ae655c751f31700b247e6a",
+          "sri": "jqEWYJQ5IHYkw9kMwAMq8/Ub2zmzsm0SLXJgWDS5+hWHc4YYwa5lXHUfMXALJH5q",
           "url": "https://rapier.website/plugins/elements/elements-cartouches-2.json.gz"
         },
         {
           "file": "elements-elements-corners-1.json.gz",
-          "bytes": 229417,
-          "sha384": "e83d8be93afd66094395c0cdef0c5b4fea9116b46e98d40bd476a9b24e90b51a043791c4781a222ff814b29a4356791b",
-          "sri": "6D2L6Tr9ZglDlcDN7wxbT+qRFrRumNQL1Hapsk6QtRoEN5HEeBoiL/gUsppDVnkb",
+          "bytes": 219786,
+          "sha384": "34f19808c179f6c9be5a5866b2c3690ecb550c450724589f33f3f5f5eade443611ee9626dfe5cdc391cd1fad5ffc2bbc",
+          "sri": "NPGYCMF59sm+WlhmssNpDstVDEUHJFifM/P19ereRDYR7pYm3+XNw5HNH61f/Cu8",
           "url": "https://rapier.website/plugins/elements/elements-corners-1.json.gz"
         },
         {
           "file": "elements-elements-dividers-1.json.gz",
-          "bytes": 392811,
-          "sha384": "c51284b58a12dc91b4c1b8f849072ef4971d3188c7db641eb012fddc5aa245310764c379109e3497d534bf7003f12dd3",
-          "sri": "xRKEtYoS3JG0wbj4SQcu9JcdMYjH22QesBL93FqiRTEHZMN5EJ40l9U0v3AD8S3T",
+          "bytes": 374537,
+          "sha384": "406180b74b5a4725ef716b8be15c927722c653b0bfa0b64c9d6bc1a68b7243910d94b1b4f69ddbb7c2f5f705533b36c4",
+          "sri": "QGGAt0taRyXvcWuL4VySdyLGU7C/oLZMnWvBpotyQ5ENlLG09p3bt8L19wVTOzbE",
           "url": "https://rapier.website/plugins/elements/elements-dividers-1.json.gz"
         },
         {
           "file": "elements-elements-dividers-2.json.gz",
-          "bytes": 394180,
-          "sha384": "8fcd14f94960dec6ff96ea16320fa39efd9b0b965aef30e7b357418e13db1852ec5d0d3d842aa441b3ce87dac4831255",
-          "sri": "j80U+Ulg3sb/luoWMg+jnv2bC5Za7zDns1dBjhPbGFLsXQ09hCqkQbPOh9rEgxJV",
+          "bytes": 375687,
+          "sha384": "c0108e0008bde1ec48d2134eef26e4427db02ca40f28049bdf4c564f59dc00e9c73771fa74b3d9e98f5be185bdd8a31e",
+          "sri": "wBCOAAi94exI0hNO7ybkQn2wLKQPKASb30xWT1ncAOnHN3H6dLPZ6Y9b4YW92KMe",
           "url": "https://rapier.website/plugins/elements/elements-dividers-2.json.gz"
         },
         {
           "file": "elements-elements-dividers-3.json.gz",
-          "bytes": 58059,
-          "sha384": "e0932c36eadb5c02eecee9532929c4492faf808867449b11e18799185f6ab27ea7e7c477efa483b8c8f089759ba07a52",
-          "sri": "4JMsNurbXALuzulTKSnESS+vgIhnRJsR4YeZGF9qsn6n58R376SDuMjwiXWboHpS",
+          "bytes": 55308,
+          "sha384": "99d27a15324f50cb22da00e7eb197e3e693cdc720ab75719df7aace83bfb5ee1748bae972a6a38298fd579772272c74f",
+          "sri": "mdJ6FTJPUMsi2gDn6xl+Pmk83HIKt1cZ33qs6Dv7XuF0i66XKmo4KY/VeXcicsdP",
           "url": "https://rapier.website/plugins/elements/elements-dividers-3.json.gz"
         },
         {
           "file": "elements-elements-flourishes-1.json.gz",
-          "bytes": 88687,
-          "sha384": "5350bae58b8742d65fd870bd121f59d8e74de86360399f0bb1b939ed8649ff95ba2a04ab867b8d102e1d4e5904cada57",
-          "sri": "U1C65YuHQtZf2HC9Eh9Z2OdN6GNgOZ8Lsbk57YZJ/5W6KgSrhnuNEC4dTlkEytpX",
+          "bytes": 84835,
+          "sha384": "e3f37e1e4dda375c40c626393e59dabafecd0123c52d2ad82243073ec8b5e8ea523210c872eebdae69b120bb9ec0a039",
+          "sri": "4/N+Hk3aN1xAxiY5Plnauv7NASPFLSrYIkMHPsi16OpSMhDIcu69rmmxILuewKA5",
           "url": "https://rapier.website/plugins/elements/elements-flourishes-1.json.gz"
         },
         {
           "file": "elements-elements-flowers-1.json.gz",
-          "bytes": 54504,
-          "sha384": "08248133b171b6f1680130d2fe394c0212e631bbd3bb361803e9db936fb773e3067489fd1ac22e055d659a608ae5b5df",
-          "sri": "CCSBM7FxtvFoATDS/jlMAhLmMbvTuzYYA+nbk2+3c+MGdIn9GsIuBV1lmmCK5bXf",
+          "bytes": 51946,
+          "sha384": "597363c286bfcfa83a3b9b2441774c2de5c89142af8037e83c4f51d2e48d046a0e32dc5d91651d3cbf40834d1eee1efb",
+          "sri": "WXNjwoa/z6g6O5skQXdMLeXIkUKvgDfoPE9R0uSNBGoOMtxdkWUdPL9Ag00e7h77",
           "url": "https://rapier.website/plugins/elements/elements-flowers-1.json.gz"
         },
         {
           "file": "elements-elements-frames-1.json.gz",
-          "bytes": 358781,
-          "sha384": "ad1057e843608520d475aa9aa0f9b7b423920db0731c1f03ed84173eb4bf7e6cf442beba5dc6d9aca994afee95338924",
-          "sri": "rRBX6ENghSDUdaqaoPm3tCOSDbBzHB8D7YQXPrS/fmz0Qr66XcbZrKmUr+6VM4kk",
+          "bytes": 342223,
+          "sha384": "ca07b249faad54e8c320b36c93789e143cffb8e05377036d340cde1045034bd9c591d4c12547298decae442b868aba20",
+          "sri": "ygeySfqtVOjDILNsk3ieFDz/uOBTdwNtNAzeEEUDS9nFkdTBJUcpjeyuRCuGirog",
           "url": "https://rapier.website/plugins/elements/elements-frames-1.json.gz"
         },
         {
           "file": "elements-elements-frames-10.json.gz",
-          "bytes": 394361,
-          "sha384": "c6e0c7913911bd224c9ccc6b7c05ee2a2b72e106d2eac5d2e290b54c0198fd3446f19d4d840dfb494320c188e614682a",
-          "sri": "xuDHkTkRvSJMnMxrfAXuKity4QbS6sXS4pC1TAGY/TRG8Z1NhA37SUMgwYjmFGgq",
+          "bytes": 375099,
+          "sha384": "467f53a86b6c0a68284f81c1d2d9759e70516b27f5cc9f15779380e8aaac7bb4402bbceb73ce99800e6ce3a0ea9840ed",
+          "sri": "Rn9TqGtsCmgoT4HB0tl1nnBRayf1zJ8Vd5OA6Kqse7RAK7zrc86ZgA5s46DqmEDt",
           "url": "https://rapier.website/plugins/elements/elements-frames-10.json.gz"
         },
         {
           "file": "elements-elements-frames-11.json.gz",
-          "bytes": 374791,
-          "sha384": "fd61ed68595b246c482cb418afa53300648ef965d584c33dc19f4c393d8ab1112fa288910c6e944879743d6311edb6ed",
-          "sri": "/WHtaFlbJGxILLQYr6UzAGSO+WXVhMM9wZ9MOT2KsREvooiRDG6USHl0PWMR7bbt",
+          "bytes": 356092,
+          "sha384": "bd6b9cb91c7e18481b8d3ba54bcd5a9faa2d61f8d320806807194a769b7abfd7b62ffcf3ea22529ec2e3c026f7900631",
+          "sri": "vWucuRx+GEgbjTulS81an6otYfjTIIBoBxlKdpt6v9e2L/zz6iJSnsLjwCb3kAYx",
           "url": "https://rapier.website/plugins/elements/elements-frames-11.json.gz"
         },
         {
           "file": "elements-elements-frames-12.json.gz",
-          "bytes": 384571,
-          "sha384": "8ca25bf1699c40699c3a8082e108c2b4fa7a9f32e78cc1cf6fd81167feb20b5c9896da4efb086abf02c506c2ac01206e",
-          "sri": "jKJb8WmcQGmcOoCC4QjCtPp6nzLnjMHPb9gRZ/6yC1yYltpO+whqvwLFBsKsASBu",
+          "bytes": 366318,
+          "sha384": "e36f830cec7f1ffd80d38411426c0ebd5a4277eb29927d19467516a20b9fdb309d443759811cb63d85489fc524d192a0",
+          "sri": "42+DDOx/H/2A04QRQmwOvVpCd+spkn0ZRnUWoguf2zCdRDdZgRy2PYVIn8Uk0ZKg",
           "url": "https://rapier.website/plugins/elements/elements-frames-12.json.gz"
         },
         {
           "file": "elements-elements-frames-13.json.gz",
-          "bytes": 396811,
-          "sha384": "2e5e123c0326c6b41f9e00b4406dd5639045ced418fe2946c59d283cb574771d85a88edd6289288dca63a10136922357",
-          "sri": "Ll4SPAMmxrQfngC0QG3VY5BFztQY/ilGxZ0oPLV0dx2FqI7dYokojcpjoQE2kiNX",
+          "bytes": 379205,
+          "sha384": "cfd862cc9f635accfd94aee317113d6a40f436cb7583a74ee13962121c08071a3e874cac7894090241f8431604f8cbc8",
+          "sri": "z9hizJ9jWsz9lK7jFxE9akD0Nst1g6dO4TliEhwIBxo+h0yseJQJAkH4QxYE+MvI",
           "url": "https://rapier.website/plugins/elements/elements-frames-13.json.gz"
         },
         {
           "file": "elements-elements-frames-14.json.gz",
-          "bytes": 394539,
-          "sha384": "10a355ba5e621a8b09d3848047599c177f2ee97b0560461c89b77576a39612b2a00e9d8882bdfcabe2845e414cb559ab",
-          "sri": "EKNVul5iGosJ04SAR1mcF38u6XsFYEYcibd1dqOWErKgDp2Igr38q+KEXkFMtVmr",
+          "bytes": 375776,
+          "sha384": "6e1b415eef32378e06a848fbcd261940e017c9cf08813edf2151d0cdd99e6b8970479a70447ac629961fcd788afc7191",
+          "sri": "bhtBXu8yN44GqEj7zSYZQOAXyc8IgT7fIVHQzdmea4lwR5pwRHrGKZYfzXiK/HGR",
           "url": "https://rapier.website/plugins/elements/elements-frames-14.json.gz"
         },
         {
           "file": "elements-elements-frames-15.json.gz",
-          "bytes": 74864,
-          "sha384": "9f45b98beea36f79608e79b6acc93dfa0a1b3ada2e5198fb429bf1d8c9ec08132eb260e4e8fd311660c1d59b0ea4e20b",
-          "sri": "n0W5i+6jb3lgjnm2rMk9+gobOtouUZj7Qpvx2MnsCBMusmDk6P0xFmDB1ZsOpOIL",
+          "bytes": 71519,
+          "sha384": "40e759136929fac5386448566e32f1fafacfdb05d80922ffca90ef7c90dac51fae7a924eb0446a0b36af2e3a140ee057",
+          "sri": "QOdZE2kp+sU4ZEhWbjLx+vrP2wXYCSL/ypDvfJDaxR+uepJOsERqCzavLjoUDuBX",
           "url": "https://rapier.website/plugins/elements/elements-frames-15.json.gz"
         },
         {
           "file": "elements-elements-frames-2.json.gz",
-          "bytes": 391771,
-          "sha384": "3a3eb2f669efa4409ac8520a4723035170dd8baad2ecae54fcb1bd64ecb7b7ced0e67e5c10a4ff754e38c3c97aa24fa7",
-          "sri": "Oj6y9mnvpECayFIKRyMDUXDdi6rS7K5U/LG9ZOy3t87Q5n5cEKT/dU44w8l6ok+n",
+          "bytes": 372358,
+          "sha384": "90c706c2f7f5043fc926cdf326c801513fdb1a8d14afa181e84c3275708df46c51a5116b2072aa3c079b36978814db92",
+          "sri": "kMcGwvf1BD/JJs3zJsgBUT/bGo0Ur6GB6EwydXCN9GxRpRFrIHKqPAebNpeIFNuS",
           "url": "https://rapier.website/plugins/elements/elements-frames-2.json.gz"
         },
         {
           "file": "elements-elements-frames-3.json.gz",
-          "bytes": 391909,
-          "sha384": "79a8cafc72a6379278c147a4fac44b43ac792b4c9fdd7ef8dca172c5579f1fbfec221a20803deb0ecd8a840e08caba97",
-          "sri": "eajK/HKmN5J4wUek+sRLQ6x5K0yf3X743KFyxVefH7/sIhoggD3rDs2KhA4IyrqX",
+          "bytes": 373640,
+          "sha384": "13c414218797422df9598ccde6cdcc53e37d1b7d0237034fb004d439c935e83107113f15fe03c6b2e90b193b24f37ca1",
+          "sri": "E8QUIYeXQi35WYzN5s3MU+N9G30CNwNPsATUOck16DEHET8V/gPGsukLGTsk83yh",
           "url": "https://rapier.website/plugins/elements/elements-frames-3.json.gz"
         },
         {
           "file": "elements-elements-frames-4.json.gz",
-          "bytes": 392437,
-          "sha384": "c73cf4c6d2c4dcd59d969964ad8481ce55cc1f68287b081c69f9d101cea0e420a0c451b2516308c50e4f30b522a13330",
-          "sri": "xzz0xtLE3NWdlplkrYSBzlXMH2goewgcafnRAc6g5CCgxFGyUWMIxQ5PMLUioTMw",
+          "bytes": 373104,
+          "sha384": "a5033f6ffbcbd9a77cb6958d3767b4ab5ff55228310fcd831ade0ed19a2a249e4c3a3b6960a51082040942f2aa9879f5",
+          "sri": "pQM/b/vL2ad8tpWNN2e0q1/1UigxD82DGt4O0ZoqJJ5MOjtpYKUQggQJQvKqmHn1",
           "url": "https://rapier.website/plugins/elements/elements-frames-4.json.gz"
         },
         {
           "file": "elements-elements-frames-5.json.gz",
-          "bytes": 393809,
-          "sha384": "9852daeeab0c878bbea81d43705d48474ae82abd2faa24903fcf84bbca8524d4ff5c888ffa1b3d88a77a072543df091a",
-          "sri": "mFLa7qsMh4u+qB1DcF1IR0roKr0vqiSQP8+Eu8qFJNT/XIiP+hs9iKd6ByVD3wka",
+          "bytes": 373997,
+          "sha384": "98cacfa15cc9145df5f2b5370f5fc18aa5be6da0384d031018bc598e93bfa9044f984334a939cb42623633413ae9127f",
+          "sri": "mMrPoVzJFF318rU3D1/BiqW+baA4TQMQGLxZjpO/qQRPmEM0qTnLQmI2M0E66RJ/",
           "url": "https://rapier.website/plugins/elements/elements-frames-5.json.gz"
         },
         {
           "file": "elements-elements-frames-6.json.gz",
-          "bytes": 390849,
-          "sha384": "c2c6161d5ab54e98ee6c31f243774995db9977d630fb3e0b70d4879cc51c612c8df7f1bac77ddc4d0f7f3db3ee0cda80",
-          "sri": "wsYWHVq1TpjubDHyQ3dJlduZd9Yw+z4LcNSHnMUcYSyN9/G6x33cTQ9/PbPuDNqA",
+          "bytes": 372554,
+          "sha384": "c3705fce50977564c50ae3eecba23ece1ea0dd49c8fc06b83cc0ad98e27c013476453fc7f6cb88ca810136bd05bce3e9",
+          "sri": "w3BfzlCXdWTFCuPuy6I+zh6g3UnI/Aa4PMCtmOJ8ATR2RT/H9suIyoEBNr0FvOPp",
           "url": "https://rapier.website/plugins/elements/elements-frames-6.json.gz"
         },
         {
           "file": "elements-elements-frames-7.json.gz",
-          "bytes": 394921,
-          "sha384": "4aa62d100aa3d96cb18ead36b9916cd0d5849925140b24ea9313cbc4415a634344f58643a5135e33a448229b6190f390",
-          "sri": "SqYtEAqj2Wyxjq02uZFs0NWEmSUUCyTqkxPLxEFaY0NE9YZDpRNeM6RIIpthkPOQ",
+          "bytes": 375554,
+          "sha384": "f4531ad3806ea8427fb0d11ac80326c8de62a82b6cb20eb806c0d9f52cd2d6c891c4cfa4aabb55650f5361a78b859f38",
+          "sri": "9FMa04BuqEJ/sNEayAMmyN5iqCtssg64BsDZ9SzS1siRxM+kqrtVZQ9TYaeLhZ84",
           "url": "https://rapier.website/plugins/elements/elements-frames-7.json.gz"
         },
         {
           "file": "elements-elements-frames-8.json.gz",
-          "bytes": 396082,
-          "sha384": "7fc8e586d5e23cc48c5398ad6a2fe5c96f8faf6063d14b0649c5e5c968c0a1be8e625db518d06892fea5d7e5d19c2fcf",
-          "sri": "f8jlhtXiPMSMU5itai/lyW+Pr2Bj0UsGScXlyWjAob6OYl21GNBokv6l1+XRnC/P",
+          "bytes": 377280,
+          "sha384": "63b5a7d1d1383efdf576af048aa579faeb0e917013ae655d5a8c68a9b4f39f8a12d6c58b9ee0f7c8705f67a69904f4a4",
+          "sri": "Y7Wn0dE4Pv31dq8EiqV5+usOkXATrmVdWoxoqbTzn4oS1sWLnuD3yHBfZ6aZBPSk",
           "url": "https://rapier.website/plugins/elements/elements-frames-8.json.gz"
         },
         {
           "file": "elements-elements-frames-9.json.gz",
-          "bytes": 330057,
-          "sha384": "7e7b7a5111f4444e7f2a0e3e1ae44acb8d68c30adf788fe716199942fbf4bcc1b07c1a419b035f65f5e757e5eb4daf62",
-          "sri": "fnt6URH0RE5/Kg4+GuRKy41owwrfeI/nFhmZQvv0vMGwfBpBmwNfZfXnV+XrTa9i",
+          "bytes": 310621,
+          "sha384": "fdca26206e25c0851da6752b0a0463a092f558ebf79db97aaf028e57e0583f9eb6f4db38ec9f14dcf4880dd577a053a1",
+          "sri": "/comIG4lwIUdpnUrCgRjoJL1WOv3nbl6rwKOV+BYP5629Ns47J8U3PSIDdV3oFOh",
           "url": "https://rapier.website/plugins/elements/elements-frames-9.json.gz"
         },
         {
           "file": "elements-elements-initials-1.json.gz",
-          "bytes": 91680,
-          "sha384": "8a9fab2dec4b67021afc3bc2a512ae26585be3be56282d2516de9b7462c725d4d9fc61a3f3ebc0f0a338fa6164d137b1",
-          "sri": "ip+rLexLZwIa/DvCpRKuJlhb475WKC0lFt6bdGLHJdTZ/GGj8+vA8KM4+mFk0Tex",
+          "bytes": 87468,
+          "sha384": "e3d93cbadd6b45bb316461227f54449703cd39779ad5b4d80c09956b993b1198a21b265b8b6e3eb7237e11a8a772dd7d",
+          "sri": "49k8ut1rRbsxZGEif1RElwPNOXea1bTYDAmVa5k7EZiiGyZbi24+tyN+Eainct19",
           "url": "https://rapier.website/plugins/elements/elements-initials-1.json.gz"
         },
         {
           "file": "elements-elements-ornaments-1.json.gz",
-          "bytes": 389608,
-          "sha384": "ff3f6376f0932b3e517ce31d4aa5b45d702f94dbfef0c9809553d74b8c6524a5a66b25ad13ca5ebd7091302dd2dfaf35",
-          "sri": "/z9jdvCTKz5RfOMdSqW0XXAvlNv+8MmAlVPXS4xlJKWmayWtE8pevXCRMC3S3681",
+          "bytes": 372425,
+          "sha384": "80e964c5dff3474613616b995b0b9419bc0b34ee800c26436c97daa91d6a18d3d305eece0b6b14e3b98dbd95be600d7f",
+          "sri": "gOlkxd/zR0YTYWuZWwuUGbwLNO6ADCZDbJfaqR1qGNPTBe7OC2sU47mNvZW+YA1/",
           "url": "https://rapier.website/plugins/elements/elements-ornaments-1.json.gz"
         },
         {
           "file": "elements-elements-ornaments-2.json.gz",
-          "bytes": 382528,
-          "sha384": "15d6beab06db2dd0787f1a2d824adf19227b7eaca4328f327032a44602452cd3b835f7a27712ce1ecb20c10391eb1290",
-          "sri": "Fda+qwbbLdB4fxotgkrfGSJ7fqykMo8ycDKkRgJFLNO4NfeidxLOHssgwQOR6xKQ",
+          "bytes": 366993,
+          "sha384": "50988a0a20ed43dc9a7a9dc5af459ecbc30e4de7b8632b6e9c795d447e358d9748094ed1d9eff56a8cb68ad0e5310ab1",
+          "sri": "UJiKCiDtQ9yaep3Fr0Wey8MOTee4YytunHldRH41jZdICU7R2e/1aoy2itDlMQqx",
           "url": "https://rapier.website/plugins/elements/elements-ornaments-2.json.gz"
         },
         {
           "file": "elements-elements-ornaments-3.json.gz",
-          "bytes": 377307,
-          "sha384": "f72d60627071194cf6f937642b62a2ee151a9717fe2439bea6cd73e6b0f128632fb6b38a805a820e51e37c63f2d46bb5",
-          "sri": "9y1gYnBxGUz2+TdkK2Ki7hUalxf+JDm+ps1z5rDxKGMvtrOKgFqCDlHjfGPy1Gu1",
+          "bytes": 362223,
+          "sha384": "09e7bc664f32f7121e3e958af09401330b07ca7c435e530fd0c8dae401639adbbaffaa30617580ae5fc2fab0100ab4ee",
+          "sri": "Cee8Zk8y9xIePpWK8JQBMwsHynxDXlMP0Mja5AFjmtu6/6owYXWArl/C+rAQCrTu",
           "url": "https://rapier.website/plugins/elements/elements-ornaments-3.json.gz"
         },
         {
           "file": "elements-elements-ornaments-4.json.gz",
-          "bytes": 385029,
-          "sha384": "cc759c9b7467929afdebc75e27661d7d9d5450a41395093b38c81819bd808c854e7f5e57554b6e9f50dc217c9f11f47f",
-          "sri": "zHWcm3Rnkpr968deJ2YdfZ1UUKQTlQk7OMgYGb2AjIVOf15XVUtun1DcIXyfEfR/",
+          "bytes": 367913,
+          "sha384": "192bf1610b9d553a6650b239e30c08c83a237cb8235d8c545795b89bddfc42c7e72b38efb8115c3566d3d4a2c082b196",
+          "sri": "GSvxYQudVTpmULI54wwIyDojfLgjXYxUV5W4m938QsfnKzjvuBFcNWbT1KLAgrGW",
           "url": "https://rapier.website/plugins/elements/elements-ornaments-4.json.gz"
         },
         {
           "file": "elements-elements-ornaments-5.json.gz",
-          "bytes": 141634,
-          "sha384": "a5e4547853e4fabc840a6ace9d0606cf7a10e38437cbe610d1a6824d782cadf50fea3c06e414eb20e45ca2d1534b3fc9",
-          "sri": "peRUeFPk+ryECmrOnQYGz3oQ44Q3y+YQ0aaCTXgsrfUP6jwG5BTrIORcotFTSz/J",
+          "bytes": 134764,
+          "sha384": "8d0dcf006c86cfea4c55aa6fe841082fc9ef2ae56edda1b094e3a9cffbee482d6581b7da3ec8d20161db6694c3f81471",
+          "sri": "jQ3PAGyGz+pMVapv6EEIL8nvKuVu3aGwlOOpz/vuSC1lgbfaPsjSAWHbZpTD+BRx",
           "url": "https://rapier.website/plugins/elements/elements-ornaments-5.json.gz"
         },
         {
           "file": "elements-elements-panels-1.json.gz",
-          "bytes": 304584,
-          "sha384": "853731b7002279c299440ea1ea706a4509de06527992d766a44727071d212d8086bb3e71cd49d9d2cae2e09fa059c080",
-          "sri": "hTcxtwAiecKZRA6h6nBqRQneBlJ5ktdmpEcnBx0hLYCGuz5xzUnZ0sri4J+gWcCA",
+          "bytes": 289606,
+          "sha384": "30807eb3562ff0b0badaf26c757a2755b44b51adae2522f712bc8a176ddc6d18fc8db54fd272220fb8ea15bc31917c62",
+          "sri": "MIB+s1Yv8LC62vJsdXonVbRLUa2uJSL3EryKF23cbRj8jbVP0nIiD7jqFbwxkXxi",
           "url": "https://rapier.website/plugins/elements/elements-panels-1.json.gz"
         },
         {
           "file": "elements-elements-panels-2.json.gz",
-          "bytes": 294365,
-          "sha384": "d4d635900cd6039bac4669269f209d5672cc520aa643d50ba35c2923c9f5b771014877b3287e232006efb7bb772df5a5",
-          "sri": "1NY1kAzWA5usRmkmnyCdVnLMUgqmQ9ULo1wpI8n1t3EBSHezKH4jIAbvt7t3LfWl",
+          "bytes": 279238,
+          "sha384": "098df430d75834c926bdbd24b2a3e9db1a8ed580d0816a2cad75b87a83a0b7555d9fb14a29429118204e00fbf23c3423",
+          "sri": "CY30MNdYNMkmvb0ksqPp2xqO1YDQgWosrXW4eoOgt1Vdn7FKKUKRGCBOAPvyPDQj",
           "url": "https://rapier.website/plugins/elements/elements-panels-2.json.gz"
         },
         {
           "file": "elements-elements-panels-3.json.gz",
-          "bytes": 184843,
-          "sha384": "77d992abe8b539085c883e62364e8a2e33b86b637f5c6ef730c488a7085abcb31664c1922e5f44e257e0937b34802b80",
-          "sri": "d9mSq+i1OQhciD5iNk6KLjO4a2N/XG73MMSIpwhavLMWZMGSLl9E4lfgk3s0gCuA",
+          "bytes": 175506,
+          "sha384": "d179509b606053d2140cf3707ff8757fc892092147471c18e49a5a548280951e5479341807d9b02741792a9ba2967642",
+          "sri": "0XlQm2BgU9IUDPNwf/h1f8iSCSFHRxwY5JpaVIKAlR5UeTQYB9mwJ0F5KpuilnZC",
           "url": "https://rapier.website/plugins/elements/elements-panels-3.json.gz"
         },
         {
           "file": "elements-elements-patterns-1.json.gz",
-          "bytes": 119185,
-          "sha384": "b6445e08ded73157508f054250a01f677ff30dac6af2f854ce4f8ed48adfba3a10b3a5c96c06397897bfb516f5c70bc6",
-          "sri": "tkReCN7XMVdQjwVCUKAfZ3/zDaxq8vhUzk+O1IrfujoQs6XJbAY5eJe/tRb1xwvG",
+          "bytes": 113342,
+          "sha384": "60752f5ac5bffe6f740b37183277aef7cf767ae85350481f5002b1df8c624f02908a6045e5828752ab615ef7ee242b31",
+          "sri": "YHUvWsW//m90CzcYMneu9892euhTUEgfUAKx34xiTwKQimBF5YKHUqthXvfuJCsx",
           "url": "https://rapier.website/plugins/elements/elements-patterns-1.json.gz"
         },
         {
           "file": "elements-elements-patterns-2.json.gz",
-          "bytes": 394169,
-          "sha384": "3b6da123df6aab9c4cd74a6f7a0f83243951600a4cc6cf2e58d9942fe4f1bd2522b81f16fb574aedae03b1d016617189",
-          "sri": "O22hI99qq5xM10pveg+DJDlRYApMxs8uWNmUL+TxvSUiuB8W+1dK7a4DsdAWYXGJ",
+          "bytes": 375026,
+          "sha384": "17c8f0af59377628d447f54e768e6896dc1cf693464a13353bfa342b63bc76bc556cf860e48acde25fcdd9147e8cfe5a",
+          "sri": "F8jwr1k3dijUR/VOdo5oltwc9pNGShM1O/o0K2O8drxVbPhg5IrN4l/N2RR+jP5a",
           "url": "https://rapier.website/plugins/elements/elements-patterns-2.json.gz"
         },
         {
           "file": "elements-elements-patterns-3.json.gz",
-          "bytes": 293435,
-          "sha384": "c8cd6ff7725e9132ce67c0f4fa8a78576ef077038eb82e56a087f095160ddacc1292a61504cac66912171e641dabe432",
-          "sri": "yM1v93JekTLOZ8D0+op4V27wdwOOuC5WoIfwlRYN2swSkqYVBMrGaRIXHmQdq+Qy",
+          "bytes": 278749,
+          "sha384": "ab04102c7be83873c8d40daed62a96c14ef7e8b7fb973044fd143102c306ae54dd41b40be6ed335dfd1af22dc6281cb6",
+          "sri": "qwQQLHvoOHPI1A2u1iqWwU736Lf7lzBE/RQxAsMGrlTdQbQL5u0zXf0a8i3GKBy2",
           "url": "https://rapier.website/plugins/elements/elements-patterns-3.json.gz"
         },
         {
           "file": "elements-elements-rosettes-1.json.gz",
-          "bytes": 133924,
-          "sha384": "58fce21f2e415fdeb88e74b9bbc02d7c53005b4cbb665e978c4c59be044346da27bdfd516f93801084af4e9184c36df7",
-          "sri": "WPziHy5BX964jnS5u8AtfFMAW0y7Zl6XjExZvgRDRtonvf1Rb5OAEISvTpGEw233",
+          "bytes": 127949,
+          "sha384": "bdfbe7386f77152d8966e6ad92f9072783058a5a5182cafb15a76827a3a205fc50b4ea04244a632dd020837ef04d2864",
+          "sri": "vfvnOG93FS2JZuatkvkHJ4MFilpRgsr7FadoJ6OiBfxQtOoEJEpjLdAgg37wTShk",
           "url": "https://rapier.website/plugins/elements/elements-rosettes-1.json.gz"
         },
         {
           "file": "elements-elements-tailpieces-1.json.gz",
-          "bytes": 394016,
-          "sha384": "6792055c925c551394d2748fd5ad31d887d0a44ae5faf3dbdbb280c28bbef0419688204f4c047a9a95fb33feb03479f2",
-          "sri": "Z5IFXJJcVROU0nSP1a0x2IfQpErl+vPb27KAwou+8EGWiCBPTAR6mpX7M/6wNHny",
+          "bytes": 376641,
+          "sha384": "873770bb327c7060acfd3954e6039aa13fefd0b9943e4ba9af6fc2479347ae13f1137d12de2603784348a2d515c658cd",
+          "sri": "hzdwuzJ8cGCs/TlU5gOaoT/v0LmUPkupr2/CR5NHrhPxE30S3iYDeENIotUVxljN",
           "url": "https://rapier.website/plugins/elements/elements-tailpieces-1.json.gz"
         },
         {
           "file": "elements-elements-tailpieces-2.json.gz",
-          "bytes": 383833,
-          "sha384": "84ca6c5c06947fb7f58f581f279f775dfd05b0efb7b707beb711ca05263e75d66e27c8cc0a04b0d2a321ce6009a25869",
-          "sri": "hMpsXAaUf7f1j1gfJ593Xf0FsO+3twe+txHKBSY+ddZuJ8jMCgSw0qMhzmAJolhp",
+          "bytes": 367894,
+          "sha384": "96839ba8f3d4575a4c0b26c9c37a18831729605352ff7ee7ca82e375c756e2465b7f51e6dfc7fcc0bd03ab60b683d14b",
+          "sri": "loObqPPUV1pMCybJw3oYgxcpYFNS/37nyoLjdcdW4kZbf1Hm38f8wL0Dq2C2g9FL",
           "url": "https://rapier.website/plugins/elements/elements-tailpieces-2.json.gz"
         },
         {
           "file": "elements-elements-vignettes-1.json.gz",
-          "bytes": 344194,
-          "sha384": "00ddd2ee8178fa5f05bb998ecb9c0e3036d2527489094afa9a5f191e84825cdd3e8bba4b3b32906c229e8a6ee88c85bb",
-          "sri": "AN3S7oF4+l8Fu5mOy5wOMDbSUnSJCUr6ml8ZHoSCXN0+i7pLOzKQbCKeim7ojIW7",
+          "bytes": 329334,
+          "sha384": "4ac9e5cf89719da717bb2fe29ac96575cfd9865c25feec3af3388c84cc26a1d805dbb93a1b1c6f26c7f9019b2a18b182",
+          "sri": "Ssnlz4lxnacXuy/imslldc/Zhlwl/uw68ziMhMwmodgF27k6GxxvJsf5AZsqGLGC",
           "url": "https://rapier.website/plugins/elements/elements-vignettes-1.json.gz"
         }
       ]
     },
     {
       "name": "lettersets",
-      "rapier": "1.3.9",
+      "rapier": "1.3.12",
       "adds": "The Gallery's letter sets: 31 sets of ornamental capitals.",
       "builds": [
         "full"
@@ -2552,219 +2552,219 @@
       "files": [
         {
           "file": "lettersets-andrade.json.gz",
-          "bytes": 90195,
-          "sha384": "ca2897e8e5fa3b9f9823a44b97327a021d1e2882c1dfd587340e35fe79d171df9a324b8fda1609cb8426155a0425fb83",
-          "sri": "yiiX6OX6O5+YI6RLlzJ6Ah0eKILB39WHNA41/nnRcd+aMkuP2hYJy4QmFVoEJfuD",
+          "bytes": 86185,
+          "sha384": "6c933d5a235cc09187c60e690e18fb2a717a466cef93093cc21d996a4f281b562652090f0897beb7c62e1d632aa5ff2c",
+          "sri": "bJM9WiNcwJGHxg5pDhj7KnF6Rmzvkwk8wh2Zak8oG1YmUgkPCJe+t8YuHWMqpf8s",
           "url": "https://rapier.website/plugins/lettersets/andrade.json.gz"
         },
         {
           "file": "lettersets-arabesque-16th.json.gz",
-          "bytes": 60648,
-          "sha384": "4eda0064696a72a34e7eeebc5f5785a93a2cdc1a7513b09d8e5282445cc92d61214c9cd648c69a1d62651e717df75436",
-          "sri": "TtoAZGlqcqNOfu68X1eFqTos3Bp1E7CdjlKCRFzJLWEhTJzWSMaaHWJlHnF991Q2",
+          "bytes": 57679,
+          "sha384": "c70701cd7baebd041d42c035ae9bf82910518f4697bc9c684ce2c43e9ea947c6b275ff7356aad5ba05212c7fbc0b924e",
+          "sri": "xwcBzXuuvQQdQsA1rpv4KRBRj0aXvJxoTOLEPp6pR8aydf9zVqrVugUhLH+8C5JO",
           "url": "https://rapier.website/plugins/lettersets/arabesque-16th.json.gz"
         },
         {
           "file": "lettersets-arabesque.json.gz",
-          "bytes": 59602,
-          "sha384": "36a835bd8248563d50b6005b323d33a45dc3366f09a3c08f4b18c7cd8c4a7beb9585460aba1b60e6f94bc945baaa0906",
-          "sri": "Nqg1vYJIVj1QtgBbMj0zpF3DNm8Jo8CPSxjHzYxKe+uVhUYKuhtg5vlLyUW6qgkG",
+          "bytes": 56764,
+          "sha384": "d6e69e5d8433a102e863b0b4fd0bba99adccca2da71c627972351bada7dfa088dae4923d19e129f0bafca9dd2a91a533",
+          "sri": "1uaeXYQzoQLoY7C0/Qu6ma3Myi2nHGJ5cjUbraffoIja5JI9GeEp8Lr8qd0qkaUz",
           "url": "https://rapier.website/plugins/lettersets/arabesque.json.gz"
         },
         {
           "file": "lettersets-behrens-1908.json.gz",
-          "bytes": 67497,
-          "sha384": "3d396750be57ce7d413714dc0669536466496a27a63a69ca2a0012687b9b1078aa60714981e7abcf035a6df7ce8e0967",
-          "sri": "PTlnUL5Xzn1BNxTcBmlTZGZJaiemOmnKKgASaHubEHiqYHFJgeerzwNabffOjgln",
+          "bytes": 64403,
+          "sha384": "137b0d26a23e4a8ec64cbe4e94409feae448972180ac2e3684948763f77ee9e20127984c08412ae2ad56cb6668ad6b27",
+          "sri": "E3sNJqI+So7GTL5OlECf6uRIlyGArC42hJSHY/d+6eIBJ5hMCEEq4q1Wy2ZorWsn",
           "url": "https://rapier.website/plugins/lettersets/behrens-1908.json.gz"
         },
         {
           "file": "lettersets-english-15th.json.gz",
-          "bytes": 25313,
-          "sha384": "e56964a304c4582edd0b069b64ea131c9263e7c2acde16170d886e6162b466dfeed92107d1a501a9054369289956209e",
-          "sri": "5WlkowTEWC7dCwabZOoTHJJj58Ks3hYXDYhuYWK0Zt/u2SEH0aUBqQVDaSiZViCe",
+          "bytes": 23874,
+          "sha384": "90f090063484da0178fb8c3d5e7e7c6e184389fa3c26d25e5d8ce40b2eb32d1e4a92452aa82fa54ea3f01cda70cf6a67",
+          "sri": "kPCQBjSE2gF4+4w9Xn58bhhDifo8JtJeXYzkCy6zLR5KkkUqqC+lTqPwHNpwz2pn",
           "url": "https://rapier.website/plugins/lettersets/english-15th.json.gz"
         },
         {
           "file": "lettersets-english-decorative.json.gz",
-          "bytes": 68944,
-          "sha384": "e066d2c2d1cd3b880a9f0141a09322a990353f0a752003bfe28219ef57a5719f50e128756821dc5008e501d149f29884",
-          "sri": "4GbSwtHNO4gKnwFBoJMiqZA1Pwp1IAO/4oIZ71elcZ9Q4Sh1aCHcUAjlAdFJ8piE",
+          "bytes": 65868,
+          "sha384": "a8c44bc0554f06c671d2b074d521cab581d09d4dff86dbc934238926a1712bacfbff7a4975202772249a0620af28f068",
+          "sri": "qMRLwFVPBsZx0rB01SHKtYHQnU3/htvJNCOJJqFxK6z7/3pJdSAnciSaBiCvKPBo",
           "url": "https://rapier.website/plugins/lettersets/english-decorative.json.gz"
         },
         {
           "file": "lettersets-field.json.gz",
-          "bytes": 43483,
-          "sha384": "711685d550a8f823463918f52846068759904537622f7c626ec22b217c63da378f5a892b27f5381075229d886463a5b8",
-          "sri": "cRaF1VCo+CNGORj1KEYGh1mQRTdiL3xibsIrIXxj2jePWokrJ/U4EHUinYhkY6W4",
+          "bytes": 41214,
+          "sha384": "4d2ddc7bafb1de68f51724a6355e680a9508d17d579fb96dacd29937a9a2e678f95c424659b254b2da624adfa58e2274",
+          "sri": "TS3ce6+x3mj1FySmNV5oCpUI0X1Xn7ltrNKZN6mi5nj5XEJGWbJUstpiSt+ljiJ0",
           "url": "https://rapier.website/plugins/lettersets/field.json.gz"
         },
         {
           "file": "lettersets-gothic-1880.json.gz",
-          "bytes": 68301,
-          "sha384": "c2b315ad8d4001ecad73bffb6a2f3f0464ae5b88d971dd244886e87c55db439481b22254467c817f27c4e4ba8cadc827",
-          "sri": "wrMVrY1AAeytc7/7ai8/BGSuW4jZcd0kSIbofFXbQ5SBsiJURnyBfyfE5LqMrcgn",
+          "bytes": 65145,
+          "sha384": "ed20c8dee6417ac74470a1636a21b7f091326e1990e5ec617ce280ca04a97dee703a510e1589663257dddb1947bbd297",
+          "sri": "7SDI3uZBesdEcKFjaiG38JEybhmQ5exhfOKAygSpfe5wOlEOFYlmMlfd2xlHu9KX",
           "url": "https://rapier.website/plugins/lettersets/gothic-1880.json.gz"
         },
         {
           "file": "lettersets-gothic.json.gz",
-          "bytes": 53112,
-          "sha384": "c84f8c0e16c788ddec585f4b725e0f2061ae61e9743f65042e9a49d20c781c58572e6f6ef1bd0ffb2d547a5703c4db51",
-          "sri": "yE+MDhbHiN3sWF9Lcl4PIGGuYel0P2UELppJ0gx4HFhXLm9u8b0P+y1UelcDxNtR",
+          "bytes": 50627,
+          "sha384": "5b1baa24a533510b669115dc1abe25c30c2d0cda713182a16e43cd0446761f72e2ecb95aeb0cd604eca79135817b6f78",
+          "sri": "WxuqJKUzUQtmkRXcGr4lwwwtDNpxMYKhbkPNBEZ2H3Li7Lla6wzWBOynkTWBe294",
           "url": "https://rapier.website/plugins/lettersets/gothic.json.gz"
         },
         {
           "file": "lettersets-illuminated-1490.json.gz",
-          "bytes": 63580,
-          "sha384": "fd97904de22e6a752c7db6478f76dbe72f3f28bd03e401a60053ae3cc2fc5be9d20e0642d66581e18da651d2d24e2163",
-          "sri": "/ZeQTeIuanUsfbZHj3bb5y8/KL0D5AGmAFOuPML8W+nSDgZC1mWB4Y2mUdLSTiFj",
+          "bytes": 60643,
+          "sha384": "5d408b7492f6a8f6045a4b9f6e7ac3a41618a494f384b5744957044aff8d6b4b539e962cd58c0ca20b5b49d294ea9489",
+          "sri": "XUCLdJL2qPYEWkufbnrDpBYYpJTzhLV0SVcESv+Na0tTnpYs1YwMogtbSdKU6pSJ",
           "url": "https://rapier.website/plugins/lettersets/illuminated-1490.json.gz"
         },
         {
           "file": "lettersets-leaf.json.gz",
-          "bytes": 59818,
-          "sha384": "8b0215fad815005b256ad12b6d03c1fd70955a11c21d5dfafde0be96f499eabd66bc16122038c957e4b9500c9d1dc45a",
-          "sri": "iwIV+tgVAFslatErbQPB/XCVWhHCHV36/eC+lvSZ6r1mvBYSIDjJV+S5UAydHcRa",
+          "bytes": 56776,
+          "sha384": "24a2678220d589185894411bf6f5ab82b8eb9f3b05c4d2cc14da5f396e02eef9eb9f9c2928124ef0fa4809b40553c7fc",
+          "sri": "JKJngiDViRhYlEEb9vWrgrjrnzsFxNLMFNpfOW4C7vnrn5wpKBJO8PpICbQFU8f8",
           "url": "https://rapier.website/plugins/lettersets/leaf.json.gz"
         },
         {
           "file": "lettersets-missale-1515.json.gz",
-          "bytes": 104828,
-          "sha384": "3e7d9f83cdded0b47e14ea952fc65ca7093858ac1b2217771c286b3a4bc133c591e492805b9bed49821b9bbfc6c06add",
-          "sri": "Pn2fg83e0LR+FOqVL8Zcpwk4WKwbIhd3HChrOkvBM8WR5JKAW5vtSYIbm7/GwGrd",
+          "bytes": 100057,
+          "sha384": "002cafb5c996e82d7b30217639c1ca84dca9732cda4d5a42c2d23e34876e29fd2a0921d324e21fe013653779d4e0df07",
+          "sri": "ACyvtcmW6C17MCF2OcHKhNypcyzaTVpCwtI+NIduKf0qCSHTJOIf4BNlN3nU4N8H",
           "url": "https://rapier.website/plugins/lettersets/missale-1515.json.gz"
         },
         {
           "file": "lettersets-neogothic.json.gz",
-          "bytes": 52072,
-          "sha384": "3bae62a2110979c8c72f1be908a6550854a7b9ea9a1e9e8d0751cb9073079689a6eec2bd851d6c4fde6953594f336e8b",
-          "sri": "O65iohEJecjHLxvpCKZVCFSnueqaHp6NB1HLkHMHlomm7sK9hR1sT95pU1lPM26L",
+          "bytes": 49645,
+          "sha384": "1e0f23cb3b757947999559bc60ab9f0a711cdd93e48d4267bbecd57f6cfb2412ae0bed351096d09f8d26707c072bc8e1",
+          "sri": "Hg8jyzt1eUeZlVm8YKufCnEc3ZPkjUJnu+zVf2z7JBKuC+01EJbQn40mcHwHK8jh",
           "url": "https://rapier.website/plugins/lettersets/neogothic.json.gz"
         },
         {
           "file": "lettersets-nouveau-initials.json.gz",
-          "bytes": 122076,
-          "sha384": "e646f6cc3362a8bcfedfe5c3f95cbb7b3176cd50e9537b86d8d6579cbad0cb6a3505010cc049850617d16bfb473b7543",
-          "sri": "5kb2zDNiqLz+3+XD+Vy7ezF2zVDpU3uG2NZXnLrQy2o1BQEMwEmFBhfRa/tHO3VD",
+          "bytes": 116497,
+          "sha384": "682efcdab7b50bbb306cc6e38f5f09d7177412a76c1cd26f09d7c78d2d6808aea0dce3860500dba86cfe672b9fa306dd",
+          "sri": "aC782re1C7swbMbjj18J1xd0EqdsHNJvCdfHjS1oCK6g3OOGBQDbqGz+Zyufowbd",
           "url": "https://rapier.website/plugins/lettersets/nouveau-initials.json.gz"
         },
         {
           "file": "lettersets-relief.json.gz",
-          "bytes": 42089,
-          "sha384": "46bb2f5b386738c70dae146ee9268429eeb3590e8a1b1bcb669e6770ec6f770c904921d60d5d2fe46d3dc85cf2e5d138",
-          "sri": "RrsvWzhnOMcNrhRu6SaEKe6zWQ6KGxvLZp5ncOxvdwyQSSHWDV0v5G09yFzy5dE4",
+          "bytes": 39904,
+          "sha384": "50523ce4109dc0726a10ec8891e138eb29bc853098f69953f1145e66fc653089d58c7ee88e845f96ee6d48b840422c4c",
+          "sri": "UFI85BCdwHJqEOyIkeE46ym8hTCY9plT8RReZvxlMInVjH7ojoRflu5tSLhAQixM",
           "url": "https://rapier.website/plugins/lettersets/relief.json.gz"
         },
         {
           "file": "lettersets-renaissance-alphabet.json.gz",
-          "bytes": 66327,
-          "sha384": "bcdcd8b54093ad7a100e760ce6b6d1ad5b41e8e286ec096a72e83c96c480e4362e14f73eea6db8870928c9f146c035d4",
-          "sri": "vNzYtUCTrXoQDnYM5rbRrVtB6OKG7Alqcug8lsSA5DYuFPc+6m24hwkoyfFGwDXU",
+          "bytes": 63519,
+          "sha384": "d297d7a4422a1a58c69ae0f06ed937d440d9a4f50e61472692fc3d3f915bd8b33ff2ca5f5303129c6e05128452dec981",
+          "sri": "0pfXpEIqGljGmuDwbtk31EDZpPUOYUcmkvw9P5Fb2LM/8spfUwMSnG4FEoRS3smB",
           "url": "https://rapier.website/plugins/lettersets/renaissance-alphabet.json.gz"
         },
         {
           "file": "lettersets-schoeffer-1518.json.gz",
-          "bytes": 226533,
-          "sha384": "793cd36a7e5de7b50e7dc400d92510451abda21a54733a452cdfaefe91b92464c11a3fb6f0ccc801eb66032a766f49f6",
-          "sri": "eTzTan5d57UOfcQA2SUQRRq9ohpUczpFLN+u/pG5JGTBGj+28MzIAetmAyp2b0n2",
+          "bytes": 215486,
+          "sha384": "ef831166ac77203af627916294d5b2f7a19e92d27835c1775a4f3acbad5f2b279fff948e0ca1768c99d06dd3a8033676",
+          "sri": "74MRZqx3IDr2J5FilNWy96GektJ4NcF3Wk86y61fKyef/5SODKF2jJnQbdOoAzZ2",
           "url": "https://rapier.website/plugins/lettersets/schoeffer-1518.json.gz"
         },
         {
           "file": "lettersets-silhouette.json.gz",
-          "bytes": 63879,
-          "sha384": "a76e35c82f87263ce0c69abcbf16850829e33496bfbe551497fd29132d91e2a15332a11d7f531fa59b264983d66b1753",
-          "sri": "p241yC+HJjzgxpq8vxaFCCnjNJa/vlUUl/0pEy2R4qFTMqEdf1MfpZsmSYPWaxdT",
+          "bytes": 60960,
+          "sha384": "9064b690c7a0f9e3ec817db29dc0420f0e3954412ec4adcdbe081cbbf0eae3cdf557317fc9252a9863374cf477c2ea78",
+          "sri": "kGS2kMeg+ePsgX2yncBCDw45VEEuxK3Nvggcu/Dq4831VzF/ySUqmGM3TPR3wup4",
           "url": "https://rapier.website/plugins/lettersets/silhouette.json.gz"
         },
         {
           "file": "lettersets-sugar.json.gz",
-          "bytes": 42646,
-          "sha384": "afec67dbbc91a42ff06ffa3661a70200363ab44365e92bb144492096809d79f87af4e4a6854c9c6061181e0fd7de9dab",
-          "sri": "r+xn27yRpC/wb/o2YacCADY6tENl6SuxREkgloCdefh69OSmhUycYGEYHg/X3p2r",
+          "bytes": 40533,
+          "sha384": "80429184ee996d6a25dc816f18e99e6c817ab9609921825903f847ec8d1a08341368ab22cf76d6b8fd5b4cb5566b8324",
+          "sri": "gEKRhO6ZbWol3IFvGOmebIF6uWCZIYJZA/hH7I0aCDQTaKsiz3bWuP1bTLVWa4Mk",
           "url": "https://rapier.website/plugins/lettersets/sugar.json.gz"
         },
         {
           "file": "lettersets-tendril-1900.json.gz",
-          "bytes": 71427,
-          "sha384": "4f32ebc7ef3f608fb85c57dd069086a02ab76b66e82e15adc67dcf356175703872532e668187533a7230e12db22b29f0",
-          "sri": "TzLrx+8/YI+4XFfdBpCGoCq3a2boLhWtxn3PNWF1cDhyUy5mgYdTOnIw4S2yKynw",
+          "bytes": 67844,
+          "sha384": "9791906b2643b8dcdfc01d690d6baa5503ff3abde91c31ad965e23207f4aa795eda87b1525947221e5c943eb4253199b",
+          "sri": "l5GQayZDuNzfwB1pDWuqVQP/Or3pHDGtll4jIH9Kp5XtqHsVJZRyIeXJQ+tCUxmb",
           "url": "https://rapier.website/plugins/lettersets/tendril-1900.json.gz"
         },
         {
           "file": "lettersets-tuscan-1845.json.gz",
-          "bytes": 61991,
-          "sha384": "04805634ea527d939b7bc952c7a083edecc8ac9b0a73c81192c7ffa7e439a3ea53962e40239be0dffaa6cdd11f5815c8",
-          "sri": "BIBWNOpSfZObe8lSx6CD7ezIrJsKc8gRksf/p+Q5o+pTli5AI5vg3/qmzdEfWBXI",
+          "bytes": 59102,
+          "sha384": "d4ee55620349f22861abca960ab0a706034a89d8f6997ff0ab41cc61d29d0c449e9f9b4895732a866851ce6b9c726ddd",
+          "sri": "1O5VYgNJ8ihhq8qWCrCnBgNKidj2mX/wq0HMYdKdDESen5tIlXMqhmhRzmuccm3d",
           "url": "https://rapier.website/plugins/lettersets/tuscan-1845.json.gz"
         },
         {
           "file": "lettersets-versteegh.json.gz",
-          "bytes": 127197,
-          "sha384": "3e1c5d3026223b02712073eef6c58345c4c53d9dbf813e207fa3106bfedb1cb8966d1b14267f687a96586bc457726c95",
-          "sri": "PhxdMCYiOwJxIHPu9sWDRcTFPZ2/gT4gf6MQa/7bHLiWbRsUJn9oepZYa8RXcmyV",
+          "bytes": 121601,
+          "sha384": "34dbefc9e8d97ed380c0eb8aee511bb959e578e3054bfc9ba1b9f76fd992eecc372c1b99918df87ee9ee369b8a4ff306",
+          "sri": "NNvvyejZftOAwOuK7lEbuVnleOMFS/ybobn3b9mS7sw3LBuZkY34funuNpuKT/MG",
           "url": "https://rapier.website/plugins/lettersets/versteegh.json.gz"
         },
         {
           "file": "lettersets-voskens-1654.json.gz",
-          "bytes": 182867,
-          "sha384": "73171f92c41f7227e957e8a285428499e27e84f3ef25b7defa3648e98203e78079237f4f0454127d90ad13cd2757e68f",
-          "sri": "cxcfksQfcifpV+iihUKEmeJ+hPPvJbfe+jZI6YID54B5I39PBFQSfZCtE80nV+aP",
+          "bytes": 175385,
+          "sha384": "7c1daf73b84b1190e2e8c7377b45526ce6a7fc9ee9ba40d13b0ac89830a23f166d16810eb5c890962555c86944bb4bec",
+          "sri": "fB2vc7hLEZDi6Mc3e0VSbOan/J7pukDROwrImDCiPxZtFoEOtciQliVVyGlEu0vs",
           "url": "https://rapier.website/plugins/lettersets/voskens-1654.json.gz"
         },
         {
           "file": "lettersets-walthari.json.gz",
-          "bytes": 77217,
-          "sha384": "b0c2a338bed66ee94a93d791524a54fbd7ed3866e2421cdb082ca09a51be9e89a873ad2c565926828b6010193b7d90f2",
-          "sri": "sMKjOL7WbulKk9eRUkpU+9ftOGbiQhzbCCygmlG+nomoc60sVlkmgotgEBk7fZDy",
+          "bytes": 73818,
+          "sha384": "ee525866320680b909e081cefc8d6254d25695e13c146b3143b4935f1707e3884238e99e9273eb57d9c4ea73e01d9d77",
+          "sri": "7lJYZjIGgLkJ4IHO/I1iVNJWleE8FGsxQ7STXxcH44hCOOmeknPrV9nE6nPgHZ13",
           "url": "https://rapier.website/plugins/lettersets/walthari.json.gz"
         },
         {
           "file": "lettersets-baroque-1655.json.gz",
-          "bytes": 75688,
-          "sha384": "5f164964a9929531a7c0e48eecebd75ebaaeb8a4f287a7ba13d0e7a79a5aed60c3c6d3ee6709ddd4d157147617b888be",
-          "sri": "XxZJZKmSlTGnwOSO7OvXXrquuKTyh6e6E9Dnp5pa7WDDxtPuZwnd1NFXFHYXuIi+",
+          "bytes": 71476,
+          "sha384": "a1396af46b9720a163bb216222e2b00c6264b54bec1d4d36e69bb4e874cecb2ff7e56974ab01a66f7a40b850baf08bb5",
+          "sri": "oTlq9GuXIKFjuyFiIuKwDGJktUvsHU025pu06HTOyy/35Wl0qwGmb3pAuFC68Iu1",
           "url": "https://rapier.website/plugins/lettersets/baroque-1655.json.gz"
         },
         {
           "file": "lettersets-baroque-1884.json.gz",
-          "bytes": 41576,
-          "sha384": "22ee620ef69fe0d244d6134ec2642a315f9f3c3bcbba565a951a9ebddb49b93d4e90d18a7944a29963acbb4a98f43968",
-          "sri": "Iu5iDvaf4NJE1hNOwmQqMV+fPDvLulZalRqevdtJuT1OkNGKeUSimWOsu0qY9Dlo",
+          "bytes": 39133,
+          "sha384": "f5b439ecf58fc60a054bf9e3b7b92a607eab4d614d81ac098586514d51e62e1d237cc6805418757d6fba0cdbf40104f3",
+          "sri": "9bQ57PWPxgoFS/njt7kqYH6rTWFNgawJhYZRTVHmLh0jfMaAVBh1fW+6DNv0AQTz",
           "url": "https://rapier.website/plugins/lettersets/baroque-1884.json.gz"
         },
         {
           "file": "lettersets-cross-stitch.json.gz",
-          "bytes": 187387,
-          "sha384": "918683740b531fdb7580a12b3db7b72457a8916c2d95feb379c511ae91a3b195f449ea5c6dd7479747d5dd1def9e25e7",
-          "sri": "kYaDdAtTH9t1gKErPbe3JFeokWwtlf6zecURrpGjsZX0SepcbddHl0fV3R3vniXn",
+          "bytes": 179171,
+          "sha384": "5c5bf06c0c1c9a2b0f738fc08eb58618581b334f0c7cb5faf898b0f6eb28670be4d00e929b76d8e62447a63d0b1de4dd",
+          "sri": "XFvwbAwcmisPc4/AjrWGGFgbM08MfLX6+Jiw9usoZwvk0A6Sm3bY5iRHpj0LHeTd",
           "url": "https://rapier.website/plugins/lettersets/cross-stitch.json.gz"
         },
         {
           "file": "lettersets-fine-1532.json.gz",
-          "bytes": 342221,
-          "sha384": "23a93cc47aae2a291d4ed20cac734559d77f64c42d89e32a7eaf575c4d7899e04a239284ec3774294cc8e8acb3771acf",
-          "sri": "I6k8xHquKikdTtIMrHNFWdd/ZMQtieMqfq9XXE14meBKI5KE7Dd0KUzI6KyzdxrP",
+          "bytes": 323826,
+          "sha384": "8ea9eeaeee00e705ac9ac4e22ab6a24531b0065a5ec6ed0f63eb38be0a2935db7e8135efd29e34048963e0480400b480",
+          "sri": "jqnuru4A5wWsmsTiKraiRTGwBlpexu0PY+s4vgopNdt+gTXv0p40BIlj4EgEALSA",
           "url": "https://rapier.website/plugins/lettersets/fine-1532.json.gz"
         },
         {
           "file": "lettersets-german-baroque.json.gz",
-          "bytes": 79834,
-          "sha384": "97aa59269663e85b79f4528a5b88620e07e43f148a2a114a404d88e492225b4c20af005c9dd3a42185b16670a0f8454d",
-          "sri": "l6pZJpZj6Ft59FKKW4hiDgfkPxSKKhFKQE2I5JIiW0wgrwBcndOkIYWxZnCg+EVN",
+          "bytes": 75702,
+          "sha384": "c2aa44418977e5078ba31ec16f48907a43ef99a46fd8a595a2db7843d898d4f85287771e3dd93a74de913fec174af8a2",
+          "sri": "wqpEQYl35QeLox7Bb0iQekPvmaRv2KWVott4Q9iY1PhSh3cePdk6dN6RP+wXSvii",
           "url": "https://rapier.website/plugins/lettersets/german-baroque.json.gz"
         },
         {
           "file": "lettersets-late-gothic.json.gz",
-          "bytes": 115159,
-          "sha384": "3b7cbf264c129b6d325e8449eb4ff94221e6d4822792b1c49203444ee5b598b9b9bcd8f9882b7e30918755541ec8f9db",
-          "sri": "O3y/JkwSm20yXoRJ60/5QiHm1IInkrHEkgNETuW1mLm5vNj5iCt+MJGHVVQeyPnb",
+          "bytes": 110175,
+          "sha384": "5d252efd8c812feef5ae4446ef96dec948110392cec45407c6b37979475b3534395590e953111f9083cd7db6c4bd217b",
+          "sri": "XSUu/YyBL+71rkRG75beyUgRA5LOxFQHxrN5eUdbNTQ5VZDpUxEfkIPNfbbEvSF7",
           "url": "https://rapier.website/plugins/lettersets/late-gothic.json.gz"
         },
         {
           "file": "lettersets-renaissance-19th.json.gz",
-          "bytes": 79113,
-          "sha384": "a1d63ff518470d4351b354fe6d77db77573c0383edf9cd319c59fd7763df9a8ea18cef7672111c480a523d7c1f76dffd",
-          "sri": "odY/9RhHDUNRs1T+bXfbd1c8A4Pt+c0xnFn9d2Pfmo6hjO92chEcSApSPXwfdt/9",
+          "bytes": 75400,
+          "sha384": "ea63fdf21979bc8e0c8ea7e30a5cc27959dc8ff918b2628db26bf436bd845f687acf2fbc2b7144d6658b6acdc9128d5c",
+          "sri": "6mP98hl5vI4MjqfjClzCeVncj/kYsmKNsmv0Nr2EX2h6zy+8K3FE1mWLas3JEo1c",
           "url": "https://rapier.website/plugins/lettersets/renaissance-19th.json.gz"
         }
       ]
