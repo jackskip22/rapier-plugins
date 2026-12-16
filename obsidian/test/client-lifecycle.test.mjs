@@ -895,6 +895,7 @@ test('JxlSettingTab declares native Obsidian setting groups with no text under c
     'Remove originals',
     'Quality',
     'Screenshots and diagrams stay lossless with any quality level selected.',
+    'Largest side',
     'Effort',
     'You can test effort level and quality settings on rapier.website/jxl',
     'Treat pictures as',
@@ -904,6 +905,15 @@ test('JxlSettingTab declares native Obsidian setting groups with no text under c
     key: 'quality',
     options: {'90': 'High', '95': 'Very high', '100': 'Lossless'},
   });
+  assert.deepEqual(JSON.parse(JSON.stringify(firstItems[5].control)), {
+    type: 'dropdown',
+    key: 'largestSide',
+    options: {'0': 'Original', '3840': '3840 px', '2560': '2560 px', '1920': '1920 px', '1280': '1280 px'},
+  });
+  assert.equal(tab.getControlValue('largestSide'), '0');
+  await tab.setControlValue('largestSide', '2560');
+  assert.equal(h.plugin.settings.largestSide, 2560);
+  await tab.setControlValue('largestSide', '0');
 
   const classes = [];
   let toggleChange = null;

@@ -29,11 +29,12 @@ interface Settings {
   quality?: number;
   effort: number;
   exactScreenshots: boolean;
+  largestSide: number;
   look: Mode;
   removeOriginals: boolean;
   lastRun: JournalEntry[];
 }
-const DEFAULTS: Settings = {convertOnImport: false, nameAfterNote: false, effort: STILL_EFFORT.start, exactScreenshots: false, look: 'auto', removeOriginals: false, lastRun: []};
+const DEFAULTS: Settings = {convertOnImport: false, nameAfterNote: false, effort: STILL_EFFORT.start, exactScreenshots: false, largestSide: 0, look: 'auto', removeOriginals: false, lastRun: []};
 
 const VIEW_TYPE = 'jxl-picture';
 const MOBILE_PIXELS = 40_000_000;
@@ -721,12 +722,12 @@ export default class JxlPlugin extends Plugin {
   }
 
   private jxlJob(): Job {
-    const {quality, exactScreenshots, look, removeOriginals} = this.settings;
+    const {quality, exactScreenshots, largestSide, look, removeOriginals} = this.settings;
     const effort = effortOf(this.settings.effort, STILL_EFFORT);
     return {
       destExt: 'jxl', removeOriginals,
       transform: async (b, ext, signal) => {
-        const r = await this.engine.convert(b, ext, {mode: look, quality, effort, exactScreenshots, maxPixels: maxPixels()}, signal);
+        const r = await this.engine.convert(b, ext, {mode: look, quality, effort, exactScreenshots, largestSide, maxPixels: maxPixels()}, signal);
         return r.bytes ? {bytes: r.bytes, kept: r.kept} : {bytes: null, reason: r.reason ?? 'Not converted.'};
       },
       verify: (src, ext, out, kept) => this.engine.verifyJxl(src, ext, out, (kept ?? 'lossy') as 'pixels'),
@@ -921,7 +922,7 @@ export default class JxlPlugin extends Plugin {
     const noteName = this.settings.nameAfterNote && sourcePath ? split(sourcePath.split('/').pop()!).base.replace(/[\p{Cc}\\/:*?"<>|#[\]^]/gu, '').trim().replace(/[. ]+$/, '') : '';
     const base = own || noteName || `Pasted image ${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
     const effort = effortOf(this.settings.effort, STILL_EFFORT);
-    const out = await this.engine.convert(input, ext, {mode: this.settings.look, quality: this.settings.quality, effort, exactScreenshots: this.settings.exactScreenshots, maxPixels: maxPixels()});
+    const out = await this.engine.convert(input, ext, {mode: this.settings.look, quality: this.settings.quality, effort, exactScreenshots: this.settings.exactScreenshots, largestSide: this.settings.largestSide, maxPixels: maxPixels()});
     let bytes: Uint8Array = input, outExt = ext, note = '';
     if (out.bytes) {
       const check = await this.engine.verifyJxl(input, ext, out.bytes, out.kept ?? 'lossy');
@@ -958,7 +959,7 @@ class ConvertModal extends Modal {
     const {contentEl} = this;
     if (!this.plugin.active || this.controller.signal.aborted) return;
     const {port, engine} = this.plugin;
-    const {look: mode, quality, exactScreenshots} = this.plugin.settings;
+    const {look: mode, quality, exactScreenshots, largestSide} = this.plugin.settings;
     const lossless = (quality ?? __OBSIDIAN_DEFAULTS__.fidelity.quality) >= 100;
     const all = this.files.map(f => ({path: f.path, size: f.stat.size, mtime: f.stat.mtime}));
     const {todo, done} = this.files.length > 1 ? pending(port, all, this.kind) : {todo: all, done: 0};
@@ -984,6 +985,8 @@ class ConvertModal extends Modal {
             : a.kind === 'gif' || a.kind === 'animation' ? KEEPS.gif
             : eff === 'photo' ? KEEPS[lossless ? 'png-photo-lossless' : 'png-photo']
             : KEEPS[lossless || exactScreenshots ? 'png-screenshot-lossless' : 'png-screenshot'];
+          const longest = Math.max(a.width, a.height);
+          if (largestSide > 0 && longest > largestSide && !(eff === 'screenshot' && exactScreenshots) && (a.kind === 'jpeg' || a.kind === 'heic' || a.kind === 'still')) guess *= (largestSide / longest) ** 2;
         } else if (this.kind === 'jpg') {
           const ok = await engine.canRestoreJpeg(await port.read(it.src.path)).catch(() => false);
           if (!this.plugin.active || this.controller.signal.aborted) return;
@@ -1095,6 +1098,9 @@ class JxlSettingTab extends PluginSettingTab {
               await this.plugin.saveSettings();
             }));
           }},
+        {name: 'Largest side', desc: 'Bigger pictures are scaled down to fit when converted. Smaller ones are never enlarged.',
+          aliases: ['resize', 'size', 'scale', 'width', 'height'],
+          control: {type: 'dropdown', key: 'largestSide', options: {'0': 'Original', '3840': '3840 px', '2560': '2560 px', '1920': '1920 px', '1280': '1280 px'}}},
         {name: 'Effort', aliases: ['fast', 'small'],
           render: setting => {
             setting.setName('Effort');
@@ -1186,13 +1192,14 @@ class JxlSettingTab extends PluginSettingTab {
     if (key === 'feedbackKind') return this.feedbackKind;
     if (key === 'feedbackText') return this.feedbackText;
     if (key === 'quality') return String(this.plugin.settings.quality ?? __OBSIDIAN_DEFAULTS__.fidelity.quality);
+    if (key === 'largestSide') return String(this.plugin.settings.largestSide ?? 0);
     return (this.plugin.settings as unknown as Record<string, unknown>)[key];
   }
 
   async setControlValue(key: string, value: unknown): Promise<void> {
     if (key === 'feedbackKind') { this.feedbackKind = String(value); return; }
     if (key === 'feedbackText') { this.feedbackText = String(value); return; }
-    (this.plugin.settings as unknown as Record<string, unknown>)[key] = key === 'quality' ? Number(value) : value;
+    (this.plugin.settings as unknown as Record<string, unknown>)[key] = key === 'quality' || key === 'largestSide' ? Number(value) : value;
     await this.plugin.saveSettings();
   }
 }

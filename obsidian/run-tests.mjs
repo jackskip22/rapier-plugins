@@ -3,7 +3,7 @@ import {codecDefines} from './build-config.mjs';
 import {spawnSync} from 'node:child_process';
 import {mkdir, realpath, rm, symlink} from 'node:fs/promises';
 import {resolve} from 'node:path';
-const entries = ['test/core.test.ts', 'test/batch.test.ts', 'test/live.test.ts', 'test/feedback.test.ts', 'test/heic.test.ts'];
+const entries = ['test/core.test.ts', 'test/batch.test.ts', 'test/live.test.ts', 'test/feedback.test.ts', 'test/heic.test.ts', 'test/resize.test.ts'];
 const codec = await realpath(resolve(process.env.JXL_PACKAGE || 'node_modules/jpegxl'));
 const libheif = await realpath(resolve('node_modules/libheif-js'));
 await mkdir('.test/node_modules', {recursive: true});

@@ -1,8 +1,8 @@
 import {encode as encodeAnimation} from 'jpegxl/animation';
-import {encode as encodeStill, type Effort as MaxEffort} from 'jpegxl/max';
+import {encode as encodeStill, variants, type Effort as MaxEffort} from 'jpegxl/max';
 import {restore} from 'jpegxl/jpeg';
 import {decode} from 'jpegxl/decode';
-import {header} from 'jpegxl/metadata';
+import {header, inspect} from 'jpegxl/metadata';
 import {EFFORT, STILL_EFFORT, effortOf} from '../../jxl/choices.mjs';
 import {classify, type Look} from './classify.js';
 import {ANIMATION_KEEP_BYTES, ANIMATION_KEEP_BYTES_MOBILE, MAX_PIXELS, maxPixelsFor} from './format.js';
@@ -14,8 +14,8 @@ export {ANIMATION_KEEP_BYTES, ANIMATION_KEEP_BYTES_MOBILE, MAX_PIXELS, maxPixels
 export type Mode = 'auto' | 'screenshot' | 'photo';
 declare const __OBSIDIAN_DEFAULTS__: {effort: number; fidelity: {quality: number}; animation: {effort: number}};
 const DEFAULTS = __OBSIDIAN_DEFAULTS__;
-export interface ConvertOptions {mode: Mode; quality?: number; effort?: number; maxPixels?: number; exactScreenshots?: boolean}
-export type Kept = 'jpeg-bytes' | 'pixels' | 'lossy';
+export interface ConvertOptions {mode: Mode; quality?: number; effort?: number; maxPixels?: number; exactScreenshots?: boolean; largestSide?: number}
+export type Kept = 'jpeg-bytes' | 'pixels' | 'lossy' | 'resized';
 export interface Converted {
   bytes: Uint8Array | null;
   kept?: Kept;
@@ -115,6 +115,21 @@ async function raster(bytes: Uint8Array, ext: string, fallback: BrowserRaster): 
 }
 
 const cap = (o: ConvertOptions) => Math.min(o.maxPixels ?? MAX_PIXELS, MAX_PIXELS);
+
+export function fitSide(width: number, height: number, side?: number): {width: number} | {height: number} | undefined {
+  if (!(side && side > 0) || Math.max(width, height) <= side) return undefined;
+  return width >= height ? {width: side} : {height: side};
+}
+async function shownSize(bytes: Uint8Array): Promise<{width: number; height: number}> {
+  const i = await inspect(bytes);
+  return i.orientation >= 5 ? {width: i.height, height: i.width} : {width: i.width, height: i.height};
+}
+async function shrink(input: unknown, size: {width: number} | {height: number}, exact: boolean, quality: number, effort: number, maxPixels: number, before: number): Promise<Converted> {
+  const [r] = await variants(input as never, {effort: Math.min(effort, 9) as MaxEffort, fidelity: exact ? 'exact' : {quality}, maxPixels, outputs: [size]} as never);
+  if (!r?.bytes) return {bytes: null, reason: r?.reason?.message ?? 'Not converted.'};
+  if (r.bytes.length >= before) return {bytes: null, reason: 'No smaller.'};
+  return {bytes: r.bytes, kept: 'resized'};
+}
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export async function convert(input: Uint8Array, ext: string, o: ConvertOptions, fallback: BrowserRaster = browserRaster, frames: AnimatedFrames = browserFrames): Promise<Converted> {
@@ -122,6 +137,13 @@ export async function convert(input: Uint8Array, ext: string, o: ConvertOptions,
   try {
     if (isJpeg(input)) {
       const effort = o.effort !== undefined ? effortOf(o.effort, STILL_EFFORT) : DEFAULTS.effort;
+      const shown = o.largestSide ? await shownSize(input) : null;
+      const size = shown && fitSide(shown.width, shown.height, o.largestSide);
+      if (size) {
+        const quality = o.quality ?? DEFAULTS.fidelity.quality;
+        const r = await shrink(new Blob([input as BlobPart], {type: 'image/jpeg'}), size, quality >= 100, quality, effort, cap(o), input.length);
+        return r.bytes ? {...r, look: 'photo'} : r;
+      }
       const r = await encodeStill(new Blob([input as BlobPart], {type: 'image/jpeg'}), {fidelity: 'exact', effort: effort as MaxEffort, maxPixels: cap(o)});
       if (!r.bytes || r.kept !== 'jpeg-bytes') return {bytes: null, reason: r.reason?.message ?? 'Not converted.'};
       if (r.bytes.length >= input.length) return {bytes: null, reason: 'No smaller.'};
@@ -159,6 +181,11 @@ export async function convert(input: Uint8Array, ext: string, o: ConvertOptions,
       const quality = o.quality ?? DEFAULTS.fidelity.quality;
       const effort = o.effort !== undefined ? effortOf(o.effort, STILL_EFFORT) : DEFAULTS.effort;
       const exact = quality >= 100 || (look === 'screenshot' && (Boolean(o.exactScreenshots) || Boolean(px.icc)));
+      const size = look === 'screenshot' && o.exactScreenshots ? undefined : fitSide(px.width, px.height, o.largestSide);
+      if (size) {
+        const r = await shrink(image, size, exact, quality, effort, cap(o), input.length);
+        return r.bytes ? {bytes: carryHeicMetadata(r.bytes, input), kept: 'resized', look} : r;
+      }
       const r = await encodeStill(image as never, {fidelity: exact ? 'exact' : {quality}, effort: effort as MaxEffort});
       if (!r.bytes) return {bytes: null, reason: r.reason?.message ?? 'Not converted.'};
       return {bytes: carryHeicMetadata(r.bytes, input), kept: r.kept, look};
@@ -172,6 +199,11 @@ export async function convert(input: Uint8Array, ext: string, o: ConvertOptions,
     const quality = o.quality ?? DEFAULTS.fidelity.quality;
     const effort = o.effort !== undefined ? effortOf(o.effort, STILL_EFFORT) : DEFAULTS.effort;
     const exact = quality >= 100 || (look === 'screenshot' && (Boolean(o.exactScreenshots) || Boolean(px.icc)));
+    const size = look === 'screenshot' && o.exactScreenshots ? undefined : fitSide(px.width, px.height, o.largestSide);
+    if (size) {
+      const r = await shrink(image, size, exact, quality, effort, cap(o), input.length);
+      return r.bytes ? {...r, look} : r;
+    }
     const r = await encodeStill(image as never, {fidelity: exact ? 'exact' : {quality}, effort: effort as MaxEffort});
     if (!r.bytes) return {bytes: null, reason: r.reason?.message ?? 'Not converted.'};
     if (r.bytes.length >= input.length) return {bytes: null, reason: 'No smaller.'};
@@ -218,7 +250,7 @@ export async function analyze(input: Uint8Array, ext: string, fallback: BrowserR
   if (hasActl(input) && !isApng(input)) return {look: 'screenshot', width: 0, height: 0, kind: 'separate-apng'};
   if (isLossyWebp(input)) return {look: 'photo', width: 0, height: 0, kind: 'lossy-webp'};
   if (isApng(input) || isAnimatedWebp(input)) return {look: 'screenshot', width: 0, height: 0, kind: 'animation'};
-  if (isJpeg(input)) return {look: 'photo', width: 0, height: 0, kind: 'jpeg'};
+  if (isJpeg(input)) return {look: 'photo', ...await shownSize(input).catch(() => ({width: 0, height: 0})), kind: 'jpeg'};
   if (isGif(input)) return {look: 'screenshot', width: 0, height: 0, kind: 'gif'};
   if (isHeic(input, '', 'x.' + ext)) return {look: 'photo', width: 0, height: 0, kind: 'heic'};
   const px = await raster(input, ext, fallback);
@@ -274,6 +306,14 @@ export async function verifyJxl(source: Uint8Array, ext: string, jxl: Uint8Array
   try {
     if (kept === 'jpeg-bytes') {
       return same(await toJpeg(jxl), source) ? {ok: true} : {ok: false, reason: 'The JPEG did not come back the same.'};
+    }
+    if (kept === 'resized') {
+      const src = isJpeg(source) || isPng(source) ? await shownSize(source)
+        : isHeic(source, '', 'x.' + ext) ? await decodeHeic(source) : await raster(source, ext, fallback);
+      const px = await pixelsOf(jxl);
+      const smaller = Math.max(px.width, px.height) < Math.max(src.width, src.height);
+      const shape = Math.abs(px.width * src.height - px.height * src.width) <= Math.max(src.width, src.height);
+      return smaller && shape ? {ok: true} : {ok: false, reason: 'The size did not read back.'};
     }
     if (isGif(source)) {
       const px = await pixelsOf(jxl);
