@@ -14,6 +14,7 @@ import {EFFORT, SLOW_WORDS, STILL_EFFORT} from '../jxl/choices.mjs';
 const here = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 let bundle;
+const workerAt = async (h, i = 0) => { for (let k = 0; k < 2000 && !h.state.workers.at(i)?.messages.length; k++) await new Promise(r => setTimeout(r, 1)); return h.state.workers.at(i); };
 before(async () => {
   const rootDir = await mkdtemp(join(tmpdir(), 'jxl-obsidian-lifecycle-'));
   const scratch = join(rootDir, 'repo/jxl-obsidian');
@@ -302,7 +303,7 @@ function host(imageDecoder, customDate) {
       throw new Error('Unexpected require: ' + name);
     },
     Date: state.Date ?? Date, Worker, Blob, File, TextDecoder, TextEncoder, Uint8Array, ArrayBuffer, Error, DOMException, AbortController, atob, btoa, crypto: globalThis.crypto,
-    ImageDecoder: state.imageDecoder, HTMLImageElement: Image, activeDocument, document: activeDocument, createImageBitmap: (...args) => state.probe(...args),
+    ImageDecoder: state.imageDecoder, HTMLImageElement: Image, activeDocument, document: activeDocument, createFragment: () => activeDocument.createDocumentFragment(), Response, DecompressionStream, createImageBitmap: (...args) => state.probe(...args),
     MutationObserver: class {
       constructor(callback) { this.callback = callback; state.observers.push(this); }
       observe(_target, options) { this.observing = true; this.options = options; } disconnect() { this.observing = false; }
@@ -356,7 +357,7 @@ test('failed worker construction releases its URL and abort listener', {timeout:
   h.state.constructorError = null;
   const retry = settled(h.engine.analyze(bytes(), 'png'));
   old.abort();
-  h.state.workers[0].reply('retried');
+  (await workerAt(h)).reply('retried');
   assert.deepEqual(await retry, {value: 'retried'});
   h.unload();
   clean(h);
@@ -370,7 +371,7 @@ test('failed posting cannot cancel another call when its old signal aborts', {ti
   h.state.postError = null;
   const retry = settled(h.engine.analyze(bytes(), 'png'));
   old.abort();
-  h.state.workers[0].reply('retried');
+  (await workerAt(h)).reply('retried');
   assert.deepEqual(await retry, {value: 'retried'});
   assert.equal(listeners(old), 0);
   assert.equal(h.state.workers.length, 1);
@@ -393,6 +394,7 @@ test('a picture shown and a picture converted never share a worker, and cancelli
   const h = host(), controller = new AbortController();
   const shown = settled(h.engine.display(bytes(), 100));
   const converting = settled(h.engine.convert(bytes(), 'png', {mode: 'auto'}, controller.signal));
+  await workerAt(h, 1);
   assert.equal(h.state.workers.length, 2);
   const [show, work] = h.state.workers;
   assert.deepEqual(show.messages.map(m => m.op), ['display']);
@@ -417,7 +419,7 @@ test('cancel preserves each caller error and the next worker can complete', {tim
   assert.equal((await peer).error?.message, 'Canceled');
   assert.equal(listeners(controller), 0);
   const retry = h.engine.toPng(bytes());
-  h.state.workers[1].reply('retried');
+  (await workerAt(h, -1)).reply('retried');
   assert.equal(await retry, 'retried');
   h.unload();
   clean(h);
@@ -428,14 +430,14 @@ test('a failed worker settles all jobs and its late error cannot stop its replac
   t.after(h.unload);
   const first = settled(h.engine.analyze(bytes(), 'png', controller.signal));
   const peer = settled(h.engine.toPng(bytes()));
-  const oldError = h.state.workers[0].onerror;
+  const oldError = (await workerAt(h)).onerror;
   oldError({message: 'worker failed'});
   assert.equal((await first).error?.message, 'worker failed');
   assert.equal((await peer).error?.message, 'worker failed');
   assert.equal(listeners(controller), 0);
   const retry = settled(h.engine.toPng(bytes()));
   oldError({message: 'late worker error'});
-  h.state.workers[1].reply('retried');
+  (await workerAt(h, 1)).reply('retried');
   assert.deepEqual(await retry, {value: 'retried'});
   h.unload();
   clean(h);
@@ -461,7 +463,7 @@ test('unload during a vault read cannot restart the engine or refill its cache',
 test('a completed worker reply cannot publish its URL after unload', async t => {
   const h = host(); t.after(h.unload);
   const result = settled(h.plugin.decodedUrl(file())); await turn();
-  h.state.workers[0].reply({png: bytes()});
+  (await workerAt(h)).reply({png: bytes()});
   h.unload();
   const done = await completes(result);
   assert.equal(h.state.created.length, 1, 'only the retired worker URL was created');
@@ -532,7 +534,7 @@ test('a file view closed during native probing stays empty', async t => {
   const h = host(), probe = deferred(); t.after(h.unload); h.state.probe = () => probe.promise; await h.plugin.onload();
   const contentEl = new h.Element(), view = h.state.views.get('jxl-picture')({contentEl});
   const loading = view.onLoadFile(file()); await view.onUnloadFile(); const dom = h.state.dom;
-  probe.resolve({close() {}}); await turn(); if (h.state.workers.length) h.state.workers[0].reply(false); await loading;
+  probe.resolve({close() {}}); (await workerAt(h)).reply(false); await loading;
   assert.equal(h.state.dom, dom); assert.equal(contentEl.children.length, 0);
 });
 
@@ -560,7 +562,7 @@ test('a deferred attachment path cannot start a vault write after unload', async
   h.state.attachmentPath = () => path.promise;
   const editor = {replaceRange() { h.state.editorWrites++; }};
   const importing = h.plugin.importAll([input], editor, {line: 0, ch: 0}, 'note.md'); await turn();
-  h.state.workers[0].reply({bytes: null, reason: 'No smaller.'}); await turn(); assert.equal(h.state.pathCalls, 1);
+  (await workerAt(h)).reply({bytes: null, reason: 'No smaller.'}); await turn(); assert.equal(h.state.pathCalls, 1);
   h.unload(); path.resolve('picture.png'); await completes(importing);
   assert.equal(h.state.writes, 0); assert.equal(h.state.editorWrites, 0); assert.equal(h.state.notices.length, 1);
 });
@@ -579,7 +581,7 @@ for (const closePlugin of [true, false]) test(`late modal analysis cannot redraw
 
 test('a live display publishes the same bytes, reuses its cache and releases both URLs on unload', async () => {
   const h = host(), picture = file(), png = bytes();
-  const reading = h.plugin.decodedUrl(picture); await turn(); h.state.workers[0].reply({png});
+  const reading = h.plugin.decodedUrl(picture); await turn(); (await workerAt(h)).reply({png});
   const url = await reading;
   assert.equal(await h.plugin.decodedUrl(picture), url); assert.equal(h.state.reads, 1);
   assert.deepEqual(new Uint8Array(await h.state.scripts[1].arrayBuffer()), png);
@@ -591,7 +593,7 @@ test('a live file view publishes its native URL after the bitmap is closed', asy
   h.state.probe = async () => ({close() { closed++; }}); await h.plugin.onload();
   const contentEl = new h.Element(), view = h.state.views.get('jxl-picture')({contentEl});
   const loading = view.onLoadFile(file());
-  await turn(); h.state.workers[0].reply(false); await loading;
+  await turn(); (await workerAt(h)).reply(false); await loading;
   assert.equal(closed, 1); assert.equal(contentEl.children[0].src, 'vault:picture.jxl');
   assert.equal(h.state.workers.length, 1);
 });
@@ -614,7 +616,7 @@ test('an animation plays its first loop as its frames arrive, then the whole ani
   h.state.probe = async () => { throw new Error('no native JPEG XL'); }; await h.plugin.onload();
   const contentEl = new h.Element(), view = h.state.views.get('jxl-picture')({contentEl});
   const loading = view.onLoadFile(file());
-  await turn(); const worker = h.state.workers[0], call = worker.messages[0];
+  const worker = await workerAt(h), call = worker.messages[0];
   const part = (index, loops = 0) => worker.onmessage({data: {id: call.id, part: {index, delayMs: 30, png: bytes(), width: 1, height: 1, loops}}});
   part(0); await new Promise(r => setTimeout(r, 10));
   const img = contentEl.children[0];
@@ -632,7 +634,7 @@ test('an animation that plays once waits for the whole animation', async t => {
   h.state.probe = async () => { throw new Error('no native JPEG XL'); }; await h.plugin.onload();
   const contentEl = new h.Element(), view = h.state.views.get('jxl-picture')({contentEl});
   const loading = view.onLoadFile(file());
-  await turn(); const worker = h.state.workers[0], call = worker.messages[0];
+  const worker = await workerAt(h), call = worker.messages[0];
   worker.onmessage({data: {id: call.id, part: {index: 0, delayMs: 30, png: bytes(), width: 1, height: 1, loops: 1}}});
   await new Promise(r => setTimeout(r, 10));
   const img = contentEl.children[0];
@@ -647,8 +649,8 @@ test('a live file view plays an animation with the package decoder', async t => 
   h.state.probe = async () => ({close() {}}); await h.plugin.onload();
   const contentEl = new h.Element(), view = h.state.views.get('jxl-picture')({contentEl});
   const loading = view.onLoadFile(file());
-  await turn(); h.state.workers[0].reply(true);
-  await turn(); h.state.workers[0].reply({png: bytes(), animated: true});
+  await turn(); (await workerAt(h)).reply(true);
+  await turn(); (await workerAt(h)).reply({png: bytes(), animated: true});
   await loading;
   assert.match(contentEl.children[0].src, /^blob:/);
 });
@@ -658,9 +660,9 @@ for (const stage of ['convert', 'verify']) test(`a completed import reply cannot
   const editor = {replaceRange() { h.state.editorWrites++; }};
   const importing = h.plugin.importAll([input], editor, {line: 0, ch: 0}, 'note.md'); await turn();
   if (stage === 'verify') {
-    h.state.workers[0].reply({bytes: bytes(), kept: 'pixels'}); await turn();
-    h.state.workers[0].reply({ok: true});
-  } else h.state.workers[0].reply({bytes: null, reason: 'No smaller.'});
+    (await workerAt(h)).reply({bytes: bytes(), kept: 'pixels'}); await turn();
+    (await workerAt(h)).reply({ok: true});
+  } else (await workerAt(h)).reply({bytes: null, reason: 'No smaller.'});
   h.unload(); await completes(importing);
   assert.equal(h.state.pathCalls, 0); assert.equal(h.state.writes, 0); assert.equal(h.state.editorWrites, 0);
   assert.equal(h.state.notices.length, 1); assert.equal(h.state.notices[0].hidden, true); clean(h);
@@ -705,7 +707,7 @@ test('Live preview embeds use a CodeMirror 6 editor extension with external @cod
   assert.equal(decos.items[3].value.spec.widget.toDOM().tag, 'div');
   const dom1 = decos.items[0].value.spec.widget.toDOM();
   await turn();
-  h.state.workers[0].reply({png: bytes(), animated: false, frames: 1, width: 300, height: 200});
+  (await workerAt(h)).reply({png: bytes(), animated: false, frames: 1, width: 300, height: 200});
   await turn();
   assert.equal(dom1.querySelector('img').getAttribute('width'), '300');
   const edited = stateField.config.update(decos, {state: mkState(docText, true, 10), docChanged: false, selectionSet: true});
@@ -749,8 +751,8 @@ test('Closed-note vault with Remove originals on rewrites every wiki and Markdow
   ]);
   const waitW = async () => { for (let i = 0; i < 100 && (!h.state.workers[0] || !h.state.workers[0].messages.length); i++) await new Promise(r => setTimeout(r, 5)); };
   for (let i = 0; i < 2; i++) {
-    await waitW(); h.state.workers[0].reply({bytes: new Uint8Array([0xff, 0x0a, 10 + i]), kept: 'pixels'});
-    await waitW(); h.state.workers[0].reply({ok: true});
+    await waitW(); (await workerAt(h)).reply({bytes: new Uint8Array([0xff, 0x0a, 10 + i]), kept: 'pixels'});
+    await waitW(); (await workerAt(h)).reply({ok: true});
   }
   for (let i = 0; i < 100 && h.plugin.running; i++) await new Promise(r => setTimeout(r, 5));
 
@@ -768,8 +770,8 @@ test('Closed-note vault with Remove originals on rewrites every wiki and Markdow
   h.state.putVaultFile('Boards/map.canvas', JSON.stringify({nodes: [{id: '1', type: 'file', file: 'pics/guarded.png'}]}));
   h.state.putVaultFile('Notes/guarded-note.md', 'See ![[guarded.png|200]]');
   h.plugin.startRun('jxl', [{src: {path: srcGuarded.path, size: srcGuarded.stat.size, mtime: srcGuarded.stat.mtime}, dest: 'pics/guarded.jxl'}]);
-  await waitW(); h.state.workers[0].reply({bytes: new Uint8Array([0xff, 0x0a, 99]), kept: 'pixels'});
-  await waitW(); h.state.workers[0].reply({ok: true});
+  await waitW(); (await workerAt(h)).reply({bytes: new Uint8Array([0xff, 0x0a, 99]), kept: 'pixels'});
+  await waitW(); (await workerAt(h)).reply({ok: true});
   for (let i = 0; i < 100 && h.plugin.running; i++) await new Promise(r => setTimeout(r, 5));
   assert.equal(h.state.vaultText.get('Notes/guarded-note.md'), 'See ![[guarded.jxl|200]]');
   assert.ok(h.state.vaultFiles.has('pics/guarded.png'));
@@ -1057,20 +1059,20 @@ test('chosen effort reaches the engine for pasted still, batch conversion, and v
   const editor = {replaceRange() {}};
   const imp = h.plugin.importAll([pasted], editor, {line: 0, ch: 0}, 'note.md');
   await turn();
-  const pasteCall = h.state.workers[0].messages[0];
+  const pasteCall = (await workerAt(h)).messages[0];
   assert.equal(pasteCall.op, 'convert');
   assert.equal(pasteCall.args[2].effort, STILL_EFFORT.slow);
-  h.state.workers[0].reply({bytes: null, reason: 'No smaller.'});
+  (await workerAt(h)).reply({bytes: null, reason: 'No smaller.'});
   await completes(imp);
 
   const pic = h.state.putVaultFile('pics/a.png', new Uint8Array([137, 80, 78, 71, 1, 2, 3]));
   h.plugin.startRun('jxl', [{src: {path: pic.path, size: pic.stat.size, mtime: pic.stat.mtime}, dest: 'pics/a.jxl'}]);
   const waitMsg = async () => { for (let i = 0; i < 100 && !h.state.workers[0]?.messages.length; i++) await new Promise(r => setTimeout(r, 5)); };
   await waitMsg();
-  const batchCall = h.state.workers[0].messages[0];
+  const batchCall = (await workerAt(h)).messages[0];
   assert.equal(batchCall.op, 'convert');
   assert.equal(batchCall.args[2].effort, STILL_EFFORT.slow);
-  h.state.workers[0].reply({bytes: null, reason: 'No smaller.'});
+  (await workerAt(h)).reply({bytes: null, reason: 'No smaller.'});
   for (let i = 0; i < 100 && h.plugin.running; i++) await new Promise(r => setTimeout(r, 5));
 
   h.ctx._rapierMediabunnyPart = {
@@ -1082,10 +1084,10 @@ test('chosen effort reaches the engine for pasted still, batch conversion, and v
     const job = h.plugin.videoJob('clip.mp4', choice);
     const running = job.transform(new Uint8Array([0, 0, 0, 24]), 'mp4');
     await waitMsg();
-    const vidCall = h.state.workers[0].messages[0];
+    const vidCall = (await workerAt(h)).messages[0];
     assert.equal(vidCall.op, 'encodeVideo');
     assert.equal(vidCall.args[1].effort, expected);
-    h.state.workers[0].reply({bytes: bytes(), kept: 'lossy'});
+    (await workerAt(h)).reply({bytes: bytes(), kept: 'lossy'});
     await completes(running);
   }
 });
@@ -1246,7 +1248,7 @@ test('concurrent embeds share one in-flight decode, reserve header dimensions be
   const c2 = new h.Element(), i2 = c2.createEl('img'); i2.parentNode = c2;
   h.plugin.mountEmbedImage(pic, c1, i1, () => true);
   h.plugin.mountEmbedImage(pic, c2, i2, () => true);
-  for (let k = 0; k < 20 && (h.state.workers[0]?.messages.length ?? 0) === 0; k++) await turn();
+  await workerAt(h);
 
   assert.equal(h.state.reads, 1);
   assert.equal(h.state.workers[0].messages.length, 1);
@@ -1254,7 +1256,7 @@ test('concurrent embeds share one in-flight decode, reserve header dimensions be
   assert.ok(i1.styleProps.has('--jxl-ratio'));
   assert.ok(i2.styleProps.has('--jxl-ratio'));
 
-  h.state.workers[0].reply({png: bytes(), width: 248, height: 248, frames: 1, animated: false});
+  (await workerAt(h)).reply({png: bytes(), width: 248, height: 248, frames: 1, animated: false});
   for (let k = 0; k < 50 && !i1.src; k++) await new Promise(r => setTimeout(r, 5));
   assert.match(i1.src, /^blob:/);
   assert.equal(i1.src, i2.src);

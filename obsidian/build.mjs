@@ -1,5 +1,5 @@
 import {build} from 'esbuild';
-import {codecDefines, workerOptions} from './build-config.mjs';
+import {codecDefines, workerDefine, workerOptions} from './build-config.mjs';
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 
@@ -12,6 +12,8 @@ const worker = await build({...common, entryPoints: ['src/worker.ts'], format: '
 const workerSource = worker.outputFiles[0].text;
 await build({
   ...common, entryPoints: ['src/main.ts'], outfile: 'main.js', format: 'cjs', platform: 'browser', external: ['obsidian', '@codemirror/state', '@codemirror/view', '@codemirror/language'],
-  define: {...codecDefines, __WORKER_SOURCE__: JSON.stringify(workerSource)},
+  define: {...codecDefines, ...workerDefine(workerSource)},
 });
-console.log('worker', (workerSource.length / 1024).toFixed(0), 'KB; main.js', (readFileSync('main.js').length / 1024).toFixed(0), 'KB');
+const size = readFileSync('main.js').length;
+console.log('worker', (workerSource.length / 1024).toFixed(0), 'KB; main.js', (size / 1024).toFixed(0), 'KB');
+if (size >= 5e6) console.warn('main.js is over 5 MB: Obsidian Sync Standard will not sync it.');

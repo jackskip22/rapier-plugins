@@ -1,22 +1,58 @@
 import type {Check, ConvertOptions, Converted, Kept, Part, VideoAnimationInput} from './engine.js';
 import type {Look} from './classify.js';
 
-declare const __WORKER_SOURCE__: string;
+declare const __WORKER_SOURCE_Z__: string;
+
+function unfold(b: Uint8Array): Uint8Array {
+  let i = 0;
+  const varint = () => { let x = 0, scale = 1, c: number; do { c = b[i++]; x += (c & 127) * scale; scale *= 128; } while (c > 127); return x; };
+  const out = new Uint8Array(varint());
+  for (let o = 0; ;) {
+    const lit = varint();
+    out.set(b.subarray(i, i + lit), o);
+    i += lit; o += lit;
+    if (o >= out.length) return out;
+    const distance = varint(), length = varint();
+    out.copyWithin(o, o - distance, o - distance + length);
+    o += length;
+  }
+}
+
+let code: Promise<Blob> | undefined;
+export function workerCode(): Promise<Blob> {
+  if (code) return code;
+  const text = atob(__WORKER_SOURCE_Z__), packed = new Uint8Array(text.length);
+  for (let i = 0; i < text.length; i++) packed[i] = text.charCodeAt(i);
+  code = new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate-raw')))
+    .arrayBuffer().then(b => new Blob([unfold(new Uint8Array(b)) as BlobPart], {type: 'text/javascript'}));
+  return code;
+}
 
 type Reply = {id: number; ok: true; result: unknown} | {id: number; ok: false; error: string} | {id: number; part: unknown};
 type Pending = {resolve: (v: unknown) => void; reject: (e: Error) => void; part?: (v: unknown) => unknown};
 
 class Lane {
   private worker: Worker | null = null;
+  private starting: Promise<Worker> | null = null;
   private url: string | null = null;
   private next = 1;
   private pending = new Map<number, Pending>();
 
   constructor(private readonly lifetime: AbortSignal) {}
 
-  private start(): Worker {
-    if (this.worker) return this.worker;
-    const url = URL.createObjectURL(new Blob([__WORKER_SOURCE__], {type: 'text/javascript'}));
+  private start(): Promise<Worker> {
+    if (this.starting) return this.starting;
+    const starting: Promise<Worker> = workerCode().then(code => {
+      if (this.starting !== starting) throw new Error('The converter stopped.');
+      return this.open(code);
+    });
+    this.starting = starting;
+    starting.catch(() => { if (this.starting === starting) this.starting = null; });
+    return starting;
+  }
+
+  private open(code: Blob): Worker {
+    const url = URL.createObjectURL(code);
     let w: Worker;
     try { w = new Worker(url); }
     catch (e) { URL.revokeObjectURL(url); throw e; }
@@ -48,6 +84,7 @@ class Lane {
       this.worker.terminate();
     }
     this.worker = null;
+    this.starting = null;
     if (this.url) URL.revokeObjectURL(this.url);
     this.url = null;
     for (const p of this.pending.values()) p.reject(error);
@@ -74,12 +111,11 @@ class Lane {
         resolve: v => { signal?.removeEventListener('abort', onAbort); resolve(v as T); },
         reject: e => { signal?.removeEventListener('abort', onAbort); reject(e instanceof Error ? e : new Error(String(e))); },
       });
-      try { this.start().postMessage({id, op, args}, transfer); }
-      catch (e) {
+      this.start().then(w => { if (this.pending.has(id)) w.postMessage({id, op, args}, transfer); }).catch((e: unknown) => {
         const p = this.pending.get(id);
         this.pending.delete(id);
         p?.reject(e instanceof Error ? e : new Error(String(e)));
-      }
+      });
     });
   }
 }

@@ -106,7 +106,7 @@ async function convertOne(port: BatchPort, job: Job, item: Planned, signal?: Abo
   if (job.removeOriginals && linked.ok && others.length === 0 && unchanged(before, port.stat(src.path))) {
     const again = await port.read(src.path).catch(() => null);
     if (again && await sha256(again) === srcSha) {
-      try { await port.trash(src.path); removed = true; } catch {   }
+      try { await port.trash(src.path); removed = true; } catch { removed = false; }
     }
   }
   return {status: 'done', src: src.path, dest, before: src.size, after: out.bytes.length, removed, notes: linked.touched, kept: out.kept, srcSha, destSha};

@@ -831,7 +831,7 @@ export default class JxlPlugin extends Plugin {
     let text: HTMLElement;
     let bar: HTMLProgressElement;
     try {
-      const box = activeDocument.createDocumentFragment();
+      const box = createFragment();
       const wrap = box.createDiv({cls: 'jxl-progress-notice'});
       const top = wrap.createDiv({cls: 'jxl-progress-top'});
       text = top.createSpan({text: `Converting 1 of ${planned.length}`});
