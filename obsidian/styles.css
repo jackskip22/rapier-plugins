@@ -1,0 +1,220 @@
+.jxl-view { display: flex; align-items: center; justify-content: center; overflow: auto; }
+.jxl-view-image { max-width: 100%; max-height: 100%; object-fit: contain; }
+.jxl-embed img:not([src]), img[data-jxl-decoding] { opacity: 0; }
+img.jxl-sizing:not([height]) { aspect-ratio: var(--jxl-ratio); height: auto; }
+img.jxl-sizing:not([width]):not([height]) { width: min(100%, var(--jxl-w)); }
+.jxl-error { color: var(--text-error); overflow-wrap: break-word; }
+.jxl-view .jxl-error { padding: var(--size-4-4); text-align: center; }
+.jxl-checking { color: var(--text-muted); padding: var(--size-4-4) 0; }
+.jxl-summary { display: grid; gap: var(--size-2-2); padding: var(--size-4-2) 0 var(--size-4-4); }
+.jxl-summary-sizes { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--size-4-2); font-size: var(--h2-size); font-weight: var(--font-semibold); line-height: 1.2; }
+.jxl-summary-arrow { color: var(--text-faint); font-weight: var(--font-normal); }
+.jxl-summary-after { color: var(--text-accent); }
+.jxl-summary-caption { color: var(--text-muted); font-size: var(--font-ui-small); }
+.jxl-list { max-height: 40vh; overflow-y: auto; margin-bottom: var(--size-4-3); border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); }
+.jxl-row { display: flex; align-items: center; gap: var(--size-4-2); padding: var(--size-4-2) var(--size-4-3); font-size: var(--font-ui-small); }
+.jxl-row + .jxl-row { border-top: 1px solid var(--background-modifier-border); }
+.jxl-row-icon { display: flex; flex-shrink: 0; color: var(--text-faint); }
+.jxl-row-icon svg { width: var(--icon-s); height: var(--icon-s); }
+.jxl-row-name { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.jxl-row-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jxl-row-folder { color: var(--text-faint); font-size: var(--font-ui-smaller); }
+.jxl-row-size { color: var(--text-muted); white-space: nowrap; }
+.jxl-row-more { color: var(--text-muted); justify-content: center; }
+.jxl-note { margin-bottom: var(--size-4-2); }
+.jxl-note + .modal-button-container { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--size-4-2); }
+.jxl-progress-notice { display: grid; gap: var(--size-4-2); min-width: 220px; }
+.jxl-progress-top { display: flex; align-items: center; justify-content: space-between; gap: var(--size-4-3); }
+.jxl-progress { width: 100%; height: 4px; accent-color: var(--interactive-accent); }
+.jxl-cancel { margin-left: auto; }
+.jxl-feedback-text { display: block; font-family: var(--font-interface); box-sizing: border-box; width: min(360px, 100%); min-width: 260px; margin-bottom: 0; resize: vertical; }
+body.is-phone .jxl-feedback-text { width: 100%; min-width: 0; }
+
+.setting-group .setting-item.jxl-sub-setting:not(.setting-item-heading) {
+  padding-inline-start: calc(var(--setting-items-padding-x, var(--setting-items-padding, var(--size-4-4))) + var(--size-4-6));
+  padding-top: 0;
+  border-top: none;
+}
+
+.setting-group .setting-item.jxl-sub-setting::before,
+.setting-group .setting-item:has(+ .jxl-sub-setting)::after {
+  display: none;
+}
+
+.setting-group .setting-item:has(+ .jxl-sub-setting) {
+  border-bottom: none;
+}
+
+.setting-group .setting-item:has(+ .setting-item + .jxl-formats-setting) {
+  border-bottom: none;
+}
+
+.setting-group .setting-item:has(+ .jxl-formats-setting) {
+  border-top: none;
+}
+
+.setting-group .setting-item:has(+ .jxl-formats-setting)::before {
+  display: none;
+}
+
+.setting-group .setting-item.jxl-formats-setting:not(.setting-item-heading) {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--size-4-2);
+  padding-bottom: var(--size-4-3);
+}
+
+.jxl-formats-setting .setting-item-description:empty {
+  display: none;
+}
+
+.jxl-formats-setting .setting-item-control {
+  justify-content: flex-start;
+  width: 100%;
+}
+
+.jxl-format-groups {
+  display: grid;
+  gap: var(--size-4-2);
+  width: 100%;
+}
+
+.jxl-format-group {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  flex-wrap: wrap;
+}
+
+.jxl-format-group-label {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-medium, var(--font-normal));
+  min-width: 52px;
+}
+
+.jxl-format-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+  flex: 1 1 220px;
+}
+
+.jxl-format-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 44px;
+  min-width: 54px;
+  padding: 0 var(--size-4-3);
+  border-radius: var(--radius-s);
+  border: 1px solid var(--background-modifier-border);
+  background: var(--interactive-normal);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-normal);
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+.jxl-format-badge:hover {
+  background: var(--interactive-hover);
+  color: var(--text-normal);
+}
+
+.jxl-format-badge.is-active {
+  background: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+  font-weight: var(--font-semibold);
+}
+
+.jxl-format-badge.is-active:hover {
+  background: var(--interactive-accent-hover, var(--interactive-accent));
+  color: var(--text-on-accent);
+}
+
+.jxl-formats-setting.is-quiet .setting-item-name,
+.jxl-formats-setting.is-quiet .jxl-format-group-label {
+  color: var(--text-faint);
+}
+
+.jxl-formats-setting.is-quiet .jxl-format-badge {
+  background: transparent;
+  border-color: var(--background-modifier-border);
+  color: var(--text-faint);
+}
+
+.jxl-formats-setting.is-quiet .jxl-format-badge.is-active {
+  background: var(--interactive-normal);
+  border-color: var(--text-faint);
+  color: var(--text-muted);
+}
+
+body.is-phone .jxl-format-group {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--size-2-2);
+}
+
+body.is-phone .jxl-format-badges {
+  flex: 0 0 auto;
+  width: 100%;
+}
+
+.setting-group .setting-item.jxl-sub-setting.jxl-effort-note:not(.setting-item-heading) {
+  padding-inline-start: var(--setting-items-padding-x, var(--setting-items-padding, var(--size-4-4)));
+}
+.jxl-effort-note .setting-item-name:empty { display: none; }
+
+.jxl-effort .setting-item-control {
+  gap: var(--size-4-2);
+}
+.jxl-effort-end {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  white-space: nowrap;
+}
+.jxl-effort-slider {
+  --jxl-effort-fill: var(--interactive-accent);
+  accent-color: var(--jxl-effort-fill);
+}
+.jxl-effort--long .jxl-effort-slider {
+  --jxl-effort-fill: var(--color-orange);
+  --interactive-accent: var(--color-orange);
+}
+.jxl-effort--slow .jxl-effort-slider {
+  --jxl-effort-fill: var(--color-red);
+  --interactive-accent: var(--color-red);
+}
+.jxl-effort-slider::-webkit-slider-runnable-track {
+  height: var(--slider-track-height, 4px);
+  border-radius: var(--slider-track-height, 4px);
+  background: linear-gradient(
+    to right,
+    var(--jxl-effort-fill) 0 var(--jxl-effort-pct, 66.67%),
+    var(--slider-track-background, var(--background-modifier-border)) var(--jxl-effort-pct, 66.67%) var(--jxl-effort-long, 77.78%),
+    var(--color-orange) var(--jxl-effort-long, 77.78%) var(--jxl-effort-slow, 88.89%),
+    var(--color-red) var(--jxl-effort-slow, 88.89%) 100%
+  );
+}
+
+body.is-phone .jxl-effort .setting-item-control {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+body.is-phone .jxl-effort-slider {
+  min-width: 0;
+  flex: 1 1 120px;
+}
+
+body.is-phone .mod-settings .setting-item-control :is(select.dropdown, textarea, input[type="text"]) {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.jxl-effort-note .setting-item-description a {
+  color: inherit;
+  text-decoration: underline;
+}
