@@ -1,0 +1,10 @@
+plugins/
+parts/
+embed/
+math/
+flowchart/
+pdf/
+pdfjs-dist-
+docx/
+runtime/
+assets/
