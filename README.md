@@ -23,7 +23,7 @@ Settings, Community plugins, Browse, search for "JPEG XL", Install, Enable.
 - Everything runs on your device. No network, no telemetry. No file leaves your vault. Feedback in the plugin's settings opens your own browser only when you press Report.
 - A converted vault opens on another device only where this plugin is installed.
 
-Open settings to choose your conversion settings including optional downsizing: **Largest side** scales bigger images down when they are converted.
+Open settings to choose your conversion settings including optional downsizing: **Largest side** scales bigger images down when they are converted. You can also convert new files in the vault automatically, pick which formats convert, name pasted pictures after the note and set quality and effort.
 
 ## What it saves
 
@@ -47,7 +47,7 @@ JPEG XL is supported by Chrome, Firefox and Safari, and Apple devices open it na
 
 ## Commands
 
-Convert this picture · Convert this video · Convert all pictures in this note · Convert all pictures in the vault · Convert this picture back to PNG · Restore the original JPEG · Undo the last conversion
+Convert this picture · Convert this video · Convert all pictures in this note · Convert all pictures in the vault · Convert this picture back to PNG · Restore the original JPEG · Cancel the conversion · Undo the last conversion
 
 Made with [rapier-jxl](https://github.com/jackskip22/rapier-jxl), which is MIT licensed. The plugin is AGPL-3.0-only: [obsidian/LICENSE](obsidian/LICENSE).
 
