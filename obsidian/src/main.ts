@@ -565,9 +565,24 @@ export default class JxlPlugin extends Plugin {
       this.hydrate(view.contentDOM, sourcePath, view.state.doc.toString());
     };
     const syncPreview = ViewPlugin.fromClass(class {
-      constructor(view: EditorView) { sync(view); }
+      private frame = 0;
+      private readonly observer: MutationObserver;
+      constructor(private readonly view: EditorView) {
+        sync(view);
+        this.observer = new MutationObserver(changes => {
+          const embeds = changes.some(c => [...c.addedNodes].some(n => n.nodeType === 1 && ((n as Element).matches('.internal-embed') || !!(n as Element).querySelector('.internal-embed'))));
+          if (!embeds || this.frame) return;
+          const win = view.contentDOM.win;
+          this.frame = win.requestAnimationFrame(() => { this.frame = 0; sync(view); });
+        });
+        this.observer.observe(view.contentDOM, {childList: true, subtree: true});
+      }
       update(u: ViewUpdate) {
         if (u.docChanged || u.viewportChanged || u.selectionSet) sync(u.view);
+      }
+      destroy() {
+        this.observer.disconnect();
+        if (this.frame) this.view.contentDOM.win.cancelAnimationFrame(this.frame);
       }
     });
     return [field, syncPreview];

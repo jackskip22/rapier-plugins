@@ -1,6 +1,6 @@
 {
   "name": "obsidian-jpeg-xl",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "description": "View JPEG XL pictures and convert PNG, JPEG, WebP and GIF files to smaller JPEG XL files.",
   "license": "AGPL-3.0-only",
   "private": true,
@@ -11,7 +11,7 @@
     "lint": "eslint src"
   },
   "dependencies": {
-    "jpegxl": "9.0.0",
+    "jpegxl": "9.1.0",
     "libheif-js": "1.23.7"
   },
   "devDependencies": {

@@ -1818,3 +1818,41 @@ test('a new vault file converts once: ignores startup files before layoutReady, 
   assert.ok(h.state.vaultFiles.has('Attachments/burst-c.png'));
   assert.equal(h.state.vaultFiles.has('Attachments/burst-c.jxl'), false);
 });
+
+test('an embed Obsidian draws after the live preview update, as on the cursor line, is still turned into a picture', async t => {
+  const h = host(); t.after(h.unload);
+  h.state.putVaultFile('Attachments/diagram.jxl', new Uint8Array([0xff, 0x0a, 1, 2]));
+  h.state.putVaultFile('Notes/Walk.md', '![[diagram.jxl]]');
+  await h.plugin.onload();
+  const flat = x => Array.isArray(x) ? x.flatMap(flat) : x?.kind === 'Prec.highest' ? flat(x.ext) : [x];
+  const viewPlugin = flat(h.state.editorExtensions[0]).find(e => e?.kind === 'ViewPlugin');
+  assert.ok(viewPlugin);
+  const frames = [], canceled = [];
+  const contentDOM = new h.Element();
+  contentDOM.embeds = [];
+  contentDOM.win = {requestAnimationFrame: f => { frames.push(f); return frames.length; }, cancelAnimationFrame: id => canceled.push(id)};
+  const view = {
+    contentDOM,
+    state: {doc: {toString: () => '![[diagram.jxl]]'}, field: f => f === h.state.cm.editorLivePreviewField ? true : f === h.state.cm.editorInfoField ? {file: {path: 'Notes/Walk.md'}} : undefined},
+  };
+  const before = h.state.observers.length;
+  const instance = new viewPlugin.cls(view);
+  const observer = h.state.observers[before];
+  assert.ok(observer.observing);
+  assert.deepEqual({...observer.options}, {childList: true, subtree: true});
+  const embed = new h.Element(); embed.attrs.set('src', 'diagram.jxl'); embed.matches = s => s === '.internal-embed'; embed.querySelector = () => null; embed.nodeType = 1;
+  contentDOM.embeds = [embed];
+  assert.equal(embed.dataset?.jxl, undefined);
+  observer.callback([{addedNodes: [embed]}]);
+  observer.callback([{addedNodes: [embed]}]);
+  assert.equal(frames.length, 1, 'one look per frame');
+  frames[0]();
+  assert.equal(embed.dataset.jxl, '1', 'the embed became a picture');
+  const other = new h.Element(); other.matches = () => false; other.querySelector = () => null; other.nodeType = 1;
+  observer.callback([{addedNodes: [other]}]);
+  assert.equal(frames.length, 1, 'nodes that hold no embed cause no look');
+  observer.callback([{addedNodes: [embed]}]);
+  instance.destroy();
+  assert.equal(observer.observing, false);
+  assert.equal(canceled.length, 1);
+});
