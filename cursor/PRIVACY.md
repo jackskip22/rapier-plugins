@@ -1,19 +1,21 @@
 # Privacy and terms
 
-Free and open source. Works offline. No account, no ads and no tracking. Your files stay on your device until you save, share, back up or sync them. Sync writes your files to the storage you choose. Delete forever removes notes and their history.
+Rapier runs completely offline on your device. It is free and open source, with no ads or tracking. Rapier does not want your data and cannot store it for you - it runs efficiently on Cloudflare's global edge network to serve many users for free. The only exception is for signing links using the Apple sign-in option, which works by using the free iCloud database storage Apple gives to developers. For Apple users, signing documents are stored encrypted for up to 7 days, whereas the Microsoft OneDrive and Cloudflare options do not because those services allow you to share from your own storage. For all signing links, signatures are stored encrypted for up to 7 days and are not readable by Rapier or your chosen storage provider.
 
-Feedback you send is recorded to improve Rapier, so leave out anything sensitive. The Android app has no Internet permission and records audio only when you press Record. On iPhone and iPad, Settings, Privacy & Security, App Privacy Report lists every connection an app makes.
+Rapier recommends using the easy Cloudflare sign-in options to take real control of your data, which gives you up to 15 GB storage for free.
 
-Rapier never stores your documents and doesn't want them. When your AI assistant joins you through mcp.rapier.website, the door only passes your work between you and keeps nothing, so save your own files. An export link works while the document is open. Documents kept before 16 December 2026 are deleted on the date first promised. Your assistant's host handles the conversation under its own policy.
+When you use Rapier to work with an agent through mcp.rapier.website or the ChatGPT plugin, your documents still stay on your device. If your agent signs in, it keeps the document's name and the local file system path of your own copy for 30 days so that your agent cannot lose your work.
 
-Essential cookies keep connected apps approved for up to 90 days and paired editors for up to 24 hours. Revoke a connected app at Connected apps.
+Feedback you send through the anonymous feedback tool is kept to improve Rapier. Purchases go through the app stores or Stripe.
 
-A signing link stores only the locked signature on rapier.website for the chosen time, and nobody, Rapier included, can read it. Purchases and plugin downloads go through Google Play, the App Store, the Microsoft Store or Stripe under their own terms. Cloudflare serves the site and the door.
+Connected apps stay approved for up to 90 days. Disconnect them at Connected apps.
 
 ## terms
 
-Rapier is free software. The editor is AGPL-3.0-only. The Markdown standard and embed helper are MIT. Provided as is, without warranty where law allows. Keep your own copies. The door may change or close.
+Free and open source. The editor is AGPL-3.0-only.
 
-Jack Skipworth · hello@rapier.website · effective 16 December 2026
+Provided as is. Keep your own copies.
+
+Jack Skipworth · hello@rapier.website · effective 18 December 2026
 
 The same words are the page's own privacy sheet, at [mcp.rapier.website/privacy.html](https://mcp.rapier.website/privacy.html).
