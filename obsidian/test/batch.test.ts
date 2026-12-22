@@ -424,7 +424,7 @@ test('mid-batch stop while verify is in flight removes the unverified .jxl file 
   assert.equal(v.notes.get('n.md'), 'one ![[a.jxl|300]] two ![x](pics/a.jxl) three ![[b.jxl]]');
 });
 
-test('HEIC and HEIF batch conversion verifies, updates links, keeps file dates, and Remove originals trashes originals', async () => {
+test('HEIC and HEIF batch conversion verifies, updates links, keeps file dates, and Remove originals leaves the originals, which only libheif has read', async () => {
   const v = new FakeVault();
   v.add('pics/IMG_4201.heic', fx('iphone-portrait.heic'), 1720981329000, 1720981000000);
   v.add('pics/gallery.heif', fx('multi-pitm.heic'), 1741000000000, 1740999000000);
@@ -439,9 +439,10 @@ test('HEIC and HEIF batch conversion verifies, updates links, keeps file dates, 
   assert.equal(v.stat('pics/IMG_4201.jxl')?.ctime, 1720981000000);
   assert.equal(v.stat('pics/gallery.jxl')?.mtime, 1741000000000);
   assert.equal(v.stat('pics/gallery.jxl')?.ctime, 1740999000000);
-  assert.equal(v.exists('pics/IMG_4201.heic'), false);
-  assert.equal(v.exists('pics/gallery.heif'), false);
-  assert.deepEqual([...v.trashed].sort(), ['pics/IMG_4201.heic', 'pics/gallery.heif']);
+  assert.deepEqual(res.map(r => (r as {removed: boolean}).removed), [false, false]);
+  assert.equal(v.exists('pics/IMG_4201.heic'), true);
+  assert.equal(v.exists('pics/gallery.heif'), true);
+  assert.deepEqual(v.trashed, []);
   const jxlText = new TextDecoder('latin1').decode(v.files.get('pics/IMG_4201.jxl')!.bytes);
   assert.ok(jxlText.includes('iPhone 16 Pro'));
   assert.ok(jxlText.includes('2026:03:22 14:05:11'));
@@ -456,4 +457,47 @@ test('HEIC and HEIF batch conversion verifies, updates links, keeps file dates, 
   assert.equal(undone.undone, 1);
   assert.equal(v2.notes.get('n.md'), '![[keep.heic]]');
   assert.deepEqual(v2.trashed, ['pics/keep.jxl']);
+});
+
+const clear = async () => ({data: new Uint8Array(320 * 240 * 4), width: 320, height: 240});
+const browserJob = (largestSide = 0): Job => ({
+  destExt: 'jxl', removeOriginals: true,
+  transform: async (b, ext) => { const r = await convert(b, ext, {mode: 'auto', largestSide}, clear); return r.bytes ? {bytes: r.bytes, kept: r.kept} : {bytes: null, reason: r.reason ?? 'no'}; },
+  verify: async (src, ext, out, kept) => verifyJxl(src, ext, out, kept as never, clear),
+});
+const webp = (length: number) => { const b = new Uint8Array(length).fill(7); b.set(new TextEncoder().encode('RIFF....WEBPVP8L')); new DataView(b.buffer).setUint32(16, length * 2, true); return b; };
+
+test('an original only the browser has read is never removed', async () => {
+  const v = new FakeVault();
+  v.add('cut.webp', webp(5000));
+  const [r] = await runBatch(v, browserJob(), plan(v, [cand(v, 'cut.webp')], 'jxl'), never);
+  assert.equal(r.status, 'done');
+  assert.equal((r as {removed: boolean}).removed, false);
+  assert.ok(v.files.has('cut.webp'));
+  assert.deepEqual(v.trashed, []);
+});
+
+test('a PNG goes only when its own checksums hold to its end', async () => {
+  const whole = await screenshot();
+  const damaged = whole.slice(); damaged[damaged.length - 1] ^= 1;
+  const v = new FakeVault();
+  v.add('whole.png', whole); v.add('damaged.png', damaged);
+  const res = await runBatch(v, job(true), plan(v, [cand(v, 'whole.png'), cand(v, 'damaged.png')], 'jxl'), never);
+  assert.deepEqual(res.map(r => r.status), ['done', 'done']);
+  assert.deepEqual(v.trashed, ['whole.png']);
+});
+
+test('a JPEG and a GIF still go: the JPEG comes back byte for byte, and the codec reads a GIF itself', async () => {
+  const v = new FakeVault();
+  v.add('b.jpg', fx('photo.jpg')); v.add('c.gif', fx('anim.gif'));
+  const res = await runBatch(v, job(true), plan(v, [cand(v, 'b.jpg'), cand(v, 'c.gif')], 'jxl'), never);
+  assert.deepEqual(res.map(r => r.status === 'done' && r.removed), [true, true]);
+});
+
+test('a GIF with 512 zero bytes anywhere in its pictures is refused', async () => {
+  const gif = fx('anim.gif');
+  for (let at = 1000; at + 512 < gif.length; at += 701) {
+    const hole = gif.slice(); hole.fill(0, at, at + 512);
+    assert.equal((await convert(hole, 'gif', {mode: 'auto'}, noBrowser)).bytes, null, 'hole at ' + at);
+  }
 });

@@ -2,7 +2,7 @@ import {encode as encodeAnimation} from 'jpegxl/animation';
 import {encode as encodeStill, variants, type Effort as MaxEffort} from 'jpegxl/max';
 import {restore} from 'jpegxl/jpeg';
 import {decode} from 'jpegxl/decode';
-import {header, inspect} from 'jpegxl/metadata';
+import {edit, header, inspect} from 'jpegxl/metadata';
 import {EFFORT, STILL_EFFORT, effortOf} from '../../jxl/choices.mjs';
 import {classify, type Look} from './classify.js';
 import {ANIMATION_KEEP_BYTES, ANIMATION_KEEP_BYTES_MOBILE, MAX_PIXELS, maxPixelsFor} from './format.js';
@@ -132,7 +132,35 @@ async function shrink(input: unknown, size: {width: number} | {height: number}, 
 }
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+const KEPT_LABEL = 'rapier.kept';
+const KEPT_VALUES: readonly Kept[] = ['pixels', 'lossy', 'resized'];
+const u32 = (n: number) => new Uint8Array([n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]);
+const join = (...parts: Uint8Array[]) => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; } return out; };
+const jbox = (type: string, body: Uint8Array) => join(u32(8 + body.length), new TextEncoder().encode(type), body);
+
+export async function markKept(bytes: Uint8Array, kept: Kept): Promise<Uint8Array> {
+  const label = jbox('jumd', join(new Uint8Array(16), new Uint8Array([3]), new TextEncoder().encode(KEPT_LABEL + '\0')));
+  return edit(bytes, {jumb: [jbox('jumb', join(label, jbox('json', new TextEncoder().encode(kept))))]});
+}
+
 export async function convert(input: Uint8Array, ext: string, o: ConvertOptions, fallback: BrowserRaster = browserRaster, frames: AnimatedFrames = browserFrames): Promise<Converted> {
+  const r = await convertRaw(input, ext, o, fallback, frames);
+  return r.bytes && r.kept && KEPT_VALUES.includes(r.kept) ? {...r, bytes: await markKept(r.bytes, r.kept)} : r;
+}
+
+export async function keptOf(jxl: Uint8Array): Promise<Kept | undefined> {
+  if (canRestoreJpeg(jxl)) return 'jpeg-bytes';
+  const text = new TextDecoder();
+  const info = await inspect(jxl, {details: ['metadata']});
+  for (const box of info.metadata?.jumb ?? []) {
+    if (!text.decode(box).includes(KEPT_LABEL)) continue;
+    const value = KEPT_VALUES.find(v => text.decode(box.subarray(box.length - v.length)) === v);
+    if (value) return value;
+  }
+  return undefined;
+}
+
+async function convertRaw(input: Uint8Array, ext: string, o: ConvertOptions, fallback: BrowserRaster, frames: AnimatedFrames): Promise<Converted> {
   ext = ext.toLowerCase();
   try {
     if (isJpeg(input)) {

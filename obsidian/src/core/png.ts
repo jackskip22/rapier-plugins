@@ -28,6 +28,18 @@ function crc32(parts: Uint8Array[]): number {
 
 export const isPng = (b: Uint8Array): boolean => b.length > 8 && SIG.every((v, i) => b[i] === v);
 
+export function pngWhole(b: Uint8Array): boolean {
+  if (!isPng(b)) return false;
+  const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  for (let pos = 8; pos + 12 <= b.length;) {
+    const end = pos + 8 + view.getUint32(pos);
+    if (end + 4 > b.length || crc32([b.subarray(pos + 4, end)]) !== view.getUint32(end)) return false;
+    if (view.getUint32(pos + 4) === 0x49454e44) return true;
+    pos = end + 4;
+  }
+  return false;
+}
+
 export async function decodePng(b: Uint8Array): Promise<Raster | null> {
   if (!isPng(b)) return null;
   const view = new DataView(b.buffer, b.byteOffset, b.byteLength);

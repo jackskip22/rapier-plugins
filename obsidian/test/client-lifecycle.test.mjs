@@ -10,6 +10,10 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {runInNewContext} from 'node:vm';
 import {EFFORT, SLOW_WORDS, STILL_EFFORT} from '../jxl/choices.mjs';
+import {crc32} from 'node:zlib';
+
+const pngChunk = (name, body) => { const c = Buffer.alloc(12 + body.length); c.writeUInt32BE(body.length); c.write(name, 4, 'latin1'); Buffer.from(body).copy(c, 8); c.writeUInt32BE(crc32(c.subarray(4, -4)), c.length - 4); return c; };
+const wholePng = (...n) => new Uint8Array(Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), pngChunk('tEXt', n), pngChunk('IEND', [])]));
 
 const here = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -725,9 +729,9 @@ test('Live preview embeds use a CodeMirror 6 editor extension with external @cod
 
 test('Closed-note vault with Remove originals on rewrites every wiki and Markdown link and embed without dangling, and keeps originals if any link cannot update', async t => {
   const h = host(); t.after(h.unload);
-  const srcA = h.state.putVaultFile('pics/diagram.png', new Uint8Array([137, 80, 78, 71, 1, 2, 3, 4]));
-  const srcB = h.state.putVaultFile('pics/Screenshot (1).png', new Uint8Array([137, 80, 78, 71, 5, 6, 7, 8]));
-  const srcGuarded = h.state.putVaultFile('pics/guarded.png', new Uint8Array([137, 80, 78, 71, 9, 10]));
+  const srcA = h.state.putVaultFile('pics/diagram.png', wholePng(1, 2, 3, 4));
+  const srcB = h.state.putVaultFile('pics/Screenshot (1).png', wholePng(5, 6, 7, 8));
+  const srcGuarded = h.state.putVaultFile('pics/guarded.png', wholePng(9, 10));
 
   h.state.putVaultFile('Notes/open-active.md', 'Open note: ![[diagram.png|300]] and ![caption|320x180](pics/diagram.png)');
   h.state.openLeaves = [{view: {file: {path: 'Notes/open-active.md'}}}];
@@ -1352,7 +1356,7 @@ test('Name after the note names a pasted picture after its note, keeps a named p
   assert.equal(await save('Mountain view.png', 'image/png', 'Notes/Walk in the hills.md'), 'Mountain view.jxl');
 });
 
-test('ConvertModal counts .heic and .heif in vault and folder, paste and drop handle .heic with Name after the note and file dates, and Remove originals trashes .heic', async t => {
+test('ConvertModal counts .heic and .heif in vault and folder, paste and drop handle .heic with Name after the note and file dates, and Remove originals leaves .heic', async t => {
   const h = host(); t.after(h.unload);
   const heicBytes = new Uint8Array(await readFile(join(here, 'test/fixtures/iphone-portrait.heic')));
   const heifBytes = new Uint8Array(await readFile(join(here, 'test/fixtures/multi-pitm.heic')));
@@ -1444,7 +1448,7 @@ test('ConvertModal counts .heic and .heif in vault and folder, paste and drop ha
   assert.equal(h.state.vaultText.get('Notes/Trip.md'), 'See ![[IMG_4201.jxl]]');
   assert.equal(h.state.vaultFiles.get('Attachments/IMG_4201.jxl')?.stat.mtime, 1720981329000);
   assert.equal(h.state.vaultFiles.get('Attachments/IMG_4201.jxl')?.stat.ctime, 1720981000000);
-  assert.ok(h.state.trashed.includes('Attachments/IMG_4201.heic'));
+  assert.ok(!h.state.trashed.includes('Attachments/IMG_4201.heic'));
   assert.equal(h2.extension, 'heif');
 });
 
@@ -1680,7 +1684,7 @@ test('new vault files convert only picked formats with manual quality, effort, l
   assert.equal(h.state.workers.length, 0);
   assert.equal(h.state.trashed.length, 0);
 
-  h.state.addVaultFile('Attachments/shot.png', new Uint8Array([137, 80, 78, 71, 1, 2, 3, 4]), 3000, 2500);
+  h.state.addVaultFile('Attachments/shot.png', wholePng(1, 2, 3, 4), 3000, 2500);
   await nextMsg(h);
   const imgCall = h.state.workers.at(-1).messages[0];
   assert.equal(imgCall.op, 'convert');
@@ -1728,7 +1732,7 @@ test('new vault files convert only picked formats with manual quality, effort, l
   await h.plugin.waitForIdle();
 
   assert.ok(h.state.vaultFiles.has('Clips/demo.jxl'));
-  assert.ok(h.state.trashed.includes('Clips/demo.mp4'));
+  assert.ok(!h.state.trashed.includes('Clips/demo.mp4'), 'only the browser has read a video');
   assert.equal(h.state.vaultText.get('Notes/Log.md'), 'Shot: ![[Attachments/shot.jxl]] and Clip: ![[Clips/demo.jxl]]');
 });
 
@@ -1792,10 +1796,10 @@ test('a new vault file converts once: ignores startup files before layoutReady, 
   assert.equal(h.state.vaultFiles.has('tiny.jxl'), false);
 
   h.plugin.settings.removeOriginals = true;
-  h.state.addVaultFile('Attachments/burst-a.png', new Uint8Array([137, 80, 78, 71, 1]), 8000, 8000);
-  h.state.addVaultFile('Attachments/burst-b.png', new Uint8Array([137, 80, 78, 71, 2]), 8000, 8000);
+  h.state.addVaultFile('Attachments/burst-a.png', wholePng(1), 8000, 8000);
+  h.state.addVaultFile('Attachments/burst-b.png', wholePng(2), 8000, 8000);
   await nextMsg(h);
-  h.state.addVaultFile('Attachments/burst-c.png', new Uint8Array([137, 80, 78, 71, 3]), 8000, 8000);
+  h.state.addVaultFile('Attachments/burst-c.png', wholePng(3), 8000, 8000);
   for (let k = 0; k < 3; k++) {
     await nextMsg(h);
     h.state.workers.at(-1).reply({bytes: new Uint8Array([0xff, 0x0a, 20 + k]), kept: 'pixels'});

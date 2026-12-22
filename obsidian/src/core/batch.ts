@@ -2,6 +2,7 @@ import {countLinks, rewriteLinks} from './links.js';
 import {join, planBatch, split, type Candidate, type Planned} from './plan.js';
 import type {Check} from './engine.js';
 import {sha256} from './hash.js';
+import {pngWhole} from './png.js';
 
 export interface Stat {size: number; mtime: number; ctime?: number}
 
@@ -34,6 +35,9 @@ export type Outcome =
 
 const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
 const unchanged = (a: Stat | null, b: Stat | null) => !!a && !!b && a.size === b.size && a.mtime === b.mtime;
+
+const proven = (source: Uint8Array, kept?: string) =>
+  kept === 'jpeg-bytes' || pngWhole(source) || (source[0] === 0x47 && source[1] === 0x49 && source[2] === 0x46);
 
 export function plan(port: Pick<BatchPort, 'exists'>, candidates: Candidate[], destExt: string): Planned[] {
   return planBatch(candidates, destExt, p => port.exists(p));
@@ -103,7 +107,7 @@ async function convertOne(port: BatchPort, job: Job, item: Planned, signal?: Abo
   const linked = await relink(port, notes, src.path, dest);
   const others = await port.otherReferrers(src.path);
   let removed = false;
-  if (job.removeOriginals && linked.ok && others.length === 0 && unchanged(before, port.stat(src.path))) {
+  if (job.removeOriginals && proven(input, out.kept) && linked.ok && others.length === 0 && unchanged(before, port.stat(src.path))) {
     const again = await port.read(src.path).catch(() => null);
     if (again && await sha256(again) === srcSha) {
       try { await port.trash(src.path); removed = true; } catch { removed = false; }

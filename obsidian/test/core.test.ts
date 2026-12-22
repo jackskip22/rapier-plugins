@@ -5,7 +5,8 @@ import {playsOf} from '../src/core/engine.js';
 import {hasActl} from '../src/core/png.js';
 import {header} from 'jpegxl/metadata';
 import {decode} from 'jpegxl/decode';
-import {convert, encodeVideo, toPng, toJpeg, canRestoreJpeg, pixelsOf, analyze, remake, maxPixelsFor, MAX_PIXELS, display, animationPng, isAnimated, verifyVideoJxl, type Part} from '../src/core/engine.js';
+import {encode as encodeStill} from 'jpegxl/max';
+import {convert, encodeVideo, toPng, toJpeg, canRestoreJpeg, pixelsOf, analyze, remake, keptOf, markKept, maxPixelsFor, MAX_PIXELS, display, animationPng, isAnimated, verifyVideoJxl, type Part} from '../src/core/engine.js';
 import {embedSizeInNote, embedSizeNow, embedsInText, embedSizeOf} from '../src/core/text.js';
 import {decodePng, encodePng, type Raster} from '../src/core/png.js';
 import {classify} from '../src/core/classify.js';
@@ -61,6 +62,18 @@ test('a screenshot becomes JPEG XL with every sample kept, and is smaller than i
   assert.ok(same(decoded.data, r.data));
 });
 
+test('a file the plug-in wrote says whether it holds the original samples', async () => {
+  const exact = await convert(await encodePng(screenshot()), 'png', {mode: 'auto'}, noBrowser);
+  assert.equal(await keptOf(exact.bytes!), 'pixels');
+  const lossy = await convert(fx('photo.png'), 'png', {mode: 'auto'}, noBrowser);
+  assert.equal(await keptOf(lossy.bytes!), 'lossy');
+  const jpeg = await convert(fx('photo.jpg'), 'jpg', {mode: 'auto'}, noBrowser);
+  assert.equal(await keptOf(jpeg.bytes!), 'jpeg-bytes');
+  const bare = await encodeStill(screenshot() as never, {fidelity: 'exact', effort: 3});
+  assert.equal(await keptOf(bare.bytes), undefined);
+  assert.ok(same((await pixelsOf(exact.bytes!)).data, screenshot().data));
+});
+
 test('a photograph in a PNG is coded at a look, smaller than the PNG', async () => {
   const png = fx('photo.png');
   const out = await convert(png, 'png', {mode: 'auto'}, noBrowser);
@@ -75,10 +88,10 @@ test('photo conversion follows codec defaults and honors chosen quality and effo
   const input = {data: picture.data, width: picture.width, height: picture.height, ...(picture.icc ? {icc: picture.icc} : {})};
   const direct = await encode(input);
   const automatic = await convert(png, 'png', {mode: 'photo'}, noBrowser);
-  assert.ok(automatic.bytes && direct.bytes && same(automatic.bytes, direct.bytes));
+  assert.ok(automatic.bytes && direct.bytes && same(automatic.bytes, await markKept(direct.bytes, 'lossy')));
   const chosen = await convert(png, 'png', {mode: 'photo', quality: 100, effort: 1}, noBrowser);
   const expected = await encode(input, {fidelity: {quality: 100}, effort: 1});
-  assert.ok(chosen.bytes && expected.bytes && same(chosen.bytes, expected.bytes));
+  assert.ok(chosen.bytes && expected.bytes && same(chosen.bytes, await markKept(expected.bytes, 'pixels')));
   assert.equal(chosen.kept, 'pixels');
   assert.ok(same((await pixelsOf(chosen.bytes)).data, picture.data));
 });
@@ -581,7 +594,7 @@ test('effort 10 encodes stills and JPEGs through jpegxl/max, and animations and 
   const png = await encodePng(small);
   const still10 = await convert(png, 'png', {mode: 'photo', quality: 100, effort: 10}, noBrowser);
   const direct10 = await encodeMax(small, {fidelity: 'exact', effort: 10});
-  assert.ok(still10.bytes && direct10.bytes && same(still10.bytes, direct10.bytes));
+  assert.ok(still10.bytes && direct10.bytes && same(still10.bytes, await markKept(direct10.bytes, 'pixels')));
   assert.equal(still10.kept, 'pixels');
   assert.ok(same((await pixelsOf(still10.bytes)).data, small.data));
 
