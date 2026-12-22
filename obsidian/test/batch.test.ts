@@ -5,8 +5,14 @@ import {convert, encodeVideo, verifyJxl, verifyVideoJxl, toJpeg, toPng, remake, 
 import {VIDEO_EXTENSIONS, isVideoExt} from '../src/core/format.js';
 import {encodePng} from '../src/core/png.js';
 import {pending, plan, runBatch, journalOf, undoRun, type Job} from '../src/core/batch.js';
+import {sourceBroken, sourceWhole} from '../src/core/whole.js';
 import {rewriteLinks, countLinks} from '../src/core/links.js';
 import {FakeVault} from './fake.js';
+import {configureDecoder} from 'jpegxl/max';
+import {decode} from 'jpegxl/decode';
+import {recompress} from 'jpegxl/jpeg';
+
+configureDecoder(decode as never, null, recompress as never);
 
 const fx = (n: string) => new Uint8Array(readFileSync('test/fixtures/' + n));
 const noBrowser = async () => { throw new Error('no browser decoder in tests'); };
@@ -424,7 +430,7 @@ test('mid-batch stop while verify is in flight removes the unverified .jxl file 
   assert.equal(v.notes.get('n.md'), 'one ![[a.jxl|300]] two ![x](pics/a.jxl) three ![[b.jxl]]');
 });
 
-test('HEIC and HEIF batch conversion verifies, updates links, keeps file dates, and Remove originals leaves the originals, which only libheif has read', async () => {
+test('HEIC and HEIF batch conversion verifies, updates links, keeps file dates, and Remove originals trashes the originals, whose files reach their end', async () => {
   const v = new FakeVault();
   v.add('pics/IMG_4201.heic', fx('iphone-portrait.heic'), 1720981329000, 1720981000000);
   v.add('pics/gallery.heif', fx('multi-pitm.heic'), 1741000000000, 1740999000000);
@@ -439,10 +445,9 @@ test('HEIC and HEIF batch conversion verifies, updates links, keeps file dates, 
   assert.equal(v.stat('pics/IMG_4201.jxl')?.ctime, 1720981000000);
   assert.equal(v.stat('pics/gallery.jxl')?.mtime, 1741000000000);
   assert.equal(v.stat('pics/gallery.jxl')?.ctime, 1740999000000);
-  assert.deepEqual(res.map(r => (r as {removed: boolean}).removed), [false, false]);
-  assert.equal(v.exists('pics/IMG_4201.heic'), true);
-  assert.equal(v.exists('pics/gallery.heif'), true);
-  assert.deepEqual(v.trashed, []);
+  assert.equal(v.exists('pics/IMG_4201.heic'), false);
+  assert.equal(v.exists('pics/gallery.heif'), false);
+  assert.deepEqual([...v.trashed].sort(), ['pics/IMG_4201.heic', 'pics/gallery.heif']);
   const jxlText = new TextDecoder('latin1').decode(v.files.get('pics/IMG_4201.jxl')!.bytes);
   assert.ok(jxlText.includes('iPhone 16 Pro'));
   assert.ok(jxlText.includes('2026:03:22 14:05:11'));
@@ -465,16 +470,56 @@ const browserJob = (largestSide = 0): Job => ({
   transform: async (b, ext) => { const r = await convert(b, ext, {mode: 'auto', largestSide}, clear); return r.bytes ? {bytes: r.bytes, kept: r.kept} : {bytes: null, reason: r.reason ?? 'no'}; },
   verify: async (src, ext, out, kept) => verifyJxl(src, ext, out, kept as never, clear),
 });
-const webp = (length: number) => { const b = new Uint8Array(length).fill(7); b.set(new TextEncoder().encode('RIFF....WEBPVP8L')); new DataView(b.buffer).setUint32(16, length * 2, true); return b; };
+const webp = () => { const b = new Uint8Array(5000).fill(7); b.set(new TextEncoder().encode('RIFF....WEBPVP8L')); const v = new DataView(b.buffer); v.setUint32(4, 4992, true); v.setUint32(16, 4980, true); return b; };
+const holed = (b: Uint8Array) => { const c = b.slice(); c.fill(0, c.length >> 1, (c.length >> 1) + 600); return c; };
 
-test('an original only the browser has read is never removed', async () => {
+test('a WebP goes when its file reaches its end with no zeroed sector, and one cut short makes no new file', async () => {
   const v = new FakeVault();
-  v.add('cut.webp', webp(5000));
-  const [r] = await runBatch(v, browserJob(), plan(v, [cand(v, 'cut.webp')], 'jxl'), never);
-  assert.equal(r.status, 'done');
-  assert.equal((r as {removed: boolean}).removed, false);
-  assert.ok(v.files.has('cut.webp'));
-  assert.deepEqual(v.trashed, []);
+  v.add('whole.webp', webp()); v.add('cut.webp', webp().slice(0, 4950)); v.add('hole.webp', holed(webp()));
+  const res = await runBatch(v, browserJob(), plan(v, ['whole', 'cut', 'hole'].map(n => cand(v, n + '.webp')), 'jxl'), never);
+  assert.deepEqual(Object.fromEntries(res.map(r => [r.src, r.status])), {'whole.webp': 'done', 'cut.webp': 'skipped', 'hole.webp': 'done'});
+  assert.deepEqual(v.trashed, ['whole.webp']);
+});
+
+test('a JPEG made smaller goes when the strict reader has read it to its end, and a damaged one stays', async () => {
+  const photo = fx('photo.jpg'), v = new FakeVault();
+  const small = await convert(photo, 'jpg', {mode: 'auto', largestSide: 160}, noBrowser);
+  assert.equal(small.kept, 'resized', small.reason);
+  const shrunk: Job = {...browserJob(), transform: async () => ({bytes: small.bytes!, kept: 'resized'})};
+  v.add('whole.jpg', photo); v.add('cut.jpg', photo.slice(0, Math.floor(photo.length * 0.99))); v.add('hole.jpg', holed(photo));
+  const res = await runBatch(v, shrunk, plan(v, ['whole', 'cut', 'hole'].map(n => cand(v, n + '.jpg')), 'jxl'), never);
+  assert.deepEqual(res.map(r => r.status), ['done', 'done', 'done']);
+  assert.deepEqual(v.trashed, ['whole.jpg']);
+});
+
+test('no new file is made of a picture that is certainly damaged, and a whole one is never refused for how it looks', async () => {
+  const png = await screenshot(), heic = fx('iphone-portrait.heic'), photo = fx('photo.jpg');
+  const flip = png.slice(); flip[png.length >> 1] ^= 1;
+  const refused = {'cut.png': png.slice(0, -40), 'flip.png': flip, 'hole.heic': holed(heic), 'cut.heic': heic.slice(0, Math.floor(heic.length * 0.5)), 'cut.webp': webp().slice(0, 4950), 'cut.jpg': photo.slice(0, Math.floor(photo.length * 0.9)), 'hole.jpg': holed(photo)};
+  for (const [name, b] of Object.entries(refused)) assert.equal((await convert(b, name.split('.')[1], {mode: 'auto', largestSide: 160}, clear)).bytes, null, name);
+  const flat = holed(webp());
+  assert.equal(sourceBroken(flat), false, 'a lossless WebP of flat color holds runs of zeros');
+  const text = new Uint8Array([0, 0, 0, 1, 0x74, 0x45, 0x58, 0x74, 65, 1, 2, 3, 4]), odd = new Uint8Array(png.length + 13);
+  odd.set(png.subarray(0, 33)); odd.set(text, 33); odd.set(png.subarray(33), 46);
+  assert.equal(sourceBroken(odd), false, 'a wrong checksum on a note beside the picture draws the same');
+  const tail = new Uint8Array([...heic, 0x17, 0x60, 0, 0, 1, 2, 3, 4, 5]), avif = tail.slice();
+  for (let i = 0; i + 4 < avif.length; i++) if (String.fromCharCode(...avif.subarray(i, i + 4)) === 'hvc1') avif.set(new TextEncoder().encode('av01'), i);
+  for (const b of [tail, avif]) assert.equal(sourceBroken(b), false, 'stray bytes after the picture');
+  assert.equal(sourceBroken(avif.subarray(0, avif.length >> 1)), true);
+  for (const b of [png, heic, webp(), photo, fx('anim.webp'), fx('multi-pitm.heic'), new Uint8Array(3)]) assert.equal(sourceBroken(b), false);
+});
+
+test('sourceWhole: every container cut anywhere, or with a zeroed sector in its pictures, is not whole', () => {
+  const box = (type: string, body: Uint8Array) => { const b = new Uint8Array(8 + body.length); new DataView(b.buffer).setUint32(0, b.length); b.set(new TextEncoder().encode(type), 4); b.set(body, 8); return b; };
+  const join = (...parts: Uint8Array[]) => { const b = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let at = 0; for (const p of parts) { b.set(p, at); at += p.length; } return b; };
+  const element = (id: number[], body: Uint8Array, unknown = false) => join(new Uint8Array([...id, ...(unknown ? [1, 255, 255, 255, 255, 255, 255, 255] : [0x40 | body.length >> 8, body.length & 255])]), body);
+  const full = (n: number) => new Uint8Array(n).fill(7), mp4 = join(box('ftyp', full(16)), box('mdat', full(3000)), box('moov', new Uint8Array(900)));
+  const webm = (unknown: boolean) => join(element([0x1a, 0x45, 0xdf, 0xa3], full(20)), element([0x18, 0x53, 0x80, 0x67], element([0x1f, 0x43, 0xb6, 0x75], element([0xa3], full(3000)), unknown), unknown));
+  for (const [name, b] of Object.entries({mp4, webm: webm(false), recording: webm(true), heic: fx('iphone-portrait.heic'), animation: fx('anim.webp'), webp: webp()})) {
+    assert.equal(sourceWhole(b), true, name);
+    for (let n = 0; n < b.length; n += 1 + (b.length >> 9)) assert.equal(sourceWhole(b.subarray(0, n)), false, `${name} cut to ${n}`);
+    if (b.length > 2500) assert.equal(sourceWhole(holed(b)), false, name + ' with a hole');
+  }
 });
 
 test('a PNG goes only when its own checksums hold to its end', async () => {

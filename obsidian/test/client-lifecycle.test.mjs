@@ -1356,7 +1356,7 @@ test('Name after the note names a pasted picture after its note, keeps a named p
   assert.equal(await save('Mountain view.png', 'image/png', 'Notes/Walk in the hills.md'), 'Mountain view.jxl');
 });
 
-test('ConvertModal counts .heic and .heif in vault and folder, paste and drop handle .heic with Name after the note and file dates, and Remove originals leaves .heic', async t => {
+test('ConvertModal counts .heic and .heif in vault and folder, paste and drop handle .heic with Name after the note and file dates, and Remove originals removes a whole .heic', async t => {
   const h = host(); t.after(h.unload);
   const heicBytes = new Uint8Array(await readFile(join(here, 'test/fixtures/iphone-portrait.heic')));
   const heifBytes = new Uint8Array(await readFile(join(here, 'test/fixtures/multi-pitm.heic')));
@@ -1448,7 +1448,7 @@ test('ConvertModal counts .heic and .heif in vault and folder, paste and drop ha
   assert.equal(h.state.vaultText.get('Notes/Trip.md'), 'See ![[IMG_4201.jxl]]');
   assert.equal(h.state.vaultFiles.get('Attachments/IMG_4201.jxl')?.stat.mtime, 1720981329000);
   assert.equal(h.state.vaultFiles.get('Attachments/IMG_4201.jxl')?.stat.ctime, 1720981000000);
-  assert.ok(!h.state.trashed.includes('Attachments/IMG_4201.heic'));
+  assert.ok(h.state.trashed.includes('Attachments/IMG_4201.heic'));
   assert.equal(h2.extension, 'heif');
 });
 

@@ -58,7 +58,7 @@ test('a JPEG bigger than Largest side is scaled down at the chosen quality and c
   const px = await pixelsOf(out.bytes!);
   assert.equal(longest(px), side);
   assert.ok(out.bytes!.length < plain.bytes!.length);
-  assert.deepEqual(await verifyJxl(jpeg, 'jpg', out.bytes!, 'resized', noBrowser), {ok: true});
+  assert.deepEqual(await verifyJxl(jpeg, 'jpg', out.bytes!, 'resized', noBrowser), {ok: true, whole: true});
   assert.equal(await remake('jpg', out.bytes!, 'resized'), null);
 });
 

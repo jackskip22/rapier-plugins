@@ -1,4 +1,5 @@
 import libheifFactory, {type HeifDecodedImage, type HeifImageHandle, type LibHeifModule} from 'libheif-js/libheif-wasm/libheif.js';
+import {heicItems, type Box, readBox, tag4, u16be, u32be} from './heic-items.js';
 
 declare const __LIBHEIF_WASM_Z__: string;
 
@@ -35,33 +36,6 @@ export interface HeicRaster {
   icc?: Uint8Array;
   colorSpace?: HeicCicp['colorSpace'];
   transferFunction?: HeicCicp['transferFunction'];
-}
-
-interface Box {
-  type: string;
-  start: number;
-  body: number;
-  end: number;
-}
-
-const tag4 = (b: Uint8Array, o: number) => String.fromCharCode(b[o], b[o + 1], b[o + 2], b[o + 3]);
-const u16be = (b: Uint8Array, o: number) => (b[o] << 8) | b[o + 1];
-const u32be = (b: Uint8Array, o: number) => ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0;
-
-function readBox(bytes: Uint8Array, offset: number, end: number): Box | null {
-  if (offset + 8 > end) return null;
-  let size = u32be(bytes, offset);
-  let head = 8;
-  const type = tag4(bytes, offset + 4);
-  if (size === 1) {
-    if (offset + 16 > end) return null;
-    size = u32be(bytes, offset + 8) * 4294967296 + u32be(bytes, offset + 12);
-    head = 16;
-  } else if (size === 0) {
-    size = end - offset;
-  }
-  if (size < head || offset + size > end) return null;
-  return {type, start: offset, body: offset + head, end: offset + size};
 }
 
 function scanCodecFourcc(bytes: Uint8Array): {sawHevc: boolean; sawAv1: boolean} {
@@ -260,146 +234,30 @@ function resetXmpOrientation(raw: Uint8Array): Uint8Array {
 }
 
 export function extractHeicMetadata(bytes: Uint8Array): {exif: Uint8Array | null; xmp: Uint8Array | null} | null {
-  if (bytes.length < 16) return null;
-  for (let at = 0; at + 8 <= bytes.length;) {
-    const box = readBox(bytes, at, bytes.length);
-    if (!box) break;
-    at = box.end;
-    if (box.type !== 'meta' || box.body + 4 > box.end) continue;
-    let primaryId: number | null = null;
-    const kinds = new Map<number, 'exif' | 'xmp'>();
-    const locs = new Map<number, [number, number, number][]>();
-    const describes = new Map<number, number[]>();
-    let idatStart = -1;
-    let idatEnd = -1;
-    for (let m = box.body + 4; m + 8 <= box.end;) {
-      const child = readBox(bytes, m, box.end);
-      if (!child) break;
-      m = child.end;
-      if (child.type === 'pitm' && child.body + 6 <= child.end) {
-        const ver = bytes[child.body];
-        primaryId = ver === 0 ? u16be(bytes, child.body + 4) : child.body + 8 <= child.end ? u32be(bytes, child.body + 4) : null;
-      } else if (child.type === 'idat') {
-        idatStart = child.body;
-        idatEnd = child.end;
-      } else if (child.type === 'iref' && child.body + 4 <= child.end) {
-        const ver = bytes[child.body];
-        const idLen = ver === 0 ? 2 : 4;
-        for (let r = child.body + 4; r + 8 <= child.end;) {
-          const ref = readBox(bytes, r, child.end);
-          if (!ref) break;
-          r = ref.end;
-          if (ref.type !== 'cdsc' || ref.body + idLen + 2 > ref.end) continue;
-          const from = ver === 0 ? u16be(bytes, ref.body) : u32be(bytes, ref.body);
-          const count = u16be(bytes, ref.body + idLen);
-          let cur = ref.body + idLen + 2;
-          const tos = describes.get(from) ?? [];
-          for (let i = 0; i < count && cur + idLen <= ref.end; i++, cur += idLen) {
-            tos.push(ver === 0 ? u16be(bytes, cur) : u32be(bytes, cur));
-          }
-          describes.set(from, tos);
-        }
-      } else if (child.type === 'iinf' && child.body + 6 <= child.end) {
-        const ver = bytes[child.body];
-        let cur = child.body + 4 + (ver === 0 ? 2 : 4);
-        while (cur + 8 <= child.end) {
-          const infe = readBox(bytes, cur, child.end);
-          if (!infe) break;
-          cur = infe.end;
-          if (infe.type === 'infe' && infe.body + 12 <= infe.end && bytes[infe.body] >= 2) {
-            const v = bytes[infe.body];
-            const id = v === 2 ? u16be(bytes, infe.body + 4) : u32be(bytes, infe.body + 4);
-            const tOff = infe.body + (v === 2 ? 8 : 10);
-            if (tOff + 4 <= infe.end) {
-              const itemType = tag4(bytes, tOff);
-              if (itemType === 'Exif') kinds.set(id, 'exif');
-              else if (itemType === 'mime') {
-                let p = tOff + 4;
-                while (p < infe.end && bytes[p] !== 0) p++;
-                p++;
-                let end = p;
-                while (end < infe.end && bytes[end] !== 0) end++;
-                const mime = new TextDecoder().decode(bytes.subarray(p, end));
-                const unencoded = end + 1 >= infe.end || bytes[end + 1] === 0;
-                if (mime === 'application/rdf+xml' && unencoded) kinds.set(id, 'xmp');
-              }
-            }
-          }
-        }
-      } else if (child.type === 'iloc' && child.body + 8 <= child.end) {
-        const ver = bytes[child.body];
-        if (ver > 2) continue;
-        const s0 = bytes[child.body + 4];
-        const s1 = bytes[child.body + 5];
-        const offSize = s0 >> 4;
-        const lenSize = s0 & 15;
-        const baseSize = s1 >> 4;
-        const idxSize = ver === 1 || ver === 2 ? s1 & 15 : 0;
-        let cur = child.body + 6;
-        const itemCount = ver < 2 ? u16be(bytes, cur) : u32be(bytes, cur);
-        cur += ver < 2 ? 2 : 4;
-        const readN = (n: number) => {
-          if (cur + n > child.end) { cur = child.end + 1; return 0; }
-          let val = 0;
-          for (let k = 0; k < n; k++) val = val * 256 + bytes[cur++];
-          return val;
-        };
-        for (let i = 0; i < itemCount && cur < child.end; i++) {
-          const itemId = readN(ver < 2 ? 2 : 4);
-          const method = ver === 1 || ver === 2 ? readN(2) & 15 : 0;
-          const dataRef = readN(2);
-          const base = readN(baseSize);
-          const extCount = readN(2);
-          if (cur > child.end) break;
-          const exts: [number, number, number][] = [];
-          for (let e = 0; e < extCount && cur <= child.end; e++) {
-            if (idxSize) readN(idxSize);
-            const eo = readN(offSize);
-            const el = readN(lenSize);
-            if (cur <= child.end && dataRef === 0) exts.push([base + eo, el, method]);
-          }
-          if (exts.length) locs.set(itemId, exts);
-        }
+  const items = heicItems(bytes);
+  if (!items) return null;
+  const {primaryId, kinds, describes, partsOf} = items;
+  const ordered = [...kinds.entries()].sort(([a], [b]) => {
+    const aPrimary = primaryId !== null && describes.get(a)?.includes(primaryId) ? 0 : 1;
+    const bPrimary = primaryId !== null && describes.get(b)?.includes(primaryId) ? 0 : 1;
+    return aPrimary - bPrimary;
+  });
+  let exif: Uint8Array | null = null;
+  let xmp: Uint8Array | null = null;
+  for (const [id, kind] of ordered) {
+    const chunks = kind === 'picture' ? null : partsOf(id);
+    if (!chunks?.some(c => c.length)) continue;
+    const raw = joinBytes(chunks);
+    if (kind === 'exif' && !exif && raw.length > 12) {
+      const tiffStart = 4 + u32be(raw, 0);
+      if (tiffStart < raw.length && isTiff(raw.subarray(tiffStart))) {
+        exif = resetTiffOrientation(raw.subarray(tiffStart));
       }
+    } else if (kind === 'xmp' && !xmp) {
+      xmp = resetXmpOrientation(raw);
     }
-    const ordered = [...kinds.entries()].sort(([a], [b]) => {
-      const aPrimary = primaryId !== null && describes.get(a)?.includes(primaryId) ? 0 : 1;
-      const bPrimary = primaryId !== null && describes.get(b)?.includes(primaryId) ? 0 : 1;
-      return aPrimary - bPrimary;
-    });
-    let exif: Uint8Array | null = null;
-    let xmp: Uint8Array | null = null;
-    for (const [id, kind] of ordered) {
-      const exts = locs.get(id);
-      if (!exts?.length) continue;
-      const chunks: Uint8Array[] = [];
-      let total = 0;
-      let ok = true;
-      for (const [off, len, method] of exts) {
-        if (method !== 0 && method !== 1) { ok = false; break; }
-        if (method === 1 && idatStart < 0) { ok = false; break; }
-        const start = method === 1 ? idatStart + off : off;
-        const lim = method === 1 ? idatEnd : bytes.length;
-        if (start < 0 || start + len > lim) { ok = false; break; }
-        chunks.push(bytes.subarray(start, start + len));
-        total += len;
-      }
-      if (!ok || !total) continue;
-      const raw = new Uint8Array(total);
-      let pos = 0;
-      for (const c of chunks) { raw.set(c, pos); pos += c.length; }
-      if (kind === 'exif' && !exif && raw.length > 12) {
-        const tiffStart = 4 + u32be(raw, 0);
-        if (tiffStart < raw.length && isTiff(raw.subarray(tiffStart))) {
-          exif = resetTiffOrientation(raw.subarray(tiffStart));
-        }
-      } else if (kind === 'xmp' && !xmp) {
-        xmp = resetXmpOrientation(raw);
-      }
-    }
-    return exif || xmp ? {exif, xmp} : null;
   }
-  return null;
+  return exif || xmp ? {exif, xmp} : null;
 }
 
 function makeBmffBox(type: string, ...parts: Uint8Array[]): Uint8Array {

@@ -1,6 +1,7 @@
+import {sourceBroken} from './whole.js';
 import {encode as encodeAnimation} from 'jpegxl/animation';
 import {encode as encodeStill, variants, type Effort as MaxEffort} from 'jpegxl/max';
-import {restore} from 'jpegxl/jpeg';
+import {recompress, restore} from 'jpegxl/jpeg';
 import {decode} from 'jpegxl/decode';
 import {edit, header, inspect} from 'jpegxl/metadata';
 import {EFFORT, STILL_EFFORT, effortOf} from '../../jxl/choices.mjs';
@@ -130,6 +131,13 @@ async function shrink(input: unknown, size: {width: number} | {height: number}, 
   if (r.bytes.length >= before) return {bytes: null, reason: 'No smaller.'};
   return {bytes: r.bytes, kept: 'resized'};
 }
+async function jpegState(b: Uint8Array): Promise<'whole' | 'broken' | 'unknown'> {
+  try {
+    return (await recompress(b, {effort: 1})).bytes ? 'whole' : 'unknown';
+  } catch (e) {
+    return /^JPEG: (scan: incomplete|past (block|band)|trailing scan bytes)/.test(message(e)) ? 'broken' : 'unknown';
+  }
+}
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 const KEPT_LABEL = 'rapier.kept';
@@ -163,11 +171,13 @@ export async function keptOf(jxl: Uint8Array): Promise<Kept | undefined> {
 async function convertRaw(input: Uint8Array, ext: string, o: ConvertOptions, fallback: BrowserRaster, frames: AnimatedFrames): Promise<Converted> {
   ext = ext.toLowerCase();
   try {
+    if (sourceBroken(input)) return {bytes: null, reason: 'Not converted.'};
     if (isJpeg(input)) {
       const effort = o.effort !== undefined ? effortOf(o.effort, STILL_EFFORT) : DEFAULTS.effort;
       const shown = o.largestSide ? await shownSize(input) : null;
       const size = shown && fitSide(shown.width, shown.height, o.largestSide);
       if (size) {
+        if (await jpegState(input) === 'broken') return {bytes: null, reason: 'Not converted.'};
         const quality = o.quality ?? DEFAULTS.fidelity.quality;
         const r = await shrink(new Blob([input as BlobPart], {type: 'image/jpeg'}), size, quality >= 100, quality, effort, cap(o), input.length);
         return r.bytes ? {...r, look: 'photo'} : r;
@@ -328,12 +338,12 @@ const same = (a: Uint8Array, b: Uint8Array): boolean => {
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
   return true;
 };
-export type Check = {ok: true} | {ok: false; reason: string};
+export type Check = {ok: true; whole?: boolean} | {ok: false; reason: string};
 
 export async function verifyJxl(source: Uint8Array, ext: string, jxl: Uint8Array, kept: Kept, fallback: BrowserRaster = browserRaster, frames: AnimatedFrames = browserFrames): Promise<Check> {
   try {
     if (kept === 'jpeg-bytes') {
-      return same(await toJpeg(jxl), source) ? {ok: true} : {ok: false, reason: 'The JPEG did not come back the same.'};
+      return same(await toJpeg(jxl), source) ? {ok: true, whole: true} : {ok: false, reason: 'The JPEG did not come back the same.'};
     }
     if (kept === 'resized') {
       const src = isJpeg(source) || isPng(source) ? await shownSize(source)
@@ -341,7 +351,9 @@ export async function verifyJxl(source: Uint8Array, ext: string, jxl: Uint8Array
       const px = await pixelsOf(jxl);
       const smaller = Math.max(px.width, px.height) < Math.max(src.width, src.height);
       const shape = Math.abs(px.width * src.height - px.height * src.width) <= Math.max(src.width, src.height);
-      return smaller && shape ? {ok: true} : {ok: false, reason: 'The size did not read back.'};
+      if (!smaller || !shape) return {ok: false, reason: 'The size did not read back.'};
+      if (!isJpeg(source)) return {ok: true};
+      return {ok: true, whole: await jpegState(source) === 'whole'};
     }
     if (isGif(source)) {
       const px = await pixelsOf(jxl);
