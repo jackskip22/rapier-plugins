@@ -28,7 +28,7 @@ when applicable. Never create a replacement without asking. Rapier keeps no copy
   `edit {document, revision, changes:[{old, new}]}` with that revision. Export if requested. Reuse the private
   `document` on later turns. Use `open {document}` when the editor needs reopening.
   In ChatGPT the view saves the document to the person's files and names its file_id. On another device use
-  `open {file:{file_id}}`. Each save adds a copy, since Rapier cannot replace files in the ChatGPT library.
+  `open {chat_file}` with that file_id. Each save adds a copy, since Rapier cannot replace files in the ChatGPT library.
 - JPEG XL: open the inline converter with `convert` in ChatGPT. If the host didn't pass the file, ask
   the person to pick it there. An open converter is not a confirmed conversion or save.
 - Note (connected Notes store, MCP adds `document` to each call): `read {search}` → `read {note}` with the returned `note_ref` → `edit`
@@ -50,7 +50,7 @@ when applicable. Never create a replacement without asking. Rapier keeps no copy
 - `html` export is the whole editor with the document inside, editable offline.
 - Handing over a draft: give them a `.rapier.html` with Send back. `show {target:"return"}` gives `return_url` and
   `return_expires_at`. Where you have Node, the `rapier-html` skill's `npx` helper adds them to an exported
-  page: `npx -- rapier-html@1.2.74 draft.md --return <return_url> --return-expires-at <return_expires_at>`.
+  page: `npx -- rapier-html@1.3.12 draft.md --return <return_url> --return-expires-at <return_expires_at>`.
   Their edited copy comes back once. `read {return_id}` reads it.
 
 ## Each step
@@ -129,8 +129,8 @@ Most `show` targets need no pairing. A pairing code works once, within a minute.
 `target:"pair"`. Expect `confirmation_required`, or
 `owner_confirmation_required` with `owner_approval_url` on OAuth.
 
-Complete page, Word and PDF exports need the person's open editor, or a self-hosted `rapier-server`'s isolated
-renderer. On the hosted Door, pair the editor first. Hosted files are at most 16 MiB. Source is at most 64 MiB.
+The hosted Door writes complete page, Word and PDF exports itself for up to 256 KiB of source. While the person's
+editor is open, that editor writes the PDF. A larger document needs that editor for Word and PDF, so call `open {document}` first. A self-hosted `rapier-server` uses its isolated renderer. Hosted files are at most 16 MiB. Source is at most 64 MiB.
 Check where the file went and whether it arrived.
 Page export doesn't publish a website.
 

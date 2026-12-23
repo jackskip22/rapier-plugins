@@ -316,6 +316,8 @@ export interface MarkdownRenderer {
   initMarkdownIt(): void;
   parser(): RenderMarkdownParser | null | undefined;
   _rapierReadPartDecorations(canonical: string, metadata: RenderMetadata, options?: SemanticOptions): Readonly<{headingIds: readonly string[]; captionStart: number}>;
+  _rapierReadPartDecorationsAsync(canonical: string, metadata: RenderMetadata, options?: SemanticOptions): Promise<Readonly<{headingIds: readonly string[]; captionStart: number}>>;
+  _rapierParseMarkdownAsync(markdown: string, env?: Record<string, unknown>, options?: SemanticOptions): Promise<unknown[]>;
   _rapierClipboardPayloadAsync(canonical: string, metadata: RenderMetadata, options?: ClipboardOptions): Promise<ClipboardPayload | null>;
   _rapierPlainTextFileAsync(context: RenderContext): Promise<string>;
   _rapierCloneRootAsync<T extends Node>(root: T, work?: RenderWork): Promise<T>;

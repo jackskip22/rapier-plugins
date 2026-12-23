@@ -3,7 +3,9 @@
 Put Rapier's Markdown editor or reader in your web app, each one offline HTML file.
 
 Try the embedded editor at [rapier.website/embed](https://rapier.website/embed).
-Install: `npm install rapier-embed@1.2.74`.
+Install: `npm install rapier-embed@1.3.14`.
+
+The helper is MIT. Framing an unmodified `rapier.html` or reader in an iframe does not make your page a derivative work of it.
 
 ## Start here
 
@@ -54,7 +56,7 @@ downloaded copy yourself and pass it as `src`.
   document access remain enforced.
 
 ```sh
-npm install rapier-embed@1.2.74
+npm install rapier-embed@1.3.14
 ```
 
 Or copy the installed package's `embed.mjs` and `contract.mjs` into one directory of your app. No runtime CDN is needed.
@@ -142,11 +144,11 @@ The reader on its own page opens a document at an address on its own origin: `ht
 
 Keep the helper, page and plug-in manifest on one version. For version 1.2.46:
 
-1. Install the helper: `npm install rapier-embed@1.2.74`.
+1. Install the helper: `npm install rapier-embed@1.3.14`.
 2. Create `public/vendor/rapier/` and save the reader into it from
    `https://cdn.jsdelivr.net/gh/jackskip22/rapier-plugins@cdn-v1.2.46/embed/rapier-reader.html`.
 3. Fetch its plug-ins from the same version's manifest:
-   `npx -- rapier-embed@1.2.74 plugins public/vendor/rapier/plugins --build reader`. It does not fetch the page.
+   `npx -- rapier-embed@1.3.14 plugins public/vendor/rapier/plugins --build reader`. It does not fetch the page.
 4. Use the complete mount in Show a document above, with `src`, `plugins` and `load`. Serve the files over HTTPS
    (HTTP on localhost) and allow their origin in your `frame-src`. Give the container a height. A same-origin
    parent can script its frame. Use a dedicated origin when the frame must be isolated.
@@ -162,11 +164,11 @@ length and SHA-384 before it runs it, and keeps on the device. A file that fails
 
 | Plug-in | Adds | Size | Pages |
 | --- | --- | --- | --- |
-| `flowchart` | Draws Mermaid flowcharts and graphs natively, in the editor's own style. | 0.39 MB | The reader |
-| `docx` | Opens a Word document (.docx) as a Markdown document: headings, lists, tables, pictures and comments. | 0.88 MB | The reader |
+| `flowchart` | Draws Mermaid flowcharts and graphs natively, in the editor's own style. | 0.69 MB | The reader |
+| `docx` | Opens a Word document (.docx) as a Markdown document: headings, lists, tables, pictures and comments. | 1.00 MB | The reader |
 | `math` | Typesets TeX math ($...$ and $$...$$) as SVG. | 0.72 MB | Both |
 | `diagrams` | Draws every other Mermaid diagram: sequence, class, state, ER, Gantt, pie and more. | 1.14 MB (2 files) | Both |
-| `pdf` | Opens a PDF as a Markdown document: its text layer, or each page as a picture. Fetches the pdf.js files itself. | 6.16 MB (198 files) | Both |
+| `pdf` | Opens a PDF as a Markdown document: its text layer, or each page as a picture. Fetches the pdf.js files itself. | 6.17 MB (198 files) | Both |
 | `heic` | Opens HEIC and HEIF photos on hosts without a built-in HEVC decoder (libheif 1.23.7 WebAssembly, LGPL-3.0-or-later). | 1.55 MB (2 files) | `rapier.html` |
 | `ocr` | Reads the words in pictures on the device (PP-OCRv6 tiny on ONNX Runtime Web), so search finds them. About 21 MB. | 20.6 MB (7 files) | Both (the reader: only with `--with ocr`) |
 | `font-subset` | Keeps the used characters in fonts embedded in exported pages. | 1.20 MB | `rapier.html` |
@@ -175,11 +177,11 @@ length and SHA-384 before it runs it, and keeps on the device. A file that fails
 | `elements` | The Elements sheet's traced ornaments: 3,155 pieces from the ornament book. | 15.5 MB (51 files) | `rapier.html` |
 | `lettersets` | The Gallery's letter sets: 31 sets of ornamental capitals. | 2.69 MB (31 files) | `rapier.html` |
 
-Totals: the reader, 9.30 MB (29.9 MB with `ocr`). `rapier.html`, 56.5 MB. Release 1.3.12.
+Totals: the reader, 9.73 MB (30.3 MB with `ocr`). `rapier.html`, 56.5 MB. Release 1.3.14.
 <!-- PLUGIN_TABLE_END -->
 
 The manifest lists every plug-in file and, in `builds`, the pages that use it. `rapier.html` has flowcharts and Word import
-built in. `npx -- rapier-embed@1.2.74 plugins <directory> --build reader` leaves out `ocr` (text in pictures) unless you add `--with ocr`.
+built in. `npx -- rapier-embed@1.3.14 plugins <directory> --build reader` leaves out `ocr` (text in pictures) unless you add `--with ocr`.
 
 **Approve plug-ins up front.** Without `plugins`, a frame asks its person "Install math plug-in?" the first time a document needs math or a diagram, and math and diagrams stay raw until they answer. A host that has decided passes `approvePlugins: true`: the frame installs the plug-in it needs without a question. Naming `plugins` has the same effect, because the host then serves the files itself. In a frame shorter than the question's sheet, the sheet's body scrolls.
 
@@ -192,7 +194,7 @@ The directory must be on the page's own origin, because the page's Content Secur
 throws a `TypeError` for a directory on another origin, and a page opened with one shows each plug-in as failed, with the
 reason, without making a request. To keep the plug-ins on a CDN, serve the page from the same origin.
 
-`npx -- rapier-embed@1.2.74 plugins <directory>` fetches every file the manifest lists, checks it, and writes it. It
+`npx -- rapier-embed@1.3.14 plugins <directory>` fetches every file the manifest lists, checks it, and writes it. It
 keeps a file that is already there and correct, and exits with status 1 if any file is missing or fails its check.
 `--build reader` or `--build full` keeps the files that page uses, `--only name,name` fetches some
 plug-ins, `--check` verifies a directory without fetching, `--from <address>` fetches from your own mirror, and

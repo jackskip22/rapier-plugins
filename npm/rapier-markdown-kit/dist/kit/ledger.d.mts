@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 export type ActorKind = 'human' | 'agent' | 'system';
 export interface Actor { kind: ActorKind; id: string; name?: string; }
-export type DocKind = 'markdown' | 'text' | 'code';
+export type DocKind = 'markdown' | 'text' | 'code' | 'drawing' | 'svg' | 'ora';
 export interface Metadata { filename: string; docKind: DocKind; }
 export interface MetadataEffect {
   filename?: {before: string; after: string};
@@ -18,9 +18,28 @@ export interface Transaction {
   contribution?: string; contributionBaseRevision?: number; remoteTransactionId?: string;
 }
 export interface AuthoredPlacement { basis: string[]; source: string; splices: Splice[]; }
+export type DrawingPayloadKind = 'vector-stroke' | 'raster-tile' | 'watercolor-layer';
+export interface DrawingStrokeRecord { index: number; before: {[key: string]: LedgerData} | null; after: {[key: string]: LedgerData} | null; }
+export interface DrawingShapeRef { id: string; recognized: string; }
+export interface DrawingRasterTileRecord { id: string; px?: [number, number] | null; box?: [number, number, number, number] | null; beforeRaster: string | null; afterRaster: string | null; }
+export interface DrawingWatercolorLayerRecord { id: string; paper?: string | null; opacity?: number | null; px?: [number, number] | null; box?: [number, number, number, number] | null; beforeRaster: string | null; afterRaster: string | null; }
+export interface DrawingPayload {
+  kind: DrawingPayloadKind;
+  strokes?: DrawingStrokeRecord[];
+  shapes?: DrawingShapeRef[];
+  tiles?: DrawingRasterTileRecord[];
+  layers?: DrawingWatercolorLayerRecord[];
+  delta?: {[key: string]: LedgerData};
+  selection?: string[];
+  redoSelection?: string[];
+  solo?: boolean;
+  redoSolo?: boolean;
+  shift?: {dx: number; dy: number};
+  agent?: {before: string; after: string; transactionId?: string | null};
+}
 export interface JournalRecord {
   transaction: Transaction; splices?: Splice[]; beforeHash: string; afterHash: string;
-  metadata?: MetadataEffect; authored?: AuthoredPlacement; derivedCommentIndex?: number;
+  metadata?: MetadataEffect; authored?: AuthoredPlacement; drawing?: DrawingPayload; derivedCommentIndex?: number;
   changeSet?: {[key: string]: LedgerData};
 }
 export interface LedgerRecord extends JournalRecord { splices: Splice[]; }
@@ -174,3 +193,29 @@ export function mergeText(base: string | null, ours: string, theirs: string, opt
 export function inspectTextConflicts(text: string, options?: {nested?: boolean}): TextConflict[];
 export function resolveTextConflict(text: string, conflict: TextConflictDescriptor, device: string | number): string;
 export function mapTextConflictVariants(text: string, mapper: (variant: string) => string): string;
+
+export function validDrawingPayload(payload: unknown): payload is DrawingPayload;
+export function invertDrawingPayload(payload: DrawingPayload): DrawingPayload;
+export function drawingPayloadFromDelta(entry: unknown, options?: {[key: string]: unknown}): DrawingPayload;
+export function openDrawingLedger(recipe: unknown, options?: {filename?: string; docKind?: DocKind; documentAuthority?: string; rasters?: {[ref: string]: string}}): LedgerEnvelope;
+export function readDrawingLedger(envelope: LedgerEnvelope, options?: {expectedText?: string; expectedMetadata?: Metadata; rasters?: {[ref: string]: string}; fonts?: unknown[]}): LedgerEnvelope;
+export function drawingLedgerRasters(ledger: LedgerEnvelope): {[ref: string]: string};
+export function syncDrawingLedgerRecipe(ledger: LedgerEnvelope, recipe: unknown, options?: {[key: string]: unknown}): LedgerEnvelope;
+export function bindDrawingLedgerState<T extends object>(state: T): T;
+export function initDrawingLedgerState(state: object, recipe: unknown, options?: {[key: string]: unknown}): LedgerEnvelope;
+export function drawingUndoEntries(state: object): unknown[];
+export function drawingRedoEntries(state: object): unknown[];
+export function drawingAllEntries(state: object): unknown[];
+export function drawingHeadEntry(state: object, redo?: boolean): unknown;
+export function drawingUndoCount(state: object): number;
+export function drawingRedoCount(state: object): number;
+export function drawingHasHistory(state: object): boolean;
+export function drawingCaptureBranch(state: object): unknown;
+export function drawingRestoreBranch(state: object, saved: unknown): void;
+export function drawingPushSnapshot(state: object, snapshot: unknown, amend?: boolean, restoreFn?: (entry: unknown) => unknown, historyRecipeFn?: (recipe: unknown) => unknown): unknown;
+export function drawingSealSnapshot(state: object, before: unknown, entry: unknown, afterRecipe: unknown, explicitBeforeRecipe?: unknown): unknown;
+export function drawingReplaceHead(state: object, entry: unknown, afterRecipe: unknown): unknown;
+export function drawingCoalesceFrom(state: object, topEntry: unknown, entry: unknown, afterRecipe: unknown): boolean;
+export function drawingStepAmendable(state: object, entry: unknown, ids: string[]): boolean;
+export function drawingAmendEntry(state: object, entry: unknown, shapes: {id: string}[], afterRecipe: unknown, copyShapeFn?: (shape: unknown) => unknown): boolean;
+export function drawingNavigate(state: object, redo?: boolean, currentHistoryRecipeFn?: () => unknown): unknown;

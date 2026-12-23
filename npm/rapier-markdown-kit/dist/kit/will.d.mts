@@ -27,8 +27,25 @@ export function willMarkerOf(line: string): WillMarker | null;
 export function terminatorWidth(last: number, prior: number): number;
 export function stripOneTerminator(text: string): string;
 export interface WillSplice {pos: number; removed: string; inserted: string;}
+export interface WillJournalRecord {
+  id?: string;
+  splices: readonly WillSplice[];
+  transaction?: {
+    id: string;
+    operation?: string;
+    reverts?: string | null;
+    reapplies?: string | null;
+    sourceTransactionId?: string | null;
+    sourceTransactionIds?: readonly string[];
+  };
+}
+export interface WillJournalRestore {
+  initialSource: string;
+  records: readonly WillJournalRecord[];
+  selected: Iterable<string>;
+}
 export interface WillRestoreOptions {
-  restores?: readonly WillSplice[] | null;
+  restores?: WillJournalRestore | null;
 }
 export interface WillTransitionOptions extends WillRestoreOptions {
   restored?: Map<number, WillSplice[]> | null;

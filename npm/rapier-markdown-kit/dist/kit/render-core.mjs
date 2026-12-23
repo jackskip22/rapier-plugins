@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 import {htmlImageRecord, htmlRuntimeSource} from '../spec/html-blocks.mjs';
-import {finish, finishAsync, cloneTree, cleanTree, serializeTree, encodeUtf8Steps, pause} from './render-work.mjs';
+import {finish, finishAsync, cloneTree, cleanTree, serializeTree, encodeUtf8Steps, pause, needFrameYield, yieldToFrame, FORCE_FRAME_YIELD} from './render-work.mjs';
 import {fontFamilyCss} from '../spec/md-marks.mjs';
 import {readFontAssets, documentFontsCss} from '../spec/document-fonts.mjs';
-import {fontRequests, requireDocumentFonts} from './export-fonts.mjs';
+import {fontRequests, fontRequestsAsync, requireDocumentFonts} from './export-fonts.mjs';
 import {documentLanguage, documentSettingsFonts, pageSizeOf} from '../spec/document-settings.mjs';
 import {createLineMeasurer, linesHeight} from '../layout/model.mjs';
 import {markPrintCapitals, createPrintCapitals, followingPrintProse} from './print-capitals.mjs';
@@ -28,6 +28,49 @@ export function positionNativeDiagram(drawing) {
   const bounds=drawing.getBoundingClientRect(),host=surface.getBoundingClientRect(),
     left=bounds.left-host.left+(start-view[0])*bounds.width/view[2]-surface.clientWidth/2;
   surface.scrollLeft=Math.max(0,Math.min(surface.scrollWidth-surface.clientWidth,left));
+}
+export function presentNativeFlowchart(drawing) {
+  const winners = new Map();
+  for (const style of drawing.querySelectorAll('style')) {
+    for (const [, body] of String(style.textContent || '').matchAll(/@media\s*\(\s*prefers-color-scheme\s*:\s*dark\s*\)\s*\{((?:[^{}]*\{[^{}]*\})*)\s*\}/gi)) {
+      for (const [, selectors, declarations] of body.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        const pairs = [];
+        for (const entry of declarations.split(';')) {
+          const colon = entry.indexOf(':');
+          if (colon < 0) continue;
+          const property = entry.slice(0, colon).trim().toLowerCase();
+          if (!['fill', 'stroke', 'color', 'stop-color'].includes(property)) continue;
+          const dark = entry.slice(colon + 1).replace(/\s*!important\s*$/i, '').trim();
+          if (dark) pairs.push([property, dark]);
+        }
+        if (!pairs.length) continue;
+        for (const raw of selectors.split(',')) {
+          const selector = raw.trim();
+          if (!selector) continue;
+          const rank = (selector.match(/\[/g) || []).length;
+          const elements = [...(drawing.matches(selector) ? [drawing] : []), ...drawing.querySelectorAll(selector)];
+          for (const element of elements) {
+            let properties = winners.get(element);
+            if (!properties) winners.set(element, properties = new Map());
+            for (const [property, dark] of pairs) {
+              const light = element.getAttribute(property);
+              if (!light || (properties.get(property)?.rank ?? -1) > rank) continue;
+              properties.set(property, {light, dark, rank});
+            }
+          }
+        }
+      }
+    }
+    style.remove();
+  }
+  for (const [element, properties] of winners) for (const [property, pair] of properties)
+    element.style.setProperty(property, 'light-dark(' + pair.light + ', ' + pair.dark + ')', 'important');
+  drawing.classList.add('rapier-native-flowchart');
+  drawing.setAttribute('role', 'img');
+  drawing.setAttribute('aria-roledescription', 'flowchart');
+  drawing.style.width = drawing.getAttribute('width') + 'px';
+  drawing.style.maxWidth = 'none';
+  return drawing;
 }
 
 function createRenderer(runtime) {
@@ -79,8 +122,10 @@ async function _rapierBuildArtifact(options, providedContext) {
 	const fontCss = documentFontsCss(fontAssets);
 
 	if (opts.kind === 'publishing' || opts.kind === 'fragment') {
-		for (const diagram of context.semanticRoot.querySelectorAll('.diagram-block[data-diagram-native]'))
+		for (const diagram of context.semanticRoot.querySelectorAll('.diagram-block[data-diagram-native]')) {
+			if (work && needFrameYield(1)) { await yieldToFrame(); await pause(work); }
 			await _rapierFillDiagram(diagram, true);
+		}
 		const portableRoot = work ? await runtime._rapierProjectPortableRootAsync(context.semanticRoot, {baseName: base, keepDiagrams: true, work})
 			: _rapierProjectPortableRoot(context.semanticRoot, { baseName: base, keepDiagrams: true });
 		for (const element of portableRoot.children) if (!element.hasAttribute('lang')) element.setAttribute('lang', language);
@@ -94,7 +139,7 @@ async function _rapierBuildArtifact(options, providedContext) {
 			if (code) for (const element of portableRoot.querySelectorAll('pre,code,kbd,samp'))
 				element.style.fontFamily = code.css || fontFamilyCss(code.family);
 		}
-		if (fontIndex) await requireDocumentFonts(context.canonical, {parser: md, index: fontIndex, root: portableRoot, settings, fontCss, validateFont: runtime.validateFont,
+		if (fontIndex) await requireDocumentFonts(context.canonical, {parser: md, index: fontIndex, root: portableRoot, settings, fontCss, validateFont: runtime.validateFont, work,
 			css: _rapierArtifactStyles('system', false, false, false, '') + '\n' + _rapierDocumentSettingsCss(settings)});
 		const html = work ? await runtime._rapierPortableHtmlAsync(portableRoot, work) : _rapierPortableHtml(portableRoot);
 		return {
@@ -108,6 +153,7 @@ async function _rapierBuildArtifact(options, providedContext) {
 		{code: 'offline_plugin_unavailable', plugin});
 	if (completePage && context.semanticRoot.querySelector('.math-placeholder[data-rapier-math-source]')) throw unavailable('math');
 	for (const diagram of context.semanticRoot.querySelectorAll('.diagram-block[data-diagram-src]')) {
+		if (work && needFrameYield(1)) { await yieldToFrame(); await pause(work); }
 		const retained = diagram.getAttribute('data-diagram-state') === 'ready' && diagram.querySelector('.diagram-cache')?.querySelector('svg');
 		if (!(completePage && retained && _rapierProviders?.mermaid?.status !== 'ready')) await _rapierFillDiagram(diagram, true);
 		if (!completePage || diagram.hasAttribute('data-diagram-unclosed')) continue;
@@ -119,7 +165,7 @@ async function _rapierBuildArtifact(options, providedContext) {
 	if (completePage) {
 		if (context.semanticRoot.querySelector('span[data-rapier-math-source]'))
 			throw new Error('Web page not written; a required equation could not be rendered');
-		await _rapierRequireOfflinePageImages(context.semanticRoot);
+		await _rapierRequireOfflinePageImages(context.semanticRoot, work);
 	}
 	if (!completePage) for (const image of context.semanticRoot.querySelectorAll('svg image')) {
 		const href = image.getAttribute('data-rapier-remote-src') || image.getAttribute('href') || image.getAttribute('xlink:href') || '';
@@ -143,7 +189,9 @@ async function _rapierBuildArtifact(options, providedContext) {
 		else htmlExport()._rapierShareCapLongCodeBlocks(styledRoot);
 	}
 	if (typeof opts.afterRoot === 'function') await opts.afterRoot(styledRoot);
+	if (work && needFrameYield(2.5)) await pause(work);
 	markPrintCapitals(styledRoot);
+	if (work && needFrameYield(2.5)) await pause(work);
 	const highlights = _rapierArtifactPreference('highlights', ['accent', 'standard']);
 	const invertImageAlpha = _rapierArtifactPreference('invertImageAlpha', ['true', 'false']) !== 'false';
 	const versionMeta = document.querySelector('meta[name="rapier-version"]');
@@ -172,46 +220,59 @@ async function _rapierBuildArtifact(options, providedContext) {
 		+ (templatePage ? '\n' + templatePage.css : '');
 	let factoryFontCss = '';
 	if (!opts.print) {
-		if (fontIndex) await requireDocumentFonts(context.canonical, {parser: md, index: fontIndex, root: styledRoot, settings, css, fontCss, validateFont: runtime.validateFont});
+		if (fontIndex) await requireDocumentFonts(context.canonical, {parser: md, index: fontIndex, root: styledRoot, settings, css, fontCss, validateFont: runtime.validateFont, work});
 		if (typeof _rapierExportFontCss === 'function')
-			factoryFontCss = await _rapierExportFontCss(styledRoot, {settings, css, theme, portableFactory: true, customFontCss: fontCss});
+			factoryFontCss = await _rapierExportFontCss(styledRoot, {settings, css, theme, portableFactory: true, customFontCss: fontCss, work});
 		if (factoryFontCss) css += '\n' + factoryFontCss;
 	} else if (opts.kind === 'standalone') {
-		const fonts = await _rapierExportFontCss(styledRoot, {settings, css, theme});
+		const fonts = await _rapierExportFontCss(styledRoot, {settings, css, theme, work});
 		if (fonts) css += '\n' + fonts;
 	}
 	if (fontCss) css += '\n' + fontCss;
 	if (typeof opts.afterFonts === 'function') await opts.afterFonts(styledRoot, {css, fontCss, settings, language, theme});
+	if (work && needFrameYield(1.5)) await pause(work);
 	const carrier = completePage ? await htmlExport()._rapierSharedSourceCarrier(context, styledRoot) : '';
-	const bodyHtml = work
+	if (work && needFrameYield(1.5)) await pause(work);
+	const bodyHtml = opts.skipHtml ? '' : work
 		? await finishAsync(serializeTree(styledRoot), work) : styledRoot.innerHTML;
 	if (work) await pause(work, .95);
-	const nonce = _rapierArtifactNonce();
-	const layoutScript = opts.scripts !== false ? _rapierArtifactLayoutScript(styledRoot, nonce, {pictures:!opts.print}) : '';
-	const inkScript = !opts.print && opts.scripts !== false ? htmlExport()._rapierArtifactInkScript(styledRoot, nonce) : '';
-	const htmlScript = !opts.print && opts.scripts !== false && styledRoot.querySelector('[data-rapier-html],[data-rapier-animation]') ? '<script nonce="' + nonce + '">' + htmlRuntimeSource().replace(/<\/script/gi, '<\\/script') + '</script>' : '';
-	const page = '<!DOCTYPE html>\n'
-		+ '<html lang="' + escapeRapierHtmlText(language) + '" data-rapier-theme="' + theme + '" data-highlights="' + highlights + '" data-invert-image-alpha="' + (invertImageAlpha ? 'on' : 'off') + '">\n'
-		+ '<head>\n<meta charset="UTF-8">\n' + (carrier ? RapierPageReturnAddress.PAGE_SEED + '\n' : '')
-		+ '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-		+ '<meta name="responsive-embedded-sizing" content="allow-origins=*">\n'
-		+ '<meta http-equiv="Content-Security-Policy" content="' + _rapierExportedPageCsp(layoutScript || inkScript || htmlScript ? nonce : '', includeFonts || !!fontCss || !!factoryFontCss) + '">\n'
-		+ '<meta name="referrer" content="no-referrer">\n'
-		+ '<link rel="icon" href="data:,">\n'
-		+ _rapierPagePreviewMeta(styledRoot, pageTitle)
-		+ '<meta name="generator" content="Rapier ' + escapeRapierHtmlText(version) + '">\n'
-		+ '<title>' + escapeRapierHtmlText(pageTitle) + '</title>\n'
-		+ '<style>' + css + '</style>\n</head>\n'
-		+ '<body class="' + bodyClass + '">' + (templatePage ? '<div class="rapier-template-border" aria-hidden="true"></div>' : '') + '<main class="' + docClass + '" data-md-theme="' + theme + '">'
-		+ bodyHtml + '</main>' + carrier + layoutScript + inkScript + htmlScript + '</body>\n</html>';
+	let page = '';
+	if (!opts.skipHtml) {
+		if (work && needFrameYield(1)) await yieldToFrame();
+		const nonce = _rapierArtifactNonce();
+		const layoutScript = opts.scripts !== false ? _rapierArtifactLayoutScript(styledRoot, nonce, {pictures:!opts.print}) : '';
+		if (work && needFrameYield(1.5)) await yieldToFrame();
+		const inkScript = !opts.print && opts.scripts !== false ? htmlExport()._rapierArtifactInkScript(styledRoot, nonce) : '';
+		const htmlScript = !opts.print && opts.scripts !== false && styledRoot.querySelector('[data-rapier-html],[data-rapier-animation]') ? '<script nonce="' + nonce + '">' + htmlRuntimeSource().replace(/<\/script/gi, '<\\/script') + '</script>' : '';
+		const previewMeta = _rapierPagePreviewMeta(styledRoot, pageTitle);
+		if (work && needFrameYield(1.5)) await yieldToFrame();
+		page = '<!DOCTYPE html>\n'
+			+ '<html lang="' + escapeRapierHtmlText(language) + '" data-rapier-theme="' + theme + '" data-highlights="' + highlights + '" data-invert-image-alpha="' + (invertImageAlpha ? 'on' : 'off') + '">\n'
+			+ '<head>\n<meta charset="UTF-8">\n' + (carrier ? RapierPageReturnAddress.PAGE_SEED + '\n' : '')
+			+ '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+			+ '<meta name="responsive-embedded-sizing" content="allow-origins=*">\n'
+			+ '<meta http-equiv="Content-Security-Policy" content="' + _rapierExportedPageCsp(layoutScript || inkScript || htmlScript ? nonce : '', includeFonts || !!fontCss || !!factoryFontCss) + '">\n'
+			+ '<meta name="referrer" content="no-referrer">\n'
+			+ '<link rel="icon" href="data:,">\n'
+			+ previewMeta
+			+ '<meta name="generator" content="Rapier ' + escapeRapierHtmlText(version) + '">\n'
+			+ '<title>' + escapeRapierHtmlText(pageTitle) + '</title>\n'
+			+ '<style>' + css + '</style>\n</head>\n'
+			+ '<body class="' + bodyClass + '">' + (templatePage ? '<div class="rapier-template-border" aria-hidden="true"></div>' : '') + '<main class="' + docClass + '" data-md-theme="' + theme + '">'
+			+ bodyHtml + '</main>' + carrier + layoutScript + inkScript + htmlScript + '</body>\n</html>';
+	}
+	const resolvedFontRequests = !fontCss ? [] : work
+		? await fontRequestsAsync(styledRoot, {settings, css, fontCss}, work)
+		: fontRequests(styledRoot, {settings, css, fontCss});
 
 	return {
 		html: page,
 		filename: base + '.html',
 		bodyHtml,
+		...(opts.skipHtml ? {styledRoot} : {}),
 		css,
 		fontCss,
-		fontRequests: fontCss ? fontRequests(styledRoot, {settings, css, fontCss}) : [],
+		fontRequests: resolvedFontRequests,
 		settings,
 		templatePage: templatePage && {url: templatePage.url, width: templatePage.width, height: templatePage.height, margins: templatePage.margins},
 		docClass,
@@ -258,9 +319,7 @@ function _rapierDarkPaperSvgUrl(url, paperInk) {
 	catch (_) { return url; }
 	const inked = ink(text, {dark: true, paperInk});
 	if (inked === text) return url;
-	let binary = '';
-	for (const byte of new TextEncoder().encode(inked)) binary += String.fromCharCode(byte);
-	return 'data:image/svg+xml;base64,' + btoa(binary);
+	return globalThis.RapierImageAssets.svgDataURL(new TextEncoder().encode(inked));
 }
 
 function _rapierPagePreviewMeta(root, fallbackTitle) {
@@ -352,9 +411,12 @@ function* _rapierProjectStyledRootSteps(semanticRoot, options) {
 	yield* _rapierPrefixPortableAnchorsSteps(root, opts.baseName || metadata.filename || 'document');
 
 	if (opts.sanitized) {
-		for (const cache of root.querySelectorAll('.diagram-cache')) {
-			yield;
+		const caches = root.querySelectorAll('.diagram-cache');
+		yield;
+		for (const cache of caches) {
+			if (needFrameYield(12)) yield FORCE_FRAME_YIELD;
 			cache.innerHTML = sanitizeRapierHtml(cache.innerHTML, 'export');
+			yield;
 		}
 	}
 	const admitted = opts.sanitized ? root : yield* cleanTree(root, sanitizeRapierHtml, 'export');
@@ -371,7 +433,7 @@ function _rapierPaintCode(el, html) {
 	el.classList.add('tok');
 }
 
-function _rapierPrefixPortableAnchors(root, baseName) { return finish(_rapierPrefixPortableAnchorsSteps(root, baseName)); }
+function _rapierPrefixPortableAnchors(root, baseName, state = null) { return finish(_rapierPrefixPortableAnchorsSteps(root, baseName, state)); }
 
 function _rapierPortableAnchorId(baseName, id) {
 	const slug = String(baseName || 'document').toLowerCase()
@@ -380,9 +442,10 @@ function _rapierPortableAnchorId(baseName, id) {
 	return 'rapier-anchor-' + slug + '-' + (String(id).replace(/[^a-z0-9_-]+/gi, '-').replace(/^-+|-+$/g, '') || 'anchor');
 }
 
-function* _rapierPrefixPortableAnchorsSteps(root, baseName) {
-	const ids = new Map(), svgIds = new Map();
-	const used = new Set();
+function* _rapierPrefixPortableAnchorsSteps(root, baseName, state = null) {
+	const ids = state?.ids || new Map(), svgIds = new Map();
+	const used = state?.used || new Set();
+	const deferDocumentHrefs = state?.deferDocumentHrefs === true;
 	const scopeOf = element => {
 		if (typeof element?.closest !== 'function') return null;
 		let svg = element.closest('svg');
@@ -390,7 +453,9 @@ function* _rapierPrefixPortableAnchorsSteps(root, baseName) {
 		return svg;
 	};
 
-	for (const element of root.querySelectorAll('[id]')) { yield;
+	const idElements = root.querySelectorAll('[id]');
+	yield;
+	for (const element of idElements) { yield;
 		const oldId = element.id;
 		if (!oldId) continue;
 		const first = _rapierPortableAnchorId(baseName, oldId);
@@ -408,7 +473,9 @@ function* _rapierPrefixPortableAnchorsSteps(root, baseName) {
 		element.id = nextId;
 	}
 
-	for (const element of root.querySelectorAll('*')) { yield;
+	const allElements = root.querySelectorAll('*');
+	yield;
+	for (const element of allElements) { yield;
 		const svg = scopeOf(element), local = svgIds.get(svg);
 		const rewriteId = value => (svg ? local?.get(value) : ids.get(value)) || '';
 		const decodeFragment = value => { try { return decodeURIComponent(value); } catch (_) { return value; } };
@@ -421,6 +488,7 @@ function* _rapierPrefixPortableAnchorsSteps(root, baseName) {
 			const mapped = target[0] === '#' && rewriteId(decodeFragment(target.slice(1)));
 			return mapped ? 'url(#' + mapped + ')' : whole;
 		});
+		if (deferDocumentHrefs && !svg) continue;
 		for (const attribute of Array.from(element.attributes)) {
 			const name = attribute.name, value = attribute.value;
 			if (name === 'href' || name === 'xlink:href') {
@@ -480,6 +548,10 @@ function _rapierArtifactNonce() {
 }
 
 async function _rapierSharedSourceHash(source, work = null) {
+	if (work && typeof globalThis._rapierExportWorkerCall === 'function' && source.length > 32768) {
+		const out = await globalThis._rapierExportWorkerCall('sha256', {}, [], work, source);
+		return out.hex;
+	}
 	const bytes = work ? await finishAsync(encodeUtf8Steps(source), work) : new TextEncoder().encode(source);
 	const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
 	return Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join('');
@@ -688,15 +760,22 @@ function* _rapierSharedPageLayoutSteps(root) {
 	}
 }
 
-async function _rapierRequireOfflinePageImages(root) {
-	const missing = [];
-	const embedded = value => globalThis.RapierImageAssets.dataImage(String(value || '').trim());
+async function _rapierRequireOfflinePageImages(root, work = null) {
+	const missing = [], seenData = new Map();
+	const embedded = value => {
+		const key = String(value || '').trim();
+		if (seenData.has(key)) return seenData.get(key);
+		const ok = !!globalThis.RapierImageAssets.dataImage(key);
+		if (key.length <= 4096 || seenData.size < 256) seenData.set(key, ok);
+		return ok;
+	};
 	const requireResource = (value, label) => {
 		const source = String(value || '').trim();
 		if (!source || source.startsWith('#') || embedded(source)) return;
 		missing.push(label + ': ' + (source.startsWith('data:') ? '(unsupported embedded resource)' : source));
 	};
 	for (const [index, image] of [...root.querySelectorAll('img,[data-rapier-remote-src],image,source[srcset]')].entries()) {
+		if (work && (index & 15) === 0 && needFrameYield(2.5)) await pause(work);
 		const tag = image.tagName.toLowerCase();
 		const src = image.getAttribute('data-rapier-remote-src') ?? image.getAttribute(tag === 'image' ? 'href' : 'src') ?? image.getAttribute('xlink:href') ?? '';
 		const srcset = image.getAttribute('srcset') || '';
@@ -716,22 +795,31 @@ async function _rapierRequireOfflinePageImages(root) {
 		}
 		const alt = image.getAttribute('data-rapier-remote-alt') ?? image.getAttribute('alt') ?? '';
 		for (const source of new Set(sources)) {
-			if (globalThis.RapierImageAssets.dataImage(source)) continue;
+			if (embedded(source)) continue;
 			const destination = /^data:/i.test(source) ? '(unsupported embedded image)' : source || '(missing image source)';
 			missing.push('Picture ' + (index + 1) + (alt ? ' — ' + alt : '') + ': ' + destination);
 		}
 	}
 	const sourceTags = new Set(['audio', 'video', 'source', 'track', 'input', 'iframe', 'embed', 'script']);
 	const cssAttributes = new Set(['style', 'fill', 'stroke', 'filter', 'clip-path', 'mask', 'marker-start', 'marker-mid', 'marker-end', 'cursor', 'color-profile']);
-	for (const element of root.querySelectorAll('*')) {
+	let scanned = 0;
+	const allNodes = root.querySelectorAll('*');
+	if (work && needFrameYield(2.5)) await pause(work);
+	for (const element of allNodes) {
+		if (work && (++scanned & 31) === 0 && needFrameYield(2.5)) await pause(work);
 		const tag = String(element.localName || element.tagName || '').toLowerCase();
 		if (sourceTags.has(tag)) requireResource(element.getAttribute('src'), tag + ' source');
-		for (const attribute of ['poster', 'background']) requireResource(element.getAttribute(attribute), tag + ' ' + attribute);
+		if (element.hasAttribute('poster')) requireResource(element.getAttribute('poster'), tag + ' poster');
+		if (element.hasAttribute('background')) requireResource(element.getAttribute('background'), tag + ' background');
 		if (tag === 'object') requireResource(element.getAttribute('data'), 'object source');
-		if (tag === 'link' || element.namespaceURI === 'http://www.w3.org/2000/svg' && tag !== 'a')
-			for (const attribute of ['href', 'xlink:href']) requireResource(element.getAttribute(attribute), tag + ' ' + attribute);
+		if (tag === 'link' || element.namespaceURI && element.namespaceURI.endsWith('svg') && tag !== 'a') {
+			if (element.hasAttribute('href')) requireResource(element.getAttribute('href'), tag + ' href');
+			if (element.hasAttribute('xlink:href')) requireResource(element.getAttribute('xlink:href'), tag + ' xlink:href');
+		}
 		for (const attribute of element.attributes || []) if (cssAttributes.has(attribute.name.toLowerCase())) {
-			const urls = _rapierCssValueUrls(attribute.value);
+			const rawValue = attribute.value;
+			if (!rawValue.includes('(') && !rawValue.includes('\\')) continue;
+			const urls = _rapierCssValueUrls(rawValue);
 			if (urls === null) missing.push(tag + ' ' + attribute.name + ': (unresolved CSS resource)');
 			else for (const url of urls) requireResource(url, tag + ' ' + attribute.name);
 		}
@@ -1145,8 +1233,10 @@ function _rapierArtifactTypographyScript(root) {
     _rapierBuildPublishedPage: async context => htmlExport()._rapierBuildPublishedPage(context),
     _rapierProjectStyledRoot,
     _rapierDocxRenderStyles: root => docxStyle()._rapierDocxRenderStyles(root),
+    _rapierDocxRenderStylesAsync: (root, work) => docxStyle()._rapierDocxRenderStylesAsync(root, work),
     _rapierPaintCode,
     _rapierPrefixPortableAnchors,
+    presentNativeFlowchart,
     _rapierDocumentSettingsOf,
     _rapierDocumentSettingsCss,
     _rapierExportedPageCsp,

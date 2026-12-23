@@ -4,7 +4,7 @@ Thirteen small documents, each covering one placement fact from [the Markdown
 standard](https://github.com/jackskip22/rapier/blob/main/docs/markdown-standard.md): inline (no layout comment), width/x/align, `wrap=around`
 with a real alpha silhouette, `wrap=box`, `behind`, `front`, `rotate=` on a plain raster, a foreign
 SVG "drawing" already turned in its own bytes, a ring drawing whose unfilled interior takes a line of
-text, both-sides wrapping around a centred picture, the neighbour search skipping a second, unrelated
+text, both-sides wrapping around a centered picture, the neighbor search skipping a second, unrelated
 picture, a rule after a picture (a barrier, so the paragraph before it anchors), and RTL (Arabic) text.
 
 The fixtures were captured at a 30.8 px line (`measurer.lineHeight`, 1.75 × the 17.6 px body). The reference
