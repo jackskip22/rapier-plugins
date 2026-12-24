@@ -653,3 +653,21 @@ test('a picture whose color profile the check cannot read is kept to the last pi
   assert.deepEqual(v.trashed, ['a.png']);
   assert.equal((r as {kept?: string}).kept, 'pixels');
 });
+
+test('a see-through WebP or small PNG keeps its colors to the last value, or its original stays', async () => {
+  const at = (x: number, y: number) => [(x * x * 7 + y * 37) % 251, (x * 5 + y * y) % 253, 200, x < 4 ? 40 : 255], color = (x: number, y: number) => { const i = ((x / 3 | 0) + (y >> 1)) % 16; return [i * 16 + 3, 255 - i * 13, i * 9 + 40, i * 16 + 5]; };
+  const samples = (of: (x: number, y: number) => number[]) => new Uint8Array(Array.from({length: 32 * 48}, (_, i) => of(i % 48, i / 48 | 0)).flat());
+  const files = {'see-through.webp': samples(at), 'see-through-turned.webp': samples(at), 'see-through-16.png': samples(color)};
+  for (const [name, own] of Object.entries(files)) {
+    const rounded = own.map((v, i) => { const a = own[i | 3]; return (i & 3) === 3 ? v : a ? Math.min(255, Math.round(Math.round(v * a / 255) * 255 / a)) : 0; });
+    const browser = async () => ({data: rounded.slice(), width: 48, height: 32}), v = new FakeVault();
+    v.add(name, fx(name));
+    const [res] = await runBatch(v, {destExt: 'jxl', removeOriginals: true,
+      transform: async (b, ext) => { const r = await convert(b, ext, {mode: 'screenshot', exactScreenshots: true}, browser); return r.bytes ? {bytes: r.bytes, kept: r.kept, receipt: r.receipt} : {bytes: null, reason: r.reason ?? 'no'}; },
+      verify: async (src, ext, out, kept, receipt) => verifyJxl(src, ext, out, kept as never, receipt, browser)}, plan(v, [cand(v, name)], 'jxl'), never);
+    assert.equal(res.status, 'done', `${name}: ${(res as {reason?: string}).reason}`);
+    const {data} = await decode(await v.read(name.replace(/\w+$/, 'jxl')), {format: 'uint8'}), exact = Buffer.from(own).equals(Buffer.from(data as unknown as Uint8Array));
+    assert.equal(v.trashed.length, exact ? 1 : 0, name);
+    if (name.endsWith('.png')) assert.ok(exact, name);
+  }
+});

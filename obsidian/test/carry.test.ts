@@ -47,6 +47,7 @@ test('what goes along with a WebP, a GIF, a JPEG made smaller and a HEIC', () =>
   const webp = fx('lossless.webp'), gif = fx('anim.gif'), jpeg = fx('photo.jpg'), heic = fx('iphone-portrait.heic'), end = gif.length - 1;
   const block = (body: Uint8Array) => join(gif.subarray(0, end), new Uint8Array([0x21]), body, gif.subarray(end));
   for (const b of [webp, gif, fx('anim.webp'), fx('p3-anim.webp')]) assert.deepEqual(partsOf(b), {other: []});
+  assert.deepEqual(partsOf(riff(webp, 'JUNK', new Uint8Array(6))), {other: []}, 'filler is no part of what the picture holds');
   const xap = 'http://ns.adobe.com/xap/1.0/\0';
   assert.deepEqual(partsOf(riff(webp, 'EXIF', exif(6))).exif, exif(6), 'browsers show a WebP without its turn, so the turn is still told');
   for (const [b, names] of [

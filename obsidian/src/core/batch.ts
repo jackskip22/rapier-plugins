@@ -106,7 +106,7 @@ async function convertOne(port: BatchPort, job: Job, item: Planned, signal?: Abo
   const linked = await relink(port, notes, src.path, dest);
   const others = await port.otherReferrers(src.path);
   let removed = false;
-  if ((isVideoExt(split(src.path).ext) ? job.removeVideos : job.removeOriginals) && (out.kept === 'jpeg-bytes' || check.whole || sourceWhole(input)) && linked.ok && others.length === 0 && unchanged(before, port.stat(src.path))) {
+  if ((isVideoExt(split(src.path).ext) ? job.removeVideos : job.removeOriginals) && !check.rounded && (out.kept === 'jpeg-bytes' || check.whole || sourceWhole(input)) && linked.ok && others.length === 0 && unchanged(before, port.stat(src.path))) {
     const again = await port.read(src.path).catch(() => null);
     if (again && await sha256(again) === srcSha) {
       try { await port.trash(src.path); removed = true; } catch { removed = false; }

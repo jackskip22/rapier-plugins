@@ -55,7 +55,7 @@ function webp(b, {draws, named, exif, xmp}) {
       const name = tag4(b, at), length = u32le(b, at + 4), next = at + 8 + length + (length & 1), body = b.subarray(at + 8, at + 8 + length);
       if (at + 8 + length > end) return at;
       named(name, at);
-      if (['VP8 ', 'VP8L', 'VP8X', 'ALPH', 'ICCP', 'ANIM'].includes(name)) draws(at, next);
+      if (['VP8 ', 'VP8L', 'VP8X', 'ALPH', 'ICCP', 'ANIM', 'JUNK'].includes(name)) draws(at, next);
       else if (name === 'ANMF') { draws(at, at + 24); chunks(at + 24, at + 8 + length); if (length & 1) draws(next - 1, next); }
       else if (name === 'EXIF') exif(body, at, next);
       else if (name === 'XMP ') xmp(body, at, next);

@@ -1153,7 +1153,8 @@ export default class JxlPlugin extends Plugin {
         const out = await this.engine.convert(input, ext, {mode: this.settings.look, quality: this.settings.quality, effort, exactScreenshots: this.settings.exactScreenshots, largestSide: this.settings.largestSide, maxPixels: maxPixels()});
         if (out.bytes) {
           const check = await this.engine.verifyJxl(input, ext, out.bytes, out.kept ?? 'lossy', out.receipt);
-          if (check.ok) { bytes = out.bytes; outExt = 'jxl'; note = `Saved as JPEG XL, ${fmt(input.length)} to ${fmt(bytes.length)}.`; }
+          if (check.ok && check.rounded) note = `Saved as ${ext.toUpperCase()}.`;
+          else if (check.ok) { bytes = out.bytes; outExt = 'jxl'; note = `Saved as JPEG XL, ${fmt(input.length)} to ${fmt(bytes.length)}.`; }
           else note = `Saved as ${ext.toUpperCase()}. ${check.reason}`;
         } else if (out.reason !== 'No smaller.') note = `Saved as ${ext.toUpperCase()}. ${out.reason ?? ''}`;
       }

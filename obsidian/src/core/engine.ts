@@ -125,15 +125,42 @@ async function raster(bytes: Uint8Array, ext: string, fallback: BrowserRaster): 
 }
 
 type Pixels = {data: Uint8Array | Uint16Array; width: number; height: number; bitDepth?: number; icc?: Uint8Array; colorSpace?: string; transferFunction?: string};
-interface Still {source: Pixels | Blob; pixels: Pixels; exact: boolean}
+interface Still {source: Pixels | Blob; pixels: Pixels; exact: boolean; plain: boolean; rounded: boolean}
 async function stillOf(bytes: Uint8Array, ext: string, fallback: BrowserRaster, maxPixels?: number): Promise<Still> {
   const {data, width, height, icc = await profileOf(bytes), ...more} = isHeic(bytes, '', 'x.' + ext) ? await heicOf(bytes, maxPixels) : await raster(bytes, ext, fallback);
   const pixels = {data, width, height, ...(icc ? {icc} : {}), ...more}, exact = profileOfTables(icc);
-  if (!isPng(bytes)) return {source: pixels, pixels, exact};
+  const read = (isPng(bytes) && (bytes[24] !== 8 || bytes[28] !== 0) || isWebp(bytes)) && seeThrough(pixels.data);
+  if (!isPng(bytes)) {
+    const own = read && !exact && await readsWebp();
+    return {source: own ? new Blob([webpPicture(bytes) as BlobPart], {type: 'image/webp'}) : pixels, pixels, exact, plain: true, rounded: read && !own};
+  }
   const {colorEncoding: {primaries, transferFunction: curve, gamma = 0}, orientation} = await inspect(bytes) as unknown as {colorEncoding: {primaries?: string; transferFunction: string; gamma?: number}; orientation: number};
   const own = !icc && !((primaries ?? 'srgb') === 'srgb' && (curve === 'srgb' || Math.abs(gamma - 0.455) < 0.005));
-  return own || bytes[24] > 8 || orientation !== 1 ? {source: new Blob([bytes as BlobPart], {type: 'image/png'}), pixels, exact: exact || own} : {source: pixels, pixels, exact};
+  const plain = !(own || bytes[24] > 8 || orientation !== 1);
+  return {source: plain && !read ? pixels : new Blob([bytes as BlobPart], {type: 'image/png'}), pixels, exact: exact || own, plain, rounded: false};
 }
+const seeThrough = (data: Uint8Array | Uint16Array): boolean => {
+  if (data instanceof Uint8Array) for (let i = 3; i < data.length; i += 4) if (data[i] && data[i] < 255) return true;
+  return false;
+};
+export function webpPicture(b: Uint8Array): Uint8Array {
+  const view = new DataView(b.buffer, b.byteOffset, b.byteLength), kept: Uint8Array[] = [b.slice(0, 12)];
+  for (let pos = 12; pos + 8 <= b.length;) {
+    const end = Math.min(b.length, pos + 8 + view.getUint32(pos + 4, true) + (view.getUint32(pos + 4, true) & 1)), name = fourcc(b, pos), chunk = b.slice(pos, end);
+    if (name === 'VP8X') chunk[8] &= ~12;
+    if (name !== 'EXIF' && name !== 'XMP ') kept.push(chunk);
+    pos = end;
+  }
+  const out = join(...kept);
+  new DataView(out.buffer).setUint32(4, out.length - 8, true);
+  return out;
+}
+let webpRead: Promise<boolean> | undefined;
+const readsWebp = () => webpRead ??= (async () => {
+  const {bytes} = await encodeStill(new Blob([Uint8Array.from(atob(ONE_PIXEL), c => c.charCodeAt(0))], {type: 'image/webp'}), {fidelity: 'exact', effort: 1});
+  return bytesOf(await decode(bytes, {format: 'uint8'})).join() === '200,100,50,40';
+})().catch(() => false);
+const ONE_PIXEL = 'UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAEAdQsiJXpiiBiOh/AAA=';
 async function heicOf(bytes: Uint8Array, maxPixels?: number): Promise<Pixels> {
   const {data, width, height, bitDepth, icc, colorSpace, transferFunction} = await decodeHeic(bytes, maxPixels);
   return {data, width, height, ...(bitDepth > 8 ? {bitDepth} : {}), ...(icc ? {icc} : colorSpace && transferFunction ? {colorSpace, transferFunction} : {})};
@@ -374,7 +401,7 @@ const same = (a: Uint8Array, b: Uint8Array): boolean => {
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
   return true;
 };
-export type Check = {ok: true; whole?: boolean} | {ok: false; reason: string};
+export type Check = {ok: true; whole?: boolean; rounded?: boolean} | {ok: false; reason: string};
 
 export async function verifyJxl(source: Uint8Array, ext: string, jxl: Uint8Array, kept: Kept, receipt?: Receipt, fallback: BrowserRaster = browserRaster, frames: AnimatedFrames = browserFrames): Promise<Check> {
   try {
@@ -386,11 +413,11 @@ export async function verifyJxl(source: Uint8Array, ext: string, jxl: Uint8Array
     if (isApng(source) || isAnimatedWebp(source)) return await verifyAnimation(source, ext, jxl, frames);
     if (!receipt) return {ok: false, reason: 'The new file could not be checked.'};
     const bytes = await edit(carry(jxl, {other: []}), {jumb: null});
-    const {source: original, pixels} = isJpeg(source) || isGif(source) ? {source, pixels: undefined} : await stillOf(source, ext, fallback);
+    const {source: original, pixels, plain, rounded} = isJpeg(source) || isGif(source) ? {source, pixels: undefined, plain: false, rounded: false} : await stillOf(source, ext, fallback);
     if (pixels && kept === 'pixels' && profileOfTables(pixels.icc)) return same(bytesOf(await decode(jxl, {format: 'uint8', colorSpace: 'original'})), bytesOf(pixels)) ? {ok: true} : CHANGED;
-    await verify((original instanceof Blob ? source : original) as never, claimed(bytes, receipt) as never, {maxPixels: MAX_PIXELS});
-    if (receipt.kept === 'lossy' && kept !== 'resized' && original === pixels && pixels?.data instanceof Uint8Array && !await asBright(jxl, pixels as Raster, receipt)) return CHANGED;
-    return kept === 'resized' && isJpeg(source) ? {ok: true, whole: await jpegState(source) === 'whole'} : {ok: true};
+    await verify((original instanceof Blob ? new Uint8Array(await original.arrayBuffer()) : original) as never, claimed(bytes, receipt) as never, {maxPixels: MAX_PIXELS});
+    if (receipt.kept === 'lossy' && kept !== 'resized' && plain && pixels?.data instanceof Uint8Array && !await asBright(jxl, pixels as Raster, receipt)) return CHANGED;
+    return kept === 'resized' && isJpeg(source) ? {ok: true, whole: await jpegState(source) === 'whole'} : rounded && kept === 'pixels' ? {ok: true, rounded} : {ok: true};
   } catch (e) {
     return (e as {code?: string}).code === 'JXL_TARGET' ? CHANGED : {ok: false, reason: message(e)};
   }
@@ -419,11 +446,12 @@ async function verifyAnimation(source: Uint8Array, ext: string, jxl: Uint8Array,
   if (!a) return fail();
   const list = a.frames as Iterable<AnimatedFrame> & AsyncIterable<AnimatedFrame>;
   const iter = ((list as AsyncIterable<AnimatedFrame>)[Symbol.asyncIterator]?.() ?? (list as Iterable<AnimatedFrame>)[Symbol.iterator]()) as AsyncIterator<AnimatedFrame> | Iterator<AnimatedFrame>;
-  let bad: string | null = null, backIcc: Uint8Array | null | undefined;
+  let bad: string | null = null, rounded = false, backIcc: Uint8Array | null | undefined;
   const compare = async (frame: {data: ArrayBufferView; width: number; height: number; durationSeconds: number}) => {
     if (bad) return;
     const next = await iter.next();
     if (next.done) { bad = 'The animation did not read back.'; return; }
+    rounded ||= isAnimatedWebp(source) && seeThrough(next.value.data);
     if (frame.width !== a.width || frame.height !== a.height) bad = 'The animation did not read back.';
     else if (!same(bytesOf(frame), next.value.data) || Math.abs(frame.durationSeconds * 1000 - next.value.duration) > 1) bad = 'The animation did not read back the same.';
   };
@@ -441,7 +469,7 @@ async function verifyAnimation(source: Uint8Array, ext: string, jxl: Uint8Array,
   if (loops !== a.loops) return {ok: false, reason: 'The animation did not read back with the same repeats.'};
   if (a.hiddenDefault) return {ok: false, reason: 'The animation has a separate first picture.'};
   if (a.icc && !(backIcc && same(backIcc, a.icc))) return {ok: false, reason: 'The animation did not read back with its colors.'};
-  return {ok: true};
+  return rounded ? {ok: true, rounded} : {ok: true};
 }
 
 export async function verifyPng(jxl: Uint8Array, png: Uint8Array): Promise<Check> {
