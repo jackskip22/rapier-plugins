@@ -17,7 +17,7 @@ Settings, Community plugins, Browse, search for "JPEG XL", Install, Enable.
 ## Your files
 
 - Each new image is checked against the original before any link changes.
-- Originals are kept unless you turn on **Remove originals**, then they go to Obsidian's trash.
+- Originals are kept unless you turn on **Remove originals**, then they go to Obsidian's trash. Videos stay unless **Remove videos** is on too.
 - **Undo the last conversion** restores links.
 - An image is replaced only if the new file is smaller.
 - Everything runs on your device. No network, no telemetry. No file leaves your vault. Feedback in the plugin's settings opens your own browser only when you press Report.

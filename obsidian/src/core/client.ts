@@ -1,4 +1,4 @@
-import type {Check, ConvertOptions, Converted, Kept, Part, VideoAnimationInput} from './engine.js';
+import type {Check, ConvertOptions, Converted, Kept, Part, Receipt, VideoAnimationInput} from './engine.js';
 import type {Look} from './classify.js';
 
 declare const __WORKER_SOURCE_Z__: string;
@@ -146,9 +146,9 @@ export class Engine {
     return this.show.call<{png: Uint8Array; width: number; height: number; frames: number; animated: boolean; streamed?: true}>('display', [b, maxPixels, keepBytes], [b.buffer], undefined, onPart as ((v: unknown) => unknown) | undefined);
   }
   isAnimated(bytes: Uint8Array) { const b = this.copy(bytes); return this.show.call<boolean>('isAnimated', [b], [b.buffer]); }
-  verifyJxl(source: Uint8Array, ext: string, jxl: Uint8Array, kept: Kept) {
+  verifyJxl(source: Uint8Array, ext: string, jxl: Uint8Array, kept: Kept, receipt?: Receipt) {
     const a = this.copy(source), b = this.copy(jxl);
-    return this.work.call<Check>('verifyJxl', [a, ext, b, kept], [a.buffer, b.buffer]);
+    return this.work.call<Check>('verifyJxl', [a, ext, b, kept, receipt], [a.buffer, b.buffer]);
   }
   verifyPng(jxl: Uint8Array, png: Uint8Array) {
     const a = this.copy(jxl), b = this.copy(png);

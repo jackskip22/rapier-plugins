@@ -43,7 +43,7 @@ test('a PNG photograph bigger than Largest side is scaled down, its shape kept, 
   const px = await pixelsOf(out.bytes!);
   assert.equal(longest(px), side);
   assert.ok(Math.abs(px.width / px.height - src.width / src.height) < 0.02);
-  assert.deepEqual(await verifyJxl(png, 'png', out.bytes!, 'resized', noBrowser), {ok: true});
+  assert.deepEqual(await verifyJxl(png, 'png', out.bytes!, 'resized', out.receipt, noBrowser), {ok: true});
   assert.equal(await remake('png', out.bytes!, 'resized'), null);
 });
 
@@ -58,7 +58,7 @@ test('a JPEG bigger than Largest side is scaled down at the chosen quality and c
   const px = await pixelsOf(out.bytes!);
   assert.equal(longest(px), side);
   assert.ok(out.bytes!.length < plain.bytes!.length);
-  assert.deepEqual(await verifyJxl(jpeg, 'jpg', out.bytes!, 'resized', noBrowser), {ok: true, whole: true});
+  assert.deepEqual(await verifyJxl(jpeg, 'jpg', out.bytes!, 'resized', out.receipt, noBrowser), {ok: true, whole: true});
   assert.equal(await remake('jpg', out.bytes!, 'resized'), null);
 });
 

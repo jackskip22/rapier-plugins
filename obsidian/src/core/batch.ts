@@ -1,6 +1,7 @@
 import {countLinks, rewriteLinks} from './links.js';
 import {join, planBatch, split, type Candidate, type Planned} from './plan.js';
-import type {Check} from './engine.js';
+import type {Check, Receipt} from './engine.js';
+import {isVideoExt} from './format.js';
 import {sha256} from './hash.js';
 import {sourceWhole} from './whole.js';
 
@@ -20,12 +21,13 @@ export interface BatchPort {
   trash(path: string): Promise<void>;
 }
 
-export type Transformed = {bytes: Uint8Array; kept?: string} | {bytes: null; reason: string};
+export type Transformed = {bytes: Uint8Array; kept?: string; receipt?: Receipt} | {bytes: null; reason: string};
 export interface Job {
   destExt: string;
   transform(bytes: Uint8Array, ext: string, signal?: AbortSignal): Promise<Transformed>;
-  verify(source: Uint8Array, ext: string, output: Uint8Array, kept?: string): Promise<Check>;
+  verify(source: Uint8Array, ext: string, output: Uint8Array, kept: string | undefined, receipt: Receipt | undefined): Promise<Check>;
   removeOriginals: boolean;
+  removeVideos?: boolean;
 }
 
 export interface JournalEntry {src: string; dest: string; kept?: string; notes: string[]; removed: boolean; srcSize: number; srcSha: string; destSize: number; destSha: string}
@@ -94,7 +96,7 @@ async function convertOne(port: BatchPort, job: Job, item: Planned, signal?: Abo
   try {
     const back = await port.read(dest);
     if (!same(back, out.bytes)) return fail('The new file did not read back the same.');
-    check = await job.verify(input, split(src.path).ext, back, out.kept);
+    check = await job.verify(input, split(src.path).ext, back, out.kept, out.receipt);
   } catch (e) {
     return fail(e instanceof Error ? e.message : String(e));
   }
@@ -104,7 +106,7 @@ async function convertOne(port: BatchPort, job: Job, item: Planned, signal?: Abo
   const linked = await relink(port, notes, src.path, dest);
   const others = await port.otherReferrers(src.path);
   let removed = false;
-  if (job.removeOriginals && (out.kept === 'jpeg-bytes' || check.whole || sourceWhole(input)) && linked.ok && others.length === 0 && unchanged(before, port.stat(src.path))) {
+  if ((isVideoExt(split(src.path).ext) ? job.removeVideos : job.removeOriginals) && (out.kept === 'jpeg-bytes' || check.whole || sourceWhole(input)) && linked.ok && others.length === 0 && unchanged(before, port.stat(src.path))) {
     const again = await port.read(src.path).catch(() => null);
     if (again && await sha256(again) === srcSha) {
       try { await port.trash(src.path); removed = true; } catch { removed = false; }

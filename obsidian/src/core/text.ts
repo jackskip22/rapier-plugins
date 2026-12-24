@@ -1,3 +1,4 @@
+import {isShown} from './format.js';
 import {codeRanges, decodeLink, isUrl} from './links.js';
 
 export function embedSize(alt: string | null): {width?: number; height?: number} {
@@ -37,7 +38,7 @@ export function embedSizeNow(prev: EmbedAttrs | null, now: EmbedAttrs, last?: Si
   return embedSizeOf(now);
 }
 
-const WIKI_EMBED = /!\[\[([^\]\n|#^]*\.jxl)(?:[#^][^\]\n|]*)?(?:\|([^\]\n]*))?\]\]/gi;
+const WIKI_EMBED = /!\[\[([^\]\n|#^]*\.(?:jxl|hei[cf]))(?:[#^][^\]\n|]*)?(?:\|([^\]\n]*))?\]\]/gi;
 const MD_EMBED = /!\[([^\]\n]*)\]\((<[^>\n]+>|(?:[^()\s\n]+|\([^()\s\n]*\))+)(?:\s+(?:"[^"\n]*"|'[^'\n]*'))?\)/g;
 
 export function embedsInText(text: string): EmbedMatch[] {
@@ -55,7 +56,7 @@ export function embedsInText(text: string): EmbedMatch[] {
     const inner = decodeLink(raw.startsWith('<') ? raw.slice(1, -1) : raw);
     const hash = inner.indexOf('#');
     const target = (hash < 0 ? inner : inner.slice(0, hash)).trim();
-    if (isUrl(target) || !/\.jxl$/i.test(target)) continue;
+    if (isUrl(target) || !isShown(target)) continue;
     out.push({from, to: from + m[0].length, target, size: embedSize(m[1] ?? null)});
   }
   out.sort((a, b) => a.from - b.from || a.to - b.to);

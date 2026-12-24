@@ -1,0 +1,78 @@
+{
+ "note": "The bytes of carried-parts-v1.jxl never change. A box laid out in another way says version 2.",
+ "file": {
+  "length": 1918,
+  "sha256": "254c2da7b6ac53a4f6456061b152a2d9452fe61ceb8e575caa4e7c311f0a18a4"
+ },
+ "picture": {
+  "length": 560,
+  "sha256": "631609e1b9976fa04b5af1e927c7de732a7e60a2e3dd5e4378edfcc8df51279f"
+ },
+ "exif": [
+  {
+   "length": 182,
+   "sha256": "bff62b8625592e9d14f09721fa777632f12f0f3403734236597d06fb0a2882f7"
+  },
+  {
+   "length": 26,
+   "sha256": "a109e7d7e3288ac9bedb3d75400108e87fd210e7b43969069f0cf3c41975bd63"
+  }
+ ],
+ "xmp": {
+  "length": 288,
+  "sha256": "00658340abfad63e17cd7a5be16d513a830f0bc02f97965913e91572d832f08c"
+ },
+ "jumb": [
+  {
+   "length": 40,
+   "sha256": "2820befadbcb544cd5a9ededf5c393e12eb44c56407d68f62bae7bb210bdba0d"
+  },
+  {
+   "length": 180,
+   "sha256": "e526236e150a8869911d93417ee909593306f7b213733b87e6744323284b3883"
+  }
+ ],
+ "gainMap": {
+  "image": {
+   "length": 163,
+   "sha256": "3caea63ff89982bccf6df9626cb443eeba365f03fa807d8f6159f34f5b2e2cd5"
+  },
+  "metadata": {
+   "length": 61,
+   "sha256": "94300aab29e6885a47f9d76d058832dac1092d3520461cc3f03d15ec2a3d763b"
+  }
+ },
+ "other": [
+  {
+   "name": "depth",
+   "type": "image/hevc",
+   "at": 4096,
+   "length": 300,
+   "sha256": "243135c6471f6633d41bdf88106de04fdaf8fff9afdd8de5b1c59f0409db82aa"
+  },
+  {
+   "name": "matte: skin",
+   "type": "image/hevc",
+   "at": 5000000000,
+   "length": 2200,
+   "sha256": "ead103c5f6ab14a042063277185808eb29eb43eef45cbdd12897e7078f5da9ef"
+  },
+  {
+   "name": "motion é 動",
+   "length": 64,
+   "sha256": "6fb98ac25cf8de3c9cc8a5579567bd00b09e6eeb490b441e9a27f55a6ea8776d"
+  },
+  {
+   "name": "depth",
+   "type": "x-again/y",
+   "at": 0,
+   "length": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "name": "zeros",
+   "length": 70000,
+   "sha256": "f51b279903037b37ea1828a1021499995718d38016cad6c0da30962a41be052f"
+  }
+ ]
+}

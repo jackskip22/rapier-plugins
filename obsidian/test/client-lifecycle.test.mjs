@@ -25,7 +25,7 @@ before(async () => {
   try {
     await mkdir(scratch, {recursive: true});
     await symlink(resolve(here, 'family'), join(scratch, 'family'), 'dir');
-    await symlink(resolve(here, 'jxl'), join(scratch, 'jxl'), 'dir');
+    for (const dir of ['jxl', 'images']) await symlink(resolve(here, dir), join(scratch, dir), 'dir');
     await cp(join(here, 'src'), join(scratch, 'src'), {recursive: true});
     for (const file of ['build.mjs', 'build-config.mjs']) await cp(join(here, file), join(scratch, file));
     await mkdir(join(scratch, 'node_modules'));
@@ -126,6 +126,7 @@ function host(imageDecoder, customDate) {
     }
     set src(value) { this.shown.push(value); this._src = value; this.attrs.set('src', value); }
     get src() { return this._src ?? ''; }
+    async decode() { if (this.src.startsWith('data:image/heic') && !state.drawsHeic) throw new Error('no HEIC here'); }
   }
   class Worker {
     constructor(url) {
@@ -139,6 +140,14 @@ function host(imageDecoder, customDate) {
   state.vaultFiles = new Map();
   state.vaultText = new Map();
   state.trashed = [];
+  state.deletedFiles = 'system'; state.bins = {system: true, local: true}; state.wentTo = {system: [], local: [], gone: []};
+  const leave = (file, to) => {
+    if (to !== 'gone' && !state.bins[to]) return false;
+    state.wentTo[to].push(file.path); if (to !== 'gone') state.trashed.push(file.path);
+    state.vaultFiles.delete(file.path); state.vaultText.delete(file.path);
+    return true;
+  };
+  const vaultTrash = async (file, system) => { if (!(system && leave(file, 'system')) && !leave(file, 'local')) throw new Error('EACCES: .trash'); };
   state.openLeaves = [];
   state.resolvedLinks = {};
   state.editorExtensions = [];
@@ -170,6 +179,7 @@ function host(imageDecoder, customDate) {
 
   const app = {
     workspace: {
+      get containerEl() { return {doc: body.ownerDocument}; }, iterateAllLeaves(fn) { state.openLeaves.forEach(leaf => fn({getContainer: () => ({doc: body.ownerDocument}), ...leaf})); },
       onLayoutReady(callback) { state.layout.push(callback); }, on(name, cb) { (state.workspaceEvents ||= {})[name] = cb; return name; },
       getLeavesOfType: type => (type === 'markdown' ? state.openLeaves : []),
       getActiveFile: () => state.activeFile ?? null, getActiveViewOfType: type => (state.activeView && (!type || state.activeView instanceof type) ? state.activeView : null),
@@ -203,6 +213,7 @@ function host(imageDecoder, customDate) {
         return next;
       },
       adapter: {getResourcePath: p => 'vault:/' + p},
+      trash: vaultTrash,
       getResourcePath(file) { state.resourcePaths++; return 'vault:' + file.path; },
       on(name, cb) { ((state.vaultEvents ||= {})[name] ||= []).push(cb); return name; },
       async createBinary(path, buf, opts) {
@@ -234,10 +245,11 @@ function host(imageDecoder, customDate) {
     fileManager: {
       getAvailablePathForAttachment(...args) { state.pathCalls++; return state.attachmentPath(...args); },
       generateMarkdownLink: file => '[[' + file.path + ']]',
+      getTrashOption: () => state.deletedFiles,
       async trashFile(file) {
-        state.trashed.push(file.path);
-        state.vaultFiles.delete(file.path);
-        state.vaultText.delete(file.path);
+        if (state.deletedFiles === 'system') return leave(file, 'system');
+        if (state.deletedFiles === 'local') await vaultTrash(file, false); else leave(file, 'gone');
+        return true;
       },
     },
   };
@@ -247,7 +259,7 @@ function host(imageDecoder, customDate) {
     saveData(d) { return state.saveData(d); }
     addSettingTab(tab) { state.registered.push('settings'); (state.settingTabs ||= []).push(tab); }
     registerView(type, factory) { state.views.set(type, factory); }
-    registerExtensions() { state.registered.push('extensions'); }
+    registerExtensions(exts) { if (state.takenExtensions?.some(e => exts.includes(e))) throw new Error('Attempting to register an existing file extension'); state.registered.push('extensions'); (state.extensions ||= []).push(...exts); }
     registerMarkdownPostProcessor(callback) { state.markdown = callback; }
     registerEditorExtension(ext) { state.registered.push('editor-extension'); state.editorExtensions.push(ext); }
     registerEvent() { state.registered.push('event'); }
@@ -317,10 +329,15 @@ function host(imageDecoder, customDate) {
     },
     Date: state.Date ?? Date, Worker, Blob, File, TextDecoder, TextEncoder, Uint8Array, ArrayBuffer, Error, DOMException, AbortController, atob, btoa, crypto: globalThis.crypto,
     ImageDecoder: state.imageDecoder, HTMLImageElement: Image, activeDocument, document: activeDocument, createFragment: () => activeDocument.createDocumentFragment(), Response, DecompressionStream, createImageBitmap: (...args) => state.probe(...args),
+    IntersectionObserver: class {
+      constructor(callback) { this.callback = callback; (state.sights ||= []).push(this); }
+      observe(el) { this.el = el; el.sight = on => { if (!this.over) this.callback([{target: el, isIntersecting: on}]); }; } disconnect() { this.over = true; }
+    },
     MutationObserver: class {
       constructor(callback) { this.callback = callback; state.observers.push(this); }
       observe(_target, options) { this.observing = true; this.options = options; } disconnect() { this.observing = false; }
     },
+    sleep: ms => new Promise(done => globalThis.setTimeout(done, ms / 50)),
     window: {
       setTimeout: (f, ms) => globalThis.setTimeout(f, ms), clearTimeout: id => globalThis.clearTimeout(id),
       requestAnimationFrame(callback) { const id = state.nextFrame++; state.frames.set(id, callback); return id; },
@@ -559,6 +576,63 @@ test('an embed fallback failure after unload cannot replace its DOM', async t =>
   assert.equal(h.state.dom, dom); assert.equal(h.state.workers.length, 0); assert.equal(h.state.created.length, 0);
 });
 
+const heics = (h, names) => names.map((name, i) => {
+  h.state.putVaultFile(name, new Uint8Array([0, 0, 0, 16, 102, 116, 121, 112, i]));
+  const embed = new h.Element(); embed.attrs.set('src', name); embed.closest = sel => (sel === '.print' && h.state.printing ? embed : null);
+  return embed;
+});
+const drawn = {png: new Uint8Array([1]), width: 1, height: 1, frames: 1, animated: false};
+const asked = h => h.state.workers.flatMap(w => w.messages).filter(m => m.op === 'display').length;
+
+test('HEICs in a note are read one at a time, from the top, and only those on the screen', async t => {
+  const h = host(); t.after(h.unload); await h.plugin.onload();
+  const names = ['a.heic', 'b.HEIC', 'c.heif', 'far.heic'], embeds = heics(h, names); h.body.embeds = embeds;
+  h.plugin.hydrate(h.body, 'n.md');
+  const imgs = embeds.map(e => e.querySelector('img'));
+  imgs.forEach((img, i) => { img.parentNode = embeds[i]; img.getBoundingClientRect = () => ({top: [300, 100, 200, 9000][i]}); });
+  assert.ok(imgs.every(Boolean), 'all are ours');
+  await new Promise(r => setTimeout(r, 20)); assert.equal(h.state.reads, 0, 'nothing is read before it is seen');
+  imgs.slice(0, 3).forEach(img => img.sight(true)); imgs[3].sight(false);
+  for (const i of [1, 2]) {
+    const w = await workerAt(h, -1); assert.equal(asked(h), 1); assert.equal(w.messages[0].args[0].at(-1), i);
+    if (i === 2) imgs[0].sight(false);
+    w.reply(drawn); for (let k = 0; k < 200 && !imgs[i].src; k++) await new Promise(r => setTimeout(r, 1));
+    assert.match(imgs[i].src, /^blob:/);
+  }
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(asked(h), 0, 'one that left the screen is not read'); assert.equal(h.state.reads, 2);
+});
+
+test('a system that draws HEIC does it, with no worker of ours', async t => {
+  const h = host(); t.after(h.unload); await h.plugin.onload(); h.state.drawsHeic = true;
+  const [embed] = h.body.embeds = heics(h, ['a.heic']); h.plugin.hydrate(h.body, 'n.md');
+  const img = embed.querySelector('img'); img.parentNode = embed; img.getBoundingClientRect = () => ({top: 0}); img.sight(true);
+  for (let k = 0; k < 200 && !img.src; k++) await new Promise(r => setTimeout(r, 1));
+  assert.equal(img.src, 'vault:a.heic'); assert.deepEqual([h.state.workers.length, h.state.reads], [0, 0]);
+});
+
+test('a printed page waits for its HEICs', async t => {
+  const h = host(); t.after(h.unload); await h.plugin.onload(); h.state.printing = true;
+  const [embed] = h.body.embeds = heics(h, ['a.heic']); let there = false;
+  const page = h.plugin.hydrate(h.body, 'n.md').then(() => { there = true; }); embed.querySelector('img').parentNode = embed;
+  const w = await workerAt(h, -1); assert.equal(there, false); w.reply(drawn); await page;
+  assert.match(embed.querySelector('img').src, /^blob:/);
+});
+
+test('HEIC files open in a tab, and another plug-in that opens them already goes on doing so', async t => {
+  for (const [taken, ours] of [[[], ['jxl', 'heic', 'heif']], [['heic'], ['jxl', 'heif']]]) {
+    const h = host(); t.after(h.unload); h.state.takenExtensions = taken; await h.plugin.onload();
+    assert.deepEqual(h.state.extensions, ours); assert.ok(h.state.commands.length > 3, 'the rest is there');
+  }
+});
+
+test('switched on in the settings window, it looks after the main window', async t => {
+  const h = host(); t.after(h.unload); const main = h.activeDocument, seen = [];
+  h.plugin.watchPictures = doc => { seen.push(doc); };
+  h.ctx.activeDocument = {body: new h.Element()}; await h.plugin.onload(); h.state.triggerLayoutReady();
+  assert.ok(seen.includes(main) && !seen.includes(h.ctx.activeDocument));
+});
+
 test('a pasted file read after unload cannot restart conversion or publish a notice or link', async () => {
   const h = host(), read = deferred(), input = {name: 'picture.png', type: 'image/png', arrayBuffer: () => read.promise};
   const editor = {replaceRange() { h.state.editorWrites++; }};
@@ -791,6 +865,26 @@ test('Closed-note vault with Remove originals on rewrites every wiki and Markdow
   assert.ok(!h.state.trashed.includes('pics/guarded.png'));
 });
 
+for (const [setting, bins, where] of [
+  ['system', {system: true, local: true}, 'system'], ['local', {system: true, local: true}, 'local'], [undefined, {system: true, local: true}, 'system'], ['none', {system: true, local: true}, 'system'],
+  ['none', {system: false, local: true}, 'local'], ['system', {system: false, local: true}, 'local'], ['system', {system: false, local: false}, null],
+]) test(`Remove originals with Deleted files on "${setting}" and ${JSON.stringify(bins)}: ${where ? `the original is in the ${where} trash` : 'the original stays, and is counted as kept'}`, async t => {
+  const h = host(); t.after(h.unload);
+  Object.assign(h.state, {deletedFiles: setting, bins});
+  const src = h.state.putVaultFile('pics/a.png', wholePng(1, 2, 3));
+  h.state.putVaultFile('n.md', '![[a.png]]');
+  h.state.loadData = async () => ({convertOnImport: false, look: 'auto', removeOriginals: true, lastRun: []});
+  await h.plugin.onload();
+  h.plugin.startRun('jxl', [{src: {path: src.path, size: src.stat.size, mtime: src.stat.mtime}, dest: 'pics/a.jxl'}]);
+  await nextMsg(h); h.state.workers.at(-1).reply({bytes: new Uint8Array([0xff, 0x0a, 1]), kept: 'pixels'});
+  await nextMsg(h); h.state.workers.at(-1).reply({ok: true});
+  await h.plugin.waitForIdle();
+  assert.deepEqual(h.state.wentTo, {system: [], local: [], gone: [], ...(where ? {[where]: ['pics/a.png']} : {})});
+  assert.equal(h.state.vaultFiles.has('pics/a.png'), !where);
+  assert.equal(h.state.savedData.lastRun[0].removed, !!where);
+  assert.equal(h.state.vaultText.get('n.md'), '![[a.jxl]]');
+});
+
 test('convert-video and editor-menu resolve videos and pictures at the note cursor, and onunload cleans up injected trim host style', async t => {
   const h = host(); t.after(h.unload);
   h.state.putVaultFile('Clips/demo.mp4', new Uint8Array([0, 0, 0, 24]));
@@ -910,6 +1004,7 @@ test('JxlSettingTab declares native Obsidian setting groups with no text under c
     'Formats',
     'Name after the note',
     'Remove originals',
+    'Remove videos',
     'Quality',
     'Screenshots and diagrams stay lossless with any quality level selected.',
     'Largest side',
@@ -917,12 +1012,12 @@ test('JxlSettingTab declares native Obsidian setting groups with no text under c
     'You can test effort level and quality settings on rapier.website/jxl',
     'Treat pictures as',
   ]);
-  assert.deepEqual(JSON.parse(JSON.stringify(firstItems[5].control)), {
+  assert.deepEqual(JSON.parse(JSON.stringify(firstItems[6].control)), {
     type: 'dropdown',
     key: 'quality',
     options: {'90': 'High', '95': 'Very high', '100': 'Lossless'},
   });
-  assert.deepEqual(JSON.parse(JSON.stringify(firstItems[7].control)), {
+  assert.deepEqual(JSON.parse(JSON.stringify(firstItems[8].control)), {
     type: 'dropdown',
     key: 'largestSide',
     options: {'0': 'Original', '3840': '3840 px', '2560': '2560 px', '1920': '1920 px', '1280': '1280 px'},
@@ -947,7 +1042,7 @@ test('JxlSettingTab declares native Obsidian setting groups with no text under c
       return this;
     },
   };
-  firstItems[6].render(fakeSetting);
+  firstItems[7].render(fakeSetting);
   assert.deepEqual(classes, ['jxl-sub-setting']);
   assert.equal(toggleVal, false);
   await toggleChange(true);
@@ -1216,6 +1311,37 @@ test('ConvertModal excludes unconvertible lossy WebP and non-JPEG JXL files and 
   assert.equal(texts3.includes('camera.jpg'), true);
   assert.equal(texts3.includes('diagram.jpg'), false);
   modal3.close();
+});
+
+test('the last notice counts every picture that was not converted, and every original kept beside its new picture', async t => {
+  const h = host(); t.after(h.unload);
+  await h.plugin.onload();
+  const done = removed => ({status: 'done', src: 'a.webp', dest: 'a.jxl', before: 2000, after: 1000, removed, notes: [], srcSha: '', destSha: ''}), skipped = {status: 'skipped', src: 'b.png', reason: 'Not converted.'};
+  const said = async (...args) => { await h.plugin.finish(...args); return h.state.notices.at(-1).text; };
+  assert.equal(await said([done(true)], false, 0, {removeOriginals: true}), 'Converted 1 picture, 2 KB to 1 KB (50% smaller)');
+  assert.equal(await said([done(true), done(false)], false, 0, {removeOriginals: true}), 'Converted 2 pictures, 4 KB to 2 KB (50% smaller). 1 original kept.');
+  assert.equal(await said([done(false), done(false), skipped], false, 3, {removeOriginals: true}), 'Converted 2 pictures, 4 KB to 2 KB (50% smaller). 4 left as they were. 2 originals kept.');
+  assert.equal(await said([done(false)], false, 2, {removeOriginals: false}), 'Converted 1 picture, 2 KB to 1 KB (50% smaller). 2 left as they were.', 'Remove originals is off: they all stay, as the window said');
+  assert.equal(await said([skipped], false, 1, {removeOriginals: true}), 'Nothing was converted. 2 left as they were. Not converted.');
+  assert.equal(await said([done(false)], true, 1, {removeOriginals: true}), 'Canceled. Converted 1 picture, 2 KB to 1 KB (50% smaller). 1 original kept.');
+  const film = {...done(false), src: 'a.mp4'};
+  assert.equal(await said([done(true), film], false, 0, {removeOriginals: true, removeVideos: false}), 'Converted 2 pictures, 4 KB to 2 KB (50% smaller)');
+  assert.equal(await said([done(true), film], false, 0, {removeOriginals: true, removeVideos: true}), 'Converted 2 pictures, 4 KB to 2 KB (50% smaller). 1 original kept.');
+  assert.equal(await said([], true, 0, {removeOriginals: true}), 'Canceled. No pictures to convert.');
+
+  const pic = h.state.putVaultFile('Attachments/photo.png', new Uint8Array(100000)), lossy = h.state.putVaultFile('Attachments/hero.webp', new Uint8Array(4000));
+  let run = null;
+  h.plugin.startJobRun = (...args) => { run = args; return Promise.resolve(); };
+  h.plugin.convert([pic, lossy], 'Convert all pictures');
+  for (let k = 0; k < 2; k++) {
+    while ((h.state.workers.at(-1)?.messages.length ?? 0) === 0) await turn();
+    const w = h.state.workers.at(-1);
+    w.reply(w.messages[0].args[1] === 'webp' ? {kind: 'lossy-webp', look: 'photo', width: 0, height: 0} : {kind: 'still', look: 'photo', width: 400, height: 300});
+  }
+  for (let i = 0; i < 20; i++) await turn();
+  h.state.modals.at(-1).contentEl.children.find(c => c.classes.has('modal-button-container')).children[1].onclick();
+  assert.equal(run[1].length, 1);
+  assert.equal(run[3], 1, 'the one the window passed over is counted in the end');
 });
 
 test('startRun clears running if notice setup throws and uses indeterminate progress for single-file runs', async t => {
@@ -1733,7 +1859,81 @@ test('new vault files convert only picked formats with manual quality, effort, l
 
   assert.ok(h.state.vaultFiles.has('Clips/demo.jxl'));
   assert.ok(!h.state.trashed.includes('Clips/demo.mp4'), 'only the browser has read a video');
+
+  h.state.addVaultFile('Clips/grows.mp4', new Uint8Array([0, 0, 0, 24]), 4000, 4000);
+  await nextMsg(h);
+  h.state.workers.at(-1).reply({bytes: new Uint8Array([0xff, 0x0a, 1, 2, 3]), kept: 'lossy'});
+  await h.plugin.waitForIdle();
+  assert.ok(h.state.vaultFiles.has('Clips/grows.mp4') && !h.state.vaultFiles.has('Clips/grows.jxl'), 'a clip that would grow stays a clip');
   assert.equal(h.state.vaultText.get('Notes/Log.md'), 'Shot: ![[Attachments/shot.jxl]] and Clip: ![[Clips/demo.jxl]]');
+});
+
+test('a new vault file still being copied is converted when it has stopped growing', async t => {
+  const h = host(); t.after(h.unload);
+  h.state.loadData = async () => ({convertNewFiles: true});
+  await h.plugin.onload();
+  h.state.triggerLayoutReady();
+  const file = h.state.addVaultFile('Attachments/copied.png', new Uint8Array([137, 80, 78, 71, 8, 9, 10]), 6000, 6000) ?? h.state.vaultFiles.get('Attachments/copied.png');
+  file.stat.size = 0;
+  for (const size of [2, 5]) { await new Promise(r => setTimeout(r, 12)); assert.equal(h.state.workers.length, 0, 'not read yet'); file.stat.size = size; }
+  file.stat.size = 7;
+  await nextMsg(h);
+  h.state.workers.at(-1).reply({bytes: new Uint8Array([0xff, 0x0a]), kept: 'pixels'});
+  await nextMsg(h);
+  h.state.workers.at(-1).reply({ok: true});
+  await h.plugin.waitForIdle();
+  assert.ok(h.state.vaultFiles.has('Attachments/copied.jxl'));
+});
+
+test('a picture pasted a moment ago is linked in a note not saved yet: the link follows it before the original goes, and what cannot be saved keeps the original', async t => {
+  for (const saves of [true, false]) {
+    const h = host(); t.after(h.unload);
+    h.state.loadData = async () => ({convertNewFiles: true, removeOriginals: true});
+    await h.plugin.onload();
+    h.state.triggerLayoutReady();
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 1, 2, 3]);
+    h.state.addVaultFile('Trip.md', new Uint8Array(), 1000, 1000); h.state.vaultText.set('Trip.md', '');
+    h.state.addVaultFile('Pasted.jpg', jpeg, 6000, 6000);
+    h.state.openLeaves.push({view: {file: h.state.vaultFiles.get('Trip.md'), save: async () => { if (!saves) throw new Error('no'); h.state.vaultText.set('Trip.md', h.state.vaultText.get('Trip.md') || '![[Pasted.jpg]]'); }}});
+    await nextMsg(h);
+    h.state.workers.at(-1).reply({bytes: new Uint8Array([0xff, 0x0a]), kept: 'jpeg-bytes'});
+    await nextMsg(h);
+    h.state.workers.at(-1).reply({ok: true});
+    await h.plugin.waitForIdle();
+    assert.equal(h.state.trashed.includes('Pasted.jpg'), saves);
+    if (saves) assert.equal(h.state.vaultText.get('Trip.md'), '![[Pasted.jxl]]');
+  }
+});
+
+test('a run begun by hand while a new file is still being copied is waited for: never two at once', async t => {
+  const h = host(); t.after(h.unload);
+  h.state.loadData = async () => ({convertNewFiles: true});
+  await h.plugin.onload();
+  const png = n => new Uint8Array([137, 80, 78, 71, 8, 9, n]);
+  h.state.addVaultFile('Attachments/hand.png', png(1), 5000, 5000);
+  h.state.triggerLayoutReady();
+  h.state.addVaultFile('Attachments/copied.png', png(2), 6000, 6000);
+  const copied = h.state.vaultFiles.get('Attachments/copied.png');
+  copied.stat.size = 3;
+  await new Promise(r => setTimeout(r, 5));
+  h.plugin.startRun('jxl', [{src: {path: 'Attachments/hand.png', size: 7, mtime: 5000}, dest: 'Attachments/hand.jxl'}]);
+  const byHand = h.plugin.running;
+  await nextMsg(h);
+  copied.stat.size = 7;
+  await new Promise(r => setTimeout(r, 120));
+  assert.equal(h.plugin.running, byHand, 'Cancel still stops the run begun by hand');
+  assert.equal(h.state.workers.at(-1).messages.length, 1, 'and the new file waits its turn');
+  h.state.workers.at(-1).reply({bytes: new Uint8Array([0xff, 0x0a, 1]), kept: 'pixels'});
+  await nextMsg(h);
+  h.state.workers.at(-1).reply({ok: true});
+  for (let i = 0; i < 400 && !(h.plugin.running && h.plugin.running !== byHand); i++) await new Promise(r => setTimeout(r, 2));
+  assert.notEqual(h.plugin.running, byHand);
+  await nextMsg(h);
+  h.state.workers.at(-1).reply({bytes: new Uint8Array([0xff, 0x0a, 2]), kept: 'pixels'});
+  await nextMsg(h);
+  h.state.workers.at(-1).reply({ok: true});
+  await h.plugin.waitForIdle();
+  for (const name of ['hand', 'copied']) assert.ok(h.state.vaultFiles.has(`Attachments/${name}.jxl`), name);
 });
 
 test('a new vault file converts once: ignores startup files before layoutReady, .jxl files, plugin-written files, duplicate events, and already-converted synced files', async t => {

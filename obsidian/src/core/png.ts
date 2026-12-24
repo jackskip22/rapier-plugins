@@ -1,4 +1,4 @@
-export interface Raster {data: Uint8Array; width: number; height: number; icc?: Uint8Array}
+export interface Raster {data: Uint8Array; width: number; height: number; icc?: Uint8Array; cicp?: readonly [primaries: number, transfer: number]}
 
 const SIG = [137, 80, 78, 71, 13, 10, 26, 10];
 
@@ -39,6 +39,16 @@ export function pngWhole(b: Uint8Array, drawn = false): boolean {
     pos = end + 4;
   }
   return false;
+}
+
+export async function pngIcc(b: Uint8Array): Promise<Uint8Array | undefined> {
+  const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  for (let pos = 8; pos + 12 <= b.length; pos += 12 + view.getUint32(pos)) {
+    if (view.getUint32(pos + 4) !== 0x69434350) continue;
+    const body = b.subarray(pos + 8, pos + 8 + view.getUint32(pos)), nul = body.indexOf(0);
+    return nul > 0 ? inflate(body.subarray(nul + 2)) : undefined;
+  }
+  return undefined;
 }
 
 export async function decodePng(b: Uint8Array): Promise<Raster | null> {
@@ -121,7 +131,7 @@ async function samples(idat: Uint8Array[], width: number, height: number, type: 
 }
 
 const u32 = (n: number): Uint8Array => new Uint8Array([n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]);
-const chunk = (name: string, body: Uint8Array): Uint8Array => {
+export const chunk = (name: string, body: Uint8Array): Uint8Array => {
   const head = new Uint8Array([name.charCodeAt(0), name.charCodeAt(1), name.charCodeAt(2), name.charCodeAt(3)]);
   const out = new Uint8Array(12 + body.length);
   out.set(u32(body.length), 0); out.set(head, 4); out.set(body, 8); out.set(u32(crc32([head, body])), 8 + body.length);
@@ -172,6 +182,7 @@ export async function encodePng(r: Raster): Promise<Uint8Array> {
   const ihdr = new Uint8Array(13);
   ihdr.set(u32(width), 0); ihdr.set(u32(height), 4); ihdr[8] = 8; ihdr[9] = opaque ? 2 : 6;
   const parts: Uint8Array[] = [new Uint8Array(SIG), chunk('IHDR', ihdr)];
+  if (r.cicp) parts.push(chunk('cICP', new Uint8Array([...r.cicp, 0, 1])));
   if (r.icc) parts.push(await iccChunk(r.icc));
   parts.push(chunk('IDAT', await deflate(raw)), chunk('IEND', new Uint8Array(0)));
   return join(parts);

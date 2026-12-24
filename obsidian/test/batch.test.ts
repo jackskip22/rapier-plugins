@@ -1,9 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {existsSync, readFileSync} from 'node:fs';
 import {convert, encodeVideo, verifyJxl, verifyVideoJxl, toJpeg, toPng, remake, type Check} from '../src/core/engine.js';
 import {VIDEO_EXTENSIONS, isVideoExt} from '../src/core/format.js';
-import {encodePng} from '../src/core/png.js';
+import {decodePng, encodePng} from '../src/core/png.js';
 import {pending, plan, runBatch, journalOf, undoRun, type Job} from '../src/core/batch.js';
 import {sourceBroken, sourceWhole} from '../src/core/whole.js';
 import {rewriteLinks, countLinks} from '../src/core/links.js';
@@ -11,6 +11,7 @@ import {FakeVault} from './fake.js';
 import {configureDecoder} from 'jpegxl/max';
 import {decode} from 'jpegxl/decode';
 import {recompress} from 'jpegxl/jpeg';
+import {encode as encodeAnimation} from 'jpegxl/animation';
 
 configureDecoder(decode as never, null, recompress as never);
 
@@ -20,8 +21,8 @@ const never = new AbortController().signal;
 
 const job = (removeOriginals = false, verify?: Job['verify']): Job => ({
   destExt: 'jxl', removeOriginals,
-  transform: async (b, ext) => { const r = await convert(b, ext, {mode: 'auto'}, noBrowser); return r.bytes ? {bytes: r.bytes, kept: r.kept} : {bytes: null, reason: r.reason ?? 'no'}; },
-  verify: verify ?? (async (src, ext, out, kept) => verifyJxl(src, ext, out, kept as never, noBrowser)),
+  transform: async (b, ext) => { const r = await convert(b, ext, {mode: 'auto'}, noBrowser); return r.bytes ? {bytes: r.bytes, kept: r.kept, receipt: r.receipt} : {bytes: null, reason: r.reason ?? 'no'}; },
+  verify: verify ?? (async (src, ext, out, kept, receipt) => verifyJxl(src, ext, out, kept as never, receipt, noBrowser)),
 });
 async function screenshot(w = 200, h = 120) {
   const data = new Uint8Array(w * h * 4);
@@ -358,7 +359,7 @@ test('vault videos (mp4, mov, webm, mkv) convert to animated .jxl beside the ori
     removeOriginals: false,
     transform: async () => {
       const r = await encodeVideo({width: w, height: h, loops: 0, frames}, {quality: 90});
-      return r.bytes ? {bytes: r.bytes, kept: r.kept} : {bytes: null, reason: r.reason ?? 'no'};
+      return r.bytes ? {bytes: r.bytes, kept: r.kept, receipt: r.receipt} : {bytes: null, reason: r.reason ?? 'no'};
     },
     verify: async (_src, _ext, out) => verifyVideoJxl(out, expected),
   };
@@ -376,6 +377,19 @@ test('vault videos (mp4, mov, webm, mkv) convert to animated .jxl beside the ori
   assert.equal(undone.left.length, 0);
   assert.equal(v.notes.get('n.md'), 'watch ![[demo.mp4]]');
   assert.deepEqual(v.trashed, ['clips/demo.jxl']);
+});
+
+test('a video goes only when videos are asked for by themselves', async () => {
+  const box = (type: string, n: number) => new Uint8Array([0, 0, 0, 8 + n, ...type].map(c => (typeof c === 'string' ? c.charCodeAt(0) : c)).concat(Array.from({length: n}, (_, i) => i + 1)));
+  const film = new Uint8Array([...box('ftyp', 12), ...box('moov', 40), ...box('mdat', 90)]);
+  for (const removeVideos of [undefined, false, true]) {
+    const v = new FakeVault();
+    v.add('clip.mp4', film);
+    const vJob: Job = {destExt: 'jxl', removeOriginals: true, removeVideos, transform: async () => ({bytes: new Uint8Array([1, 2, 3]), kept: 'lossy'}), verify: async () => ({ok: true})};
+    const [r] = await runBatch(v, vJob, plan(v, [cand(v, 'clip.mp4')], 'jxl'), never);
+    assert.equal(r.status, 'done');
+    assert.deepEqual(v.trashed, removeVideos ? ['clip.mp4'] : []);
+  }
 });
 
 test('rewriteLinks and countLinks handle parenthesized Markdown filenames and single-quoted titles', () => {
@@ -401,13 +415,13 @@ test('mid-batch stop while verify is in flight removes the unverified .jxl file 
   let verifies = 0;
   const stoppingVerify: Job = {
     ...base,
-    verify: async (src, ext, out, kept) => {
+    verify: async (src, ext, out, kept, receipt) => {
       verifies++;
       if (verifies === 2) {
         ctl.abort();
         throw new Error('The converter stopped.');
       }
-      return base.verify(src, ext, out, kept);
+      return base.verify(src, ext, out, kept, receipt);
     },
   };
   const allCandidates = [cand(v, 'pics/a.png'), cand(v, 'pics/b.jpg')];
@@ -430,9 +444,9 @@ test('mid-batch stop while verify is in flight removes the unverified .jxl file 
   assert.equal(v.notes.get('n.md'), 'one ![[a.jxl|300]] two ![x](pics/a.jxl) three ![[b.jxl]]');
 });
 
-test('HEIC and HEIF batch conversion verifies, updates links, keeps file dates, and Remove originals trashes the originals, whose files reach their end', async () => {
+test('HEIC and HEIF batch conversion verifies, updates links, keeps file dates, and Remove originals trashes an original whose file reaches its end', async () => {
   const v = new FakeVault();
-  v.add('pics/IMG_4201.heic', fx('iphone-portrait.heic'), 1720981329000, 1720981000000);
+  v.add('pics/IMG_4201.heic', fx('iphone-p3-exif.heic'), 1720981329000, 1720981000000);
   v.add('pics/gallery.heif', fx('multi-pitm.heic'), 1741000000000, 1740999000000);
   v.notes.set('n.md', 'portrait ![[IMG_4201.heic|300]] and ![gal](pics/gallery.heif)');
 
@@ -446,11 +460,11 @@ test('HEIC and HEIF batch conversion verifies, updates links, keeps file dates, 
   assert.equal(v.stat('pics/gallery.jxl')?.mtime, 1741000000000);
   assert.equal(v.stat('pics/gallery.jxl')?.ctime, 1740999000000);
   assert.equal(v.exists('pics/IMG_4201.heic'), false);
-  assert.equal(v.exists('pics/gallery.heif'), false);
-  assert.deepEqual([...v.trashed].sort(), ['pics/IMG_4201.heic', 'pics/gallery.heif']);
+  assert.equal(v.exists('pics/gallery.heif'), false, 'its other pictures are in the new file');
+  assert.deepEqual(v.trashed, ['pics/gallery.heif', 'pics/IMG_4201.heic']);
   const jxlText = new TextDecoder('latin1').decode(v.files.get('pics/IMG_4201.jxl')!.bytes);
-  assert.ok(jxlText.includes('iPhone 16 Pro'));
-  assert.ok(jxlText.includes('2026:03:22 14:05:11'));
+  assert.ok(jxlText.includes('iPhone 15 Pro'));
+  assert.ok(jxlText.includes('2024:07:14 18:22:09'));
 
   const v2 = new FakeVault();
   v2.add('pics/keep.heic', fx('iphone-p3-exif.heic'), 1720981329000);
@@ -467,29 +481,30 @@ test('HEIC and HEIF batch conversion verifies, updates links, keeps file dates, 
 const clear = async () => ({data: new Uint8Array(320 * 240 * 4), width: 320, height: 240});
 const browserJob = (largestSide = 0): Job => ({
   destExt: 'jxl', removeOriginals: true,
-  transform: async (b, ext) => { const r = await convert(b, ext, {mode: 'auto', largestSide}, clear); return r.bytes ? {bytes: r.bytes, kept: r.kept} : {bytes: null, reason: r.reason ?? 'no'}; },
-  verify: async (src, ext, out, kept) => verifyJxl(src, ext, out, kept as never, clear),
+  transform: async (b, ext) => { const r = await convert(b, ext, {mode: 'auto', largestSide}, clear); return r.bytes ? {bytes: r.bytes, kept: r.kept, receipt: r.receipt} : {bytes: null, reason: r.reason ?? 'no'}; },
+  verify: async (src, ext, out, kept, receipt) => verifyJxl(src, ext, out, kept as never, receipt, clear),
 });
-const webp = () => { const b = new Uint8Array(5000).fill(7); b.set(new TextEncoder().encode('RIFF....WEBPVP8L')); const v = new DataView(b.buffer); v.setUint32(4, 4992, true); v.setUint32(16, 4980, true); return b; };
+const webp = () => { const b = new Uint8Array(5000).fill(7); b.set(new TextEncoder().encode('RIFF....WEBPVP8 ')); const v = new DataView(b.buffer); v.setUint32(4, 4992, true); v.setUint32(16, 4980, true); return b; };
 const holed = (b: Uint8Array) => { const c = b.slice(); c.fill(0, c.length >> 1, (c.length >> 1) + 600); return c; };
 
-test('a WebP goes when its file reaches its end with no zeroed sector, and one cut short makes no new file', async () => {
-  const v = new FakeVault();
-  v.add('whole.webp', webp()); v.add('cut.webp', webp().slice(0, 4950)); v.add('hole.webp', holed(webp()));
-  const res = await runBatch(v, browserJob(), plan(v, ['whole', 'cut', 'hole'].map(n => cand(v, n + '.webp')), 'jxl'), never);
-  assert.deepEqual(Object.fromEntries(res.map(r => [r.src, r.status])), {'whole.webp': 'done', 'cut.webp': 'skipped', 'hole.webp': 'done'});
-  assert.deepEqual(v.trashed, ['whole.webp']);
+test('a WebP goes when its file reaches its end with no zeroed sector, and one cut short or damaged makes no new file', async () => {
+  const v = new FakeVault(), whole = fx('lossless.webp');
+  v.add('whole.webp', whole); v.add('flat.webp', fx('lossless-flat.webp')); v.add('cut.webp', whole.slice(0, -50)); v.add('hole.webp', holed(whole));
+  const res = await runBatch(v, browserJob(), plan(v, ['whole', 'flat', 'cut', 'hole'].map(n => cand(v, n + '.webp')), 'jxl'), never);
+  assert.deepEqual(Object.fromEntries(res.map(r => [r.src, r.status])), {'whole.webp': 'done', 'flat.webp': 'done', 'cut.webp': 'skipped', 'hole.webp': 'skipped'});
+  assert.deepEqual(v.trashed, ['whole.webp'], 'the zeros of a flat one look like a lost piece, so it stays');
+  assert.equal(v.exists('hole.jxl'), false);
 });
 
 test('a JPEG made smaller goes when the strict reader has read it to its end, and a damaged one stays', async () => {
   const photo = fx('photo.jpg'), v = new FakeVault();
   const small = await convert(photo, 'jpg', {mode: 'auto', largestSide: 160}, noBrowser);
   assert.equal(small.kept, 'resized', small.reason);
-  const shrunk: Job = {...browserJob(), transform: async () => ({bytes: small.bytes!, kept: 'resized'})};
+  const shrunk: Job = {...browserJob(), transform: async () => ({bytes: small.bytes!, kept: 'resized', receipt: small.receipt})};
   v.add('whole.jpg', photo); v.add('cut.jpg', photo.slice(0, Math.floor(photo.length * 0.99))); v.add('hole.jpg', holed(photo));
   const res = await runBatch(v, shrunk, plan(v, ['whole', 'cut', 'hole'].map(n => cand(v, n + '.jpg')), 'jxl'), never);
-  assert.deepEqual(res.map(r => r.status), ['done', 'done', 'done']);
-  assert.deepEqual(v.trashed, ['whole.jpg']);
+  assert.deepEqual(res.map(r => r.status), ['skipped', 'skipped', 'done']);
+  assert.deepEqual(v.trashed.sort(), ['cut.jxl', 'hole.jxl', 'whole.jpg'], 'the new file of a damaged picture goes, never the picture');
 });
 
 test('no new file is made of a picture that is certainly damaged, and a whole one is never refused for how it looks', async () => {
@@ -497,8 +512,6 @@ test('no new file is made of a picture that is certainly damaged, and a whole on
   const flip = png.slice(); flip[png.length >> 1] ^= 1;
   const refused = {'cut.png': png.slice(0, -40), 'flip.png': flip, 'hole.heic': holed(heic), 'cut.heic': heic.slice(0, Math.floor(heic.length * 0.5)), 'cut.webp': webp().slice(0, 4950), 'cut.jpg': photo.slice(0, Math.floor(photo.length * 0.9)), 'hole.jpg': holed(photo)};
   for (const [name, b] of Object.entries(refused)) assert.equal((await convert(b, name.split('.')[1], {mode: 'auto', largestSide: 160}, clear)).bytes, null, name);
-  const flat = holed(webp());
-  assert.equal(sourceBroken(flat), false, 'a lossless WebP of flat color holds runs of zeros');
   const text = new Uint8Array([0, 0, 0, 1, 0x74, 0x45, 0x58, 0x74, 65, 1, 2, 3, 4]), odd = new Uint8Array(png.length + 13);
   odd.set(png.subarray(0, 33)); odd.set(text, 33); odd.set(png.subarray(33), 46);
   assert.equal(sourceBroken(odd), false, 'a wrong checksum on a note beside the picture draws the same');
@@ -507,6 +520,22 @@ test('no new file is made of a picture that is certainly damaged, and a whole on
   for (const b of [tail, avif]) assert.equal(sourceBroken(b), false, 'stray bytes after the picture');
   assert.equal(sourceBroken(avif.subarray(0, avif.length >> 1)), true);
   for (const b of [png, heic, webp(), photo, fx('anim.webp'), fx('multi-pitm.heic'), new Uint8Array(3)]) assert.equal(sourceBroken(b), false);
+});
+
+test('a lossless WebP is followed to its last pixel: a damaged one is known, and flat color with its long runs of zeros is never taken for one', () => {
+  const whole = fx('lossless.webp'), flat = fx('lossless-flat.webp'), frame = (b: Uint8Array) => {
+    const body = b.subarray(12), a = new Uint8Array(12 + 18 + 14 + 24 + body.length), v = new DataView(a.buffer), put = (at: number, s: string, n: number) => { a.set(new TextEncoder().encode(s), at); v.setUint32(at + 4, n, true); };
+    put(0, 'RIFF', a.length - 8); a.set(new TextEncoder().encode('WEBP'), 8); put(12, 'VP8X', 10); put(30, 'ANIM', 6); put(44, 'ANMF', 16 + body.length); a.set(body, 68);
+    return a;
+  };
+  const padded = new Uint8Array(whole.length + 2), v = new DataView(padded.buffer);
+  padded.set(whole); v.setUint32(4, whole.length - 6, true); v.setUint32(16, v.getUint32(16, true) + 2, true);
+  for (const [name, b] of Object.entries({whole, flat, padded, moving: frame(whole), 'moving flat': frame(flat)})) assert.equal(sourceBroken(b), false, name);
+  for (const at of [0.1, 0.25, 0.5, 0.75, 0.9]) {
+    const hole = whole.slice(), from = Math.floor(hole.length * at); hole.fill(0, from, from + 600);
+    assert.equal(sourceBroken(hole), true, `zeros at ${at}`);
+    assert.equal(sourceBroken(frame(hole)), true, `zeros at ${at} of a frame`);
+  }
 });
 
 test('sourceWhole: every container cut anywhere, or with a zeroed sector in its pictures, is not whole', () => {
@@ -545,4 +574,82 @@ test('a GIF with 512 zero bytes anywhere in its pictures is refused', async () =
     const hole = gif.slice(); hole.fill(0, at, at + 512);
     assert.equal((await convert(hole, 'gif', {mode: 'auto'}, noBrowser)).bytes, null, 'hole at ' + at);
   }
+});
+
+test('another picture of the same size never stands in for the original, at any quality, size or kind', async () => {
+  const png = fx('photo.png'), src = (await decodePng(png))!, {width, height} = src;
+  const wrong: Record<string, Uint8Array> = {};
+  const draw = (name: string, at: (x: number, y: number) => number) => {
+    const data = new Uint8Array(src.data.length);
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) { const i = at(x, y) * 4; for (let c = 0; c < 4; c++) data[(y * width + x) * 4 + c] = src.data[i + c]; }
+    wrong[name] = data;
+  };
+  draw('turned over', (x, y) => (height - 1 - y) * width + width - 1 - x);
+  draw('moved', (x, y) => y * width + (x + (width >> 3)) % width);
+  draw('cut off', (x, y) => Math.min(y, height >> 1) * width + x);
+  wrong.dark = src.data.map((v, i) => i % 4 === 3 ? v : v * 0.8);
+  wrong.gray = src.data.map((v, i) => i % 4 === 3 ? v : src.data[i - i % 4 + 1]);
+  for (const o of [{quality: 90}, {quality: 40}, {quality: 100}, {largestSide: 160}]) {
+    const good = await convert(png, 'png', {mode: 'photo', effort: 4, ...o}, noBrowser);
+    assert.ok(good.receipt, good.reason);
+    for (const [name, data] of Object.entries(wrong)) {
+      if (name === 'dark' && 'largestSide' in o) continue;
+      const other = await convert(await encodePng({...src, data}), 'png', {mode: 'photo', effort: 4, ...o}, noBrowser), v = new FakeVault();
+      v.add('a.png', png);
+      const swap: Job = {...job(true), transform: async () => ({bytes: other.bytes!, kept: good.kept, receipt: other.receipt})};
+      const [r] = await runBatch(v, swap, plan(v, [cand(v, 'a.png')], 'jxl'), never);
+      assert.equal(r.status, 'skipped', `${name} ${JSON.stringify(o)}`);
+      assert.deepEqual(v.trashed, ['a.jxl'], `${name} ${JSON.stringify(o)}`);
+    }
+    const v = new FakeVault(); v.add('a.png', png);
+    const [r] = await runBatch(v, {...job(true), transform: async () => ({bytes: good.bytes!, kept: good.kept, receipt: good.receipt})}, plan(v, [cand(v, 'a.png')], 'jxl'), never);
+    assert.equal(r.status, 'done', JSON.stringify(r));
+    assert.deepEqual(v.trashed, ['a.png']);
+  }
+});
+
+test('a GIF with other frames never stands in for the original', async () => {
+  const gif = fx('anim.gif'), good = await convert(gif, 'gif', {mode: 'auto'}, noBrowser);
+  assert.ok(good.receipt, good.reason);
+  assert.deepEqual(await verifyJxl(gif, 'gif', good.bytes!, good.kept!, good.receipt, noBrowser), {ok: true});
+  const d = await decode(good.bytes!, {format: 'uint8'}), frames = d.frames!.map(f => ({data: Uint8Array.from(f.data as Uint8ClampedArray), duration: f.durationSeconds * 1000}));
+  frames[1].data[0] ^= 64;
+  const other = await encodeAnimation({width: d.width, height: d.height, loops: 0, frames} as never, {fidelity: 'exact', effort: 1} as never);
+  assert.equal((await verifyJxl(gif, 'gif', other.bytes!, good.kept!, good.receipt, noBrowser)).ok, false);
+});
+
+test('a small picture in Display P3 keeps its new file: its look is read again to within the last rounding', async () => {
+  const src = (await decodePng(fx('photo.png')))!, icc = fx('display-p3.icc'), width = 48, height = 40;
+  const data = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) data.set(src.data.subarray(((y + 100) * src.width + 100) * 4, ((y + 100) * src.width + 100 + width) * 4), y * width * 4);
+  const png = await encodePng({data, width, height, icc});
+  for (const quality of [30, 71, 79, 87, 90]) for (const effort of [3, 5, 7]) {
+    const out = await convert(png, 'png', {mode: 'photo', quality, effort}, noBrowser);
+    assert.ok(out.bytes, out.reason);
+    assert.deepEqual(await verifyJxl(png, 'png', out.bytes, out.kept!, out.receipt, noBrowser), {ok: true}, `quality ${quality}, effort ${effort}`);
+  }
+});
+
+test('a look the encoder read too high, or put under the wrong meter\'s name, does not cost the new file, and one it does not have does', async () => {
+  const {data, width, height} = (await decodePng(fx('photo.png')))!, png = await encodePng({data, width, height});
+  const out = await convert(png, 'png', {mode: 'photo', quality: 75, effort: 5}, noBrowser);
+  const [look] = out.receipt!.measurements as {score: number; floor: number}[];
+  assert.ok(look.score > look.floor);
+  const named = (score: number) => ({...out.receipt, measurements: [{metric: 'ssimulacra2', score, domain: 'encoder-reconstruction', floor: look.floor}]});
+  assert.deepEqual(await verifyJxl(png, 'png', out.bytes!, out.kept!, named(99), noBrowser), {ok: true});
+  const reading = (score: number) => ({...out.receipt, measurements: [{...look, score}]});
+  assert.deepEqual(await verifyJxl(png, 'png', out.bytes!, out.kept!, reading(look.score + 4), noBrowser), {ok: true}, 'the encoder read its look 4 points higher');
+  const poor = await convert(png, 'png', {mode: 'photo', quality: 40, effort: 5}, noBrowser);
+  for (const receipt of [reading(look.score), named(look.score)]) assert.equal((await verifyJxl(png, 'png', poor.bytes!, poor.kept!, receipt, noBrowser)).ok, false, 'a file of a far lower quality, whatever is said of it');
+});
+
+const PROFILED = '../tools/fixtures/forest-hill-link-crop.png';
+test('a picture whose color profile the check cannot read is kept to the last pixel, and its original goes', {skip: !existsSync(PROFILED)}, async () => {
+  const png = new Uint8Array(readFileSync(PROFILED)), v = new FakeVault();
+  v.add('a.png', png);
+  const [r] = await runBatch(v, job(true), plan(v, [cand(v, 'a.png')], 'jxl'), never);
+  assert.equal(r.status, 'done', JSON.stringify(r));
+  assert.equal((r as {removed: boolean}).removed, true);
+  assert.deepEqual(v.trashed, ['a.png']);
+  assert.equal((r as {kept?: string}).kept, 'pixels');
 });

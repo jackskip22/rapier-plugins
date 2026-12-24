@@ -374,7 +374,7 @@ test('an animated PNG becomes an animated JPEG XL with every frame, time and loo
   assert.ok(out.bytes, out.reason);
   assert.equal(out.animated, true);
   assert.equal((await pixelsOf(out.bytes!)).frames, 4);
-  assert.deepEqual(await verifyJxl(apng, 'png', out.bytes!, out.kept!, noBrowser), {ok: true});
+  assert.deepEqual(await verifyJxl(apng, 'png', out.bytes!, out.kept!, out.receipt, noBrowser), {ok: true});
   assert.equal((await analyze(apng, 'png', noBrowser)).kind, 'animation');
 });
 
@@ -395,13 +395,14 @@ test('a long animated PNG is read as the encoder takes its frames, never held wh
   assert.ok(out.bytes, out.reason);
   assert.equal((await pixelsOf(out.bytes!)).frames, n);
   assert.ok(peak <= 2, 'at most the frame being coded is held: ' + peak);
-  assert.deepEqual(await verifyJxl(apng, 'png', out.bytes!, out.kept!, noBrowser, counted), {ok: true});
+  assert.deepEqual(await verifyJxl(apng, 'png', out.bytes!, out.kept!, out.receipt, noBrowser, counted), {ok: true});
 });
 
 const riff = (...chunks: Buffer[]) => { const body = Buffer.concat([Buffer.from('WEBP'), ...chunks]); const h = Buffer.alloc(8); h.write('RIFF'); h.writeUInt32LE(body.length, 4); return new Uint8Array(Buffer.concat([h, body])); };
 const wchunk = (name: string, body: Buffer) => { const h = Buffer.alloc(8); h.write(name); h.writeUInt32LE(body.length, 4); return Buffer.concat([h, body, body.length & 1 ? Buffer.alloc(1) : Buffer.alloc(0)]); };
 const vp8x = (flags: number) => { const b = Buffer.alloc(10); b[0] = flags; b.writeUIntLE(3, 4, 3); b.writeUIntLE(3, 7, 3); return wchunk('VP8X', b); };
-const anmf = (inner: string) => wchunk('ANMF', Buffer.concat([Buffer.alloc(16), wchunk(inner, Buffer.alloc(10))]));
+const tiny = Buffer.from([47, 63, 192, 11, 0, 7, 80, 132, 38, 244, 160, 255, 1, 32, 33, 252, 95, 47, 70, 244, 63, 245, 3]);
+const anmf = (inner: string) => wchunk('ANMF', Buffer.concat([Buffer.alloc(16), wchunk(inner, inner === 'VP8L' ? tiny : Buffer.alloc(10))]));
 
 test('animated WebP is told from still, and lossy from lossless, through its frame chunks', () => {
   const lossless = riff(vp8x(2), wchunk('ANIM', Buffer.alloc(6)), anmf('VP8L'), anmf('VP8L'));
@@ -428,11 +429,11 @@ test('a lossless animated WebP becomes an animated JPEG XL through the platform\
   const lossy = riff(vp8x(2), wchunk('ANIM', Buffer.alloc(6)), anmf('VP8 '), anmf('VP8 '));
   const kept = await convert(lossy, 'webp', {mode: 'auto'}, noBrowser, frames);
   assert.match(kept.reason ?? '', /Left as it is/);
-  const big = riff(vp8x(2), wchunk('ANIM', Buffer.alloc(6)), wchunk('ANMF', Buffer.concat([Buffer.alloc(16), wchunk('VP8L', Buffer.alloc(60000))])), anmf('VP8L'));
+  const big = riff(vp8x(2), wchunk('ANIM', Buffer.alloc(6)), wchunk('ANMF', Buffer.concat([Buffer.alloc(16), wchunk('VP8L', tiny), wchunk('ALPH', Buffer.alloc(60000))])), anmf('VP8L'));
   const out = await convert(big, 'webp', {mode: 'auto'}, noBrowser, frames);
   assert.ok(out.bytes, out.reason);
   assert.equal(out.animated, true);
-  assert.deepEqual(await verifyJxl(big, 'webp', out.bytes!, out.kept!, noBrowser, frames), {ok: true});
+  assert.deepEqual(await verifyJxl(big, 'webp', out.bytes!, out.kept!, out.receipt, noBrowser, frames), {ok: true});
   const px = await pixelsOf(out.bytes!);
   assert.equal(px.frames, 3);
 });
@@ -454,7 +455,7 @@ test('a finite and an infinite animated PNG keep their play count, and the check
     const out = await convert(apng, 'png', {mode: 'auto'}, noBrowser);
     assert.ok(out.bytes, out.reason);
     assert.equal(loopsOf(out.bytes!), loops);
-    assert.deepEqual(await verifyJxl(apng, 'png', out.bytes!, out.kept!, noBrowser), {ok: true});
+    assert.deepEqual(await verifyJxl(apng, 'png', out.bytes!, out.kept!, out.receipt, noBrowser), {ok: true});
   }
 });
 
@@ -464,7 +465,7 @@ test('a file that differs only in its loop count fails the check', async () => {
   const other = await encode({width: a.width, height: a.height, loops: 5, frames: a.frames.map(f => ({data: f.data, duration: f.duration}))} as never, {fidelity: 'exact', effort: 3} as never);
   assert.ok(other.bytes);
   assert.equal(loopsOf(other.bytes!), 5);
-  const check = await verifyJxl(apng, 'png', other.bytes!, 'pixels', noBrowser);
+  const check = await verifyJxl(apng, 'png', other.bytes!, 'pixels', undefined, noBrowser);
   assert.equal(check.ok, false);
 });
 
@@ -473,9 +474,9 @@ test('an animated WebP stub keeps a finite loop count and a different one fails'
   const webp = riff(vp8x(0x12), wchunk('ANIM', Buffer.alloc(6)), wchunk('ANMF', Buffer.concat([Buffer.alloc(16), wchunk('VP8L', Buffer.from([0x2f, 0, 0, 0, 0]))])));
   const a = (await frames(webp, 'webp'))!;
   const good = await encode({...a} as never, {fidelity: 'exact', effort: 3} as never);
-  assert.deepEqual(await verifyJxl(webp, 'webp', good.bytes!, 'pixels', noBrowser, frames), {ok: true});
+  assert.deepEqual(await verifyJxl(webp, 'webp', good.bytes!, 'pixels', undefined, noBrowser, frames), {ok: true});
   const bad = await encode({...a, loops: 3} as never, {fidelity: 'exact', effort: 3} as never);
-  assert.equal((await verifyJxl(webp, 'webp', bad.bytes!, 'pixels', noBrowser, frames)).ok, false);
+  assert.equal((await verifyJxl(webp, 'webp', bad.bytes!, 'pixels', undefined, noBrowser, frames)).ok, false);
 });
 
 test('an animated PNG with a Display P3 profile keeps the profile and verifies by it', async () => {
@@ -484,12 +485,12 @@ test('an animated PNG with a Display P3 profile keeps the profile and verifies b
   assert.deepEqual((await decodeApng(apng))!.icc, icc);
   const out = await convert(apng, 'png', {mode: 'auto'}, noBrowser);
   assert.ok(out.bytes, out.reason);
-  assert.deepEqual(await verifyJxl(apng, 'png', out.bytes!, out.kept!, noBrowser), {ok: true});
+  assert.deepEqual(await verifyJxl(apng, 'png', out.bytes!, out.kept!, out.receipt, noBrowser), {ok: true});
   const d = await decode(out.bytes!);
   assert.ok(d.rgbaICC && same(d.rgbaICC, icc));
   const a = (await decodeApng(apng))!;
   const plain = await encode({width: a.width, height: a.height, loops: 0, frames: a.frames.map(f => ({data: f.data, duration: f.duration}))} as never, {fidelity: 'exact', effort: 3} as never);
-  assert.equal((await verifyJxl(apng, 'png', plain.bytes!, 'pixels', noBrowser)).ok, false);
+  assert.equal((await verifyJxl(apng, 'png', plain.bytes!, 'pixels', undefined, noBrowser)).ok, false);
 });
 
 test('a profile the encoder cannot keep leaves the original, never an exact claim', async () => {
@@ -524,7 +525,7 @@ test('a one-frame animated PNG with a separate default picture is left as it is'
   const out = await convert(ONE_FRAME, 'png', {mode: 'auto'}, noBrowser);
   assert.equal(out.bytes, null);
   assert.match(out.reason!, /Left as it is/);
-  assert.equal((await verifyJxl(ONE_FRAME, 'png', new Uint8Array([1]), 'pixels', noBrowser)).ok, false);
+  assert.equal((await verifyJxl(ONE_FRAME, 'png', new Uint8Array([1]), 'pixels', undefined, noBrowser)).ok, false);
 });
 test('an ordinary PNG and a two-frame animated PNG still convert', async () => {
   assert.equal(hasActl(fx('photo.png')), false);
@@ -542,9 +543,9 @@ test('an animated WebP profile is read from its container and kept, and the chec
   const pad = new Uint8Array(webp.length + 4000); pad.set(webp);
   const a = (await frames(webp, 'webp'))!;
   const withIcc = await encode({...a, icc} as never, {fidelity: 'exact', effort: 3} as never);
-  assert.deepEqual(await verifyJxl(webp, 'webp', withIcc.bytes!, 'pixels', noBrowser, frames), {ok: true});
+  assert.deepEqual(await verifyJxl(webp, 'webp', withIcc.bytes!, 'pixels', undefined, noBrowser, frames), {ok: true});
   const without = await encode({...a} as never, {fidelity: 'exact', effort: 3} as never);
-  assert.equal((await verifyJxl(webp, 'webp', without.bytes!, 'pixels', noBrowser, frames)).ok, false);
+  assert.equal((await verifyJxl(webp, 'webp', without.bytes!, 'pixels', undefined, noBrowser, frames)).ok, false);
   const big = new Uint8Array(webp.length + 4000); big.set(webp);
   const out = await convert(big, 'webp', {mode: 'auto'}, noBrowser, frames);
   assert.ok(out.bytes, out.reason);

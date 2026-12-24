@@ -1,5 +1,6 @@
-import {heicItems} from './heic-items.js';
+import {heicItems} from '../../images/jxl/v7/heic-items.mjs';
 import {isPng, pngWhole} from './png.js';
+import {vp8lLeft} from './vp8l.js';
 
 const u32le = (b: Uint8Array, at: number) => (b[at] | b[at + 1] << 8 | b[at + 2] << 16 | b[at + 3] << 24) >>> 0;
 const u32be = (b: Uint8Array, at: number) => (b[at] << 24 | b[at + 1] << 16 | b[at + 2] << 8 | b[at + 3]) >>> 0;
@@ -32,6 +33,19 @@ function webp(b: Uint8Array): Uint8Array[] | null {
     const body = at + 8, next = body + u32le(b, at + 4);
     if (next > end) return null;
     if (['VP8 ', 'VP8L', 'ALPH', 'ANMF'].includes(name(b, at))) parts.push(b.subarray(body, next));
+    at = next + (next & 1);
+  }
+  return parts;
+}
+
+const PADDING = 8;
+
+function lossless(b: Uint8Array, from = 12, end = 8 + u32le(b, 4)): Uint8Array[] {
+  const parts: Uint8Array[] = [];
+  for (let at = from; at + 8 <= end;) {
+    const body = at + 8, next = body + u32le(b, at + 4), kind = name(b, at);
+    if (kind === 'VP8L') parts.push(b.subarray(body, next));
+    if (kind === 'ANMF') parts.push(...lossless(b, body + 16, next));
     at = next + (next & 1);
   }
   return parts;
@@ -98,7 +112,7 @@ export function sourceWhole(b: Uint8Array): boolean {
 export function sourceBroken(b: Uint8Array): boolean {
   if (isPng(b)) return !pngWhole(b, true);
   if (b.length < 16) return false;
-  if (name(b, 0) === 'RIFF' && name(b, 8) === 'WEBP') return !webp(b);
+  if (name(b, 0) === 'RIFF' && name(b, 8) === 'WEBP') return !webp(b) || lossless(b).some(part => (vp8lLeft(part) ?? PADDING) >= PADDING);
   if (name(b, 4) !== 'ftyp') return false;
   const pictures = heic(b);
   if (!pictures || pictures.some(hasHole)) return true;

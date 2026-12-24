@@ -6,6 +6,9 @@ export function bytes(n: number): string {
 }
 export const pictures = (n: number) => `${n} picture${n === 1 ? '' : 's'}`;
 export const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'heic', 'heif'];
+export const SHOWN_EXTENSIONS = ['jxl', 'heic', 'heif'];
+export const isShown = (target: string): boolean => /\.(?:jxl|hei[cf])(?:[#?]|$)/i.test(target);
+export const isHeicExt = (ext: string): boolean => /^hei[cf]$/i.test(ext);
 export const VIDEO_EXTENSIONS = ['mp4', 'mov', 'webm', 'mkv'];
 export const isVideoExt = (ext: string): boolean => VIDEO_EXTENSIONS.includes(ext.toLowerCase());
 export type FormatKey = 'png' | 'jpeg' | 'webp' | 'gif' | 'heic' | 'mp4' | 'mov' | 'webm' | 'mkv';

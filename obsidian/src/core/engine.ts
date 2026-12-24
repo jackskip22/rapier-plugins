@@ -5,23 +5,30 @@ import {recompress, restore} from 'jpegxl/jpeg';
 import {decode} from 'jpegxl/decode';
 import {edit, header, inspect} from 'jpegxl/metadata';
 import {EFFORT, STILL_EFFORT, effortOf} from '../../jxl/choices.mjs';
+import {configureDecoder, verify} from 'jpegxl/verify';
+import {carried, carry, partsOf} from './carry.js';
 import {classify, type Look} from './classify.js';
 import {ANIMATION_KEEP_BYTES, ANIMATION_KEEP_BYTES_MOBILE, MAX_PIXELS, maxPixelsFor} from './format.js';
-import {carryHeicMetadata, decodeHeic, isHeic} from './heic.js';
-import {ApngBuilder, decodeApng, type AnimatedFrame, decodePng, encodePng, hasActl, isApng, isPng, type Animated, type Raster} from './png.js';
+import {decodeHeic, heicRaster, isHeic} from './heic.js';
+import {tag4} from '../../images/jxl/v7/heic-items.mjs';
+import {ApngBuilder, chunk, decodeApng, type AnimatedFrame, decodePng, encodePng, pngIcc, hasActl, isApng, isPng, type Animated, type Raster} from './png.js';
 
 export {ANIMATION_KEEP_BYTES, ANIMATION_KEEP_BYTES_MOBILE, MAX_PIXELS, maxPixelsFor};
+
+configureDecoder(decode, restore);
 
 export type Mode = 'auto' | 'screenshot' | 'photo';
 declare const __OBSIDIAN_DEFAULTS__: {effort: number; fidelity: {quality: number}; animation: {effort: number}};
 const DEFAULTS = __OBSIDIAN_DEFAULTS__;
 export interface ConvertOptions {mode: Mode; quality?: number; effort?: number; maxPixels?: number; exactScreenshots?: boolean; largestSide?: number}
 export type Kept = 'jpeg-bytes' | 'pixels' | 'lossy' | 'resized';
+export type Receipt = Record<string, unknown>;
 export interface Converted {
   bytes: Uint8Array | null;
   kept?: Kept;
   look?: Look;
   animated?: boolean;
+  receipt?: Receipt;
   reason?: string;
 }
 export type BrowserRaster = (bytes: Uint8Array, ext: string) => Promise<Raster>;
@@ -59,6 +66,8 @@ export function webpIcc(b: Uint8Array): Uint8Array | undefined {
   }
   return undefined;
 }
+
+const profileOf = (b: Uint8Array): Promise<Uint8Array | undefined> | Uint8Array | undefined => (isPng(b) ? pngIcc(b) : isWebp(b) ? webpIcc(b) : undefined);
 
 async function readFrames(frames: AnimatedFrames, bytes: Uint8Array, ext: string): Promise<Animated | null> {
   const a = await frames(bytes, ext);
@@ -115,6 +124,21 @@ async function raster(bytes: Uint8Array, ext: string, fallback: BrowserRaster): 
   return fallback(bytes, ext);
 }
 
+type Pixels = {data: Uint8Array | Uint16Array; width: number; height: number; bitDepth?: number; icc?: Uint8Array; colorSpace?: string; transferFunction?: string};
+interface Still {source: Pixels | Blob; pixels: Pixels; exact: boolean}
+async function stillOf(bytes: Uint8Array, ext: string, fallback: BrowserRaster, maxPixels?: number): Promise<Still> {
+  const {data, width, height, icc = await profileOf(bytes), ...more} = isHeic(bytes, '', 'x.' + ext) ? await heicOf(bytes, maxPixels) : await raster(bytes, ext, fallback);
+  const pixels = {data, width, height, ...(icc ? {icc} : {}), ...more}, exact = profileOfTables(icc);
+  if (!isPng(bytes)) return {source: pixels, pixels, exact};
+  const {colorEncoding: {primaries, transferFunction: curve, gamma = 0}, orientation} = await inspect(bytes) as unknown as {colorEncoding: {primaries?: string; transferFunction: string; gamma?: number}; orientation: number};
+  const own = !icc && !((primaries ?? 'srgb') === 'srgb' && (curve === 'srgb' || Math.abs(gamma - 0.455) < 0.005));
+  return own || bytes[24] > 8 || orientation !== 1 ? {source: new Blob([bytes as BlobPart], {type: 'image/png'}), pixels, exact: exact || own} : {source: pixels, pixels, exact};
+}
+async function heicOf(bytes: Uint8Array, maxPixels?: number): Promise<Pixels> {
+  const {data, width, height, bitDepth, icc, colorSpace, transferFunction} = await decodeHeic(bytes, maxPixels);
+  return {data, width, height, ...(bitDepth > 8 ? {bitDepth} : {}), ...(icc ? {icc} : colorSpace && transferFunction ? {colorSpace, transferFunction} : {})};
+}
+
 const cap = (o: ConvertOptions) => Math.min(o.maxPixels ?? MAX_PIXELS, MAX_PIXELS);
 
 export function fitSide(width: number, height: number, side?: number): {width: number} | {height: number} | undefined {
@@ -125,11 +149,18 @@ async function shownSize(bytes: Uint8Array): Promise<{width: number; height: num
   const i = await inspect(bytes);
   return i.orientation >= 5 ? {width: i.height, height: i.width} : {width: i.width, height: i.height};
 }
+const claimed = (bytes: Uint8Array, receipt: Receipt) => {
+  const {fidelity, measurements, width, height} = receipt as {width: number; height: number; fidelity: 'exact' | {quality: number}; measurements: {score?: number; region?: object}[]};
+  if (fidelity === 'exact') return {...receipt, bytes};
+  return {...receipt, bytes, fidelity: {quality: Math.max(1, fidelity.quality - (Math.min(width, height) < 57 ? 20 : 5))},
+    measurements: measurements.map(m => (m.score === undefined || m.region ? m : {...m, score: undefined, domain: 'predicted'}))};
+};
+const receiptOf = ({bytes: _bytes, ...receipt}: object & {bytes?: unknown}): Receipt => receipt;
 async function shrink(input: unknown, size: {width: number} | {height: number}, exact: boolean, quality: number, effort: number, maxPixels: number, before: number): Promise<Converted> {
   const [r] = await variants(input as never, {effort: Math.min(effort, 9) as MaxEffort, fidelity: exact ? 'exact' : {quality}, maxPixels, outputs: [size]} as never);
   if (!r?.bytes) return {bytes: null, reason: r?.reason?.message ?? 'Not converted.'};
   if (r.bytes.length >= before) return {bytes: null, reason: 'No smaller.'};
-  return {bytes: r.bytes, kept: 'resized'};
+  return {bytes: r.bytes, kept: 'resized', receipt: receiptOf(r)};
 }
 async function jpegState(b: Uint8Array): Promise<'whole' | 'broken' | 'unknown'> {
   try {
@@ -153,7 +184,9 @@ export async function markKept(bytes: Uint8Array, kept: Kept): Promise<Uint8Arra
 
 export async function convert(input: Uint8Array, ext: string, o: ConvertOptions, fallback: BrowserRaster = browserRaster, frames: AnimatedFrames = browserFrames): Promise<Converted> {
   const r = await convertRaw(input, ext, o, fallback, frames);
-  return r.bytes && r.kept && KEPT_VALUES.includes(r.kept) ? {...r, bytes: await markKept(r.bytes, r.kept)} : r;
+  if (!r.bytes || !r.kept || !KEPT_VALUES.includes(r.kept)) return r;
+  const bytes = carry(await markKept(r.bytes, r.kept), partsOf(input));
+  return bytes.length < input.length ? {...r, bytes} : {bytes: null, reason: 'No smaller.'};
 }
 
 export async function keptOf(jxl: Uint8Array): Promise<Kept | undefined> {
@@ -192,7 +225,7 @@ async function convertRaw(input: Uint8Array, ext: string, o: ConvertOptions, fal
       const r = await encodeAnimation(new Blob([input as BlobPart], {type: 'image/gif'}), {fidelity: 'exact', effort} as never);
       if (!r.bytes) return {bytes: null, reason: r.reason?.message ?? 'Not converted.'};
       if (r.bytes.length >= input.length) return {bytes: null, reason: 'No smaller.'};
-      return {bytes: r.bytes, kept: 'pixels', look: 'screenshot', animated: true};
+      return {bytes: r.bytes, kept: 'pixels', look: 'screenshot', animated: true, receipt: receiptOf(r)};
     }
     if (hasActl(input) && !isApng(input)) return {bytes: null, reason: 'An animation with a separate first picture. Left as it is.'};
     if (isLossyWebp(input)) return {bytes: null, reason: 'Already saved with loss. Left as it is.'};
@@ -207,45 +240,36 @@ async function convertRaw(input: Uint8Array, ext: string, o: ConvertOptions, fal
       return {bytes: r.bytes, kept: 'pixels', look: 'screenshot', animated: true};
     }
     if (isHeic(input, '', 'x.' + ext)) {
-      const px = await decodeHeic(input, cap(o));
+      const {pixels: px, exact: held} = await stillOf(input, ext, fallback, cap(o));
       const look = o.mode !== 'auto' ? o.mode : px.data instanceof Uint8Array ? classify(px.data, px.width, px.height).look : 'photo';
-      const image: Record<string, unknown> = {data: px.data, width: px.width, height: px.height};
-      if (px.bitDepth > 8) image.bitDepth = px.bitDepth;
-      if (px.icc) image.icc = px.icc;
-      else if (px.colorSpace && px.transferFunction) {
-        image.colorSpace = px.colorSpace;
-        image.transferFunction = px.transferFunction;
-      }
       const quality = o.quality ?? DEFAULTS.fidelity.quality;
       const effort = o.effort !== undefined ? effortOf(o.effort, STILL_EFFORT) : DEFAULTS.effort;
-      const exact = quality >= 100 || (look === 'screenshot' && (Boolean(o.exactScreenshots) || Boolean(px.icc)));
-      const size = look === 'screenshot' && o.exactScreenshots ? undefined : fitSide(px.width, px.height, o.largestSide);
+      const exact = held || quality >= 100 || (look === 'screenshot' && (Boolean(o.exactScreenshots) || Boolean(px.icc)));
+      const size = held || (look === 'screenshot' && o.exactScreenshots) ? undefined : fitSide(px.width, px.height, o.largestSide);
       if (size) {
-        const r = await shrink(image, size, exact, quality, effort, cap(o), input.length);
-        return r.bytes ? {bytes: carryHeicMetadata(r.bytes, input), kept: 'resized', look} : r;
+        const r = await shrink(px, size, exact, quality, effort, cap(o), input.length);
+        return r.bytes ? {...r, look} : r;
       }
-      const r = await encodeStill(image as never, {fidelity: exact ? 'exact' : {quality}, effort: effort as MaxEffort});
+      const r = await encodeStill(px as never, {fidelity: exact ? 'exact' : {quality}, effort: effort as MaxEffort});
       if (!r.bytes) return {bytes: null, reason: r.reason?.message ?? 'Not converted.'};
-      return {bytes: carryHeicMetadata(r.bytes, input), kept: r.kept, look};
+      return {bytes: r.bytes, kept: r.kept, look, receipt: receiptOf(r)};
     }
-    const px = await raster(input, ext, fallback);
+    const {source, pixels: px, exact: held} = await stillOf(input, ext, fallback);
     const pixels = px.width * px.height;
     if (pixels > cap(o)) return {bytes: null, reason: `Too large to convert on this device (${Math.round(pixels / 1e6)} MP).`};
-    const look = o.mode === 'auto' ? classify(px.data, px.width, px.height).look : o.mode;
-    const image: Record<string, unknown> = {data: px.data, width: px.width, height: px.height};
-    if (px.icc) image.icc = px.icc;
+    const look = o.mode === 'auto' ? classify(px.data as Uint8Array, px.width, px.height).look : o.mode;
     const quality = o.quality ?? DEFAULTS.fidelity.quality;
     const effort = o.effort !== undefined ? effortOf(o.effort, STILL_EFFORT) : DEFAULTS.effort;
-    const exact = quality >= 100 || (look === 'screenshot' && (Boolean(o.exactScreenshots) || Boolean(px.icc)));
-    const size = look === 'screenshot' && o.exactScreenshots ? undefined : fitSide(px.width, px.height, o.largestSide);
+    const exact = held || quality >= 100 || (look === 'screenshot' && (Boolean(o.exactScreenshots) || Boolean(px.icc)));
+    const shown = isPng(input) ? await shownSize(input) : px, size = held || (look === 'screenshot' && o.exactScreenshots) ? undefined : fitSide(shown.width, shown.height, o.largestSide);
     if (size) {
-      const r = await shrink(image, size, exact, quality, effort, cap(o), input.length);
+      const r = await shrink(source, size, exact, quality, effort, cap(o), input.length);
       return r.bytes ? {...r, look} : r;
     }
-    const r = await encodeStill(image as never, {fidelity: exact ? 'exact' : {quality}, effort: effort as MaxEffort});
+    const r = await encodeStill(source as never, {fidelity: exact ? 'exact' : {quality}, effort: effort as MaxEffort});
     if (!r.bytes) return {bytes: null, reason: r.reason?.message ?? 'Not converted.'};
     if (r.bytes.length >= input.length) return {bytes: null, reason: 'No smaller.'};
-    return {bytes: r.bytes, kept: r.kept, look};
+    return {bytes: r.bytes, kept: r.kept, look, receipt: receiptOf(r)};
   } catch (e) {
     return {bytes: null, reason: message(e)};
   }
@@ -275,8 +299,16 @@ export async function toJpeg(jxl: Uint8Array): Promise<Uint8Array> {
 export async function remake(ext: string, jxl: Uint8Array, kept?: string): Promise<Uint8Array | null> {
   ext = ext.toLowerCase();
   if (ext === 'jpg' || ext === 'jpeg') return canRestoreJpeg(jxl) ? toJpeg(jxl) : null;
-  if (ext === 'png' && kept === 'pixels') return (await toPng(jxl)).bytes;
-  return null;
+  return ext === 'png' && kept === 'pixels' ? remakePng(jxl) : null;
+}
+async function remakePng(jxl: Uint8Array): Promise<Uint8Array | null> {
+  const {bitDepth: {bits}, colorEncoding} = header(jxl) as unknown as {bitDepth: {bits: number}; colorEncoding: {transferFunction?: string} | null};
+  if (bits > 8 || !['srgb', 'icc'].includes(colorEncoding?.transferFunction ?? 'icc')) return null;
+  const {bytes} = await toPng(jxl), {exif, xmp, other} = await carried(jxl), IHDR_END = 33;
+  const beside = other.filter(p => p.name !== 'end').map(p => p.data), after = other.filter(p => p.name === 'end').map(p => p.data);
+  if (exif) beside.push(chunk('eXIf', exif));
+  if (xmp) beside.push(chunk('iTXt', join(new TextEncoder().encode('XML:com.adobe.xmp\0\0\0\0\0'), xmp)));
+  return join(bytes.subarray(0, IHDR_END), ...beside, bytes.subarray(IHDR_END), ...after);
 }
 
 export function size(jxl: Uint8Array): {width: number; height: number} {
@@ -323,12 +355,16 @@ export async function animationPng(jxl: Uint8Array, emit?: (part: Part) => unkno
   return {png: await done.finish(), width, height, frames: done.count};
 }
 
-export async function display(jxl: Uint8Array, maxPixels?: number, emit?: (part: Part) => unknown, keepBytes?: number): Promise<{png: Uint8Array; width: number; height: number; frames: number; animated: boolean; streamed?: true}> {
-  if (isAnimated(jxl)) {
-    const a = await animationPng(jxl, emit, keepBytes);
+export async function display(file: Uint8Array, maxPixels?: number, emit?: (part: Part) => unknown, keepBytes?: number): Promise<{png: Uint8Array; width: number; height: number; frames: number; animated: boolean; streamed?: true}> {
+  if (tag4(file, 4) === 'ftyp') {
+    const px = heicRaster(await decodeHeic(file, maxPixels));
+    return {png: await encodePng(px), width: px.width, height: px.height, frames: 1, animated: false};
+  }
+  if (isAnimated(file)) {
+    const a = await animationPng(file, emit, keepBytes);
     if (a) return {...a, animated: true};
   }
-  const d = await decode(jxl, {format: 'uint8', ...(maxPixels ? {maxPixels} : {})});
+  const d = await decode(file, {format: 'uint8', ...(maxPixels ? {maxPixels} : {})});
   const px: Raster = {data: bytesOf(d), width: d.width, height: d.height, icc: d.rgbaICC ?? undefined};
   return {png: await encodePng(px), width: d.width, height: d.height, frames: d.frames?.length ?? 1, animated: false};
 }
@@ -340,59 +376,43 @@ const same = (a: Uint8Array, b: Uint8Array): boolean => {
 };
 export type Check = {ok: true; whole?: boolean} | {ok: false; reason: string};
 
-export async function verifyJxl(source: Uint8Array, ext: string, jxl: Uint8Array, kept: Kept, fallback: BrowserRaster = browserRaster, frames: AnimatedFrames = browserFrames): Promise<Check> {
+export async function verifyJxl(source: Uint8Array, ext: string, jxl: Uint8Array, kept: Kept, receipt?: Receipt, fallback: BrowserRaster = browserRaster, frames: AnimatedFrames = browserFrames): Promise<Check> {
   try {
     if (kept === 'jpeg-bytes') {
       return same(await toJpeg(jxl), source) ? {ok: true, whole: true} : {ok: false, reason: 'The JPEG did not come back the same.'};
     }
-    if (kept === 'resized') {
-      const src = isJpeg(source) || isPng(source) ? await shownSize(source)
-        : isHeic(source, '', 'x.' + ext) ? await decodeHeic(source) : await raster(source, ext, fallback);
-      const px = await pixelsOf(jxl);
-      const smaller = Math.max(px.width, px.height) < Math.max(src.width, src.height);
-      const shape = Math.abs(px.width * src.height - px.height * src.width) <= Math.max(src.width, src.height);
-      if (!smaller || !shape) return {ok: false, reason: 'The size did not read back.'};
-      if (!isJpeg(source)) return {ok: true};
-      return {ok: true, whole: await jpegState(source) === 'whole'};
-    }
-    if (isGif(source)) {
-      const px = await pixelsOf(jxl);
-      const w = source[6] | (source[7] << 8), h = source[8] | (source[9] << 8);
-      return px.width === w && px.height === h && px.frames > 1 ? {ok: true} : {ok: false, reason: 'The animation did not read back.'};
-    }
     if (hasActl(source) && !isApng(source)) return {ok: false, reason: 'The animation has a separate first picture.'};
-    if (isApng(source) || isAnimatedWebp(source)) return verifyAnimation(source, ext, jxl, frames);
-    if (isHeic(source, '', 'x.' + ext)) {
-      const src = await decodeHeic(source);
-      if (src.data instanceof Uint16Array) {
-        const d = await decode(jxl, {format: 'uint16'});
-        if (d.width !== src.width || d.height !== src.height) return {ok: false, reason: 'The size did not read back.'};
-        const bits = (header(jxl) as {bitDepth?: {bits?: number}}).bitDepth?.bits ?? 8;
-        if (bits <= 8) return {ok: false, reason: 'The bit depth did not read back.'};
-        if (kept === 'lossy') return {ok: true};
-        const got = new Uint16Array(d.data.buffer, d.data.byteOffset, d.data.byteLength >> 1);
-        if (got.length !== src.data.length) return {ok: false, reason: 'The pixels did not read back the same.'};
-        const maxIn = (1 << src.bitDepth) - 1;
-        for (let i = 0; i < src.data.length; i++) {
-          if (Math.round((src.data[i] * 65535) / maxIn) !== got[i]) return {ok: false, reason: 'The pixels did not read back the same.'};
-        }
-        return {ok: true};
-      }
-      const px = await pixelsOf(jxl);
-      if (px.width !== src.width || px.height !== src.height) return {ok: false, reason: 'The size did not read back.'};
-      if (kept === 'lossy') return {ok: true};
-      return same(px.data, src.data) ? {ok: true} : {ok: false, reason: 'The pixels did not read back the same.'};
-    }
-    const src = await raster(source, ext, fallback);
-    const px = await pixelsOf(jxl);
-    if (px.width !== src.width || px.height !== src.height) return {ok: false, reason: 'The size did not read back.'};
-    if (kept === 'lossy') return {ok: true};
-    return same(px.data, src.data) ? {ok: true} : {ok: false, reason: 'The pixels did not read back the same.'};
+    if (!samePart(await carried(jxl), partsOf(source))) return CHANGED;
+    if (isApng(source) || isAnimatedWebp(source)) return await verifyAnimation(source, ext, jxl, frames);
+    if (!receipt) return {ok: false, reason: 'The new file could not be checked.'};
+    const bytes = await edit(carry(jxl, {other: []}), {jumb: null});
+    const {source: original, pixels} = isJpeg(source) || isGif(source) ? {source, pixels: undefined} : await stillOf(source, ext, fallback);
+    if (pixels && kept === 'pixels' && profileOfTables(pixels.icc)) return same(bytesOf(await decode(jxl, {format: 'uint8', colorSpace: 'original'})), bytesOf(pixels)) ? {ok: true} : CHANGED;
+    await verify((original instanceof Blob ? source : original) as never, claimed(bytes, receipt) as never, {maxPixels: MAX_PIXELS});
+    if (receipt.kept === 'lossy' && kept !== 'resized' && original === pixels && pixels?.data instanceof Uint8Array && !await asBright(jxl, pixels as Raster, receipt)) return CHANGED;
+    return kept === 'resized' && isJpeg(source) ? {ok: true, whole: await jpegState(source) === 'whole'} : {ok: true};
   } catch (e) {
-    return {ok: false, reason: message(e)};
+    return (e as {code?: string}).code === 'JXL_TARGET' ? CHANGED : {ok: false, reason: message(e)};
   }
 }
+const CHANGED: Check = {ok: false, reason: 'The new file did not read back the same.'};
+const samePart = (a: unknown, b: unknown): boolean => a instanceof Uint8Array && b instanceof Uint8Array ? same(a, b)
+  : a && b && typeof a === 'object' && typeof b === 'object' ? Object.keys({...a, ...b}).every(k => samePart((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k])) : a === b;
 
+async function asBright(jxl: Uint8Array, source: Raster, {fidelity}: Receipt): Promise<boolean> {
+  const {width, height, data} = source, back = bytesOf(await decode(jxl, {format: 'uint8', colorSpace: 'original'})), {quality} = fidelity as {quality: number};
+  let moved = 0, blocks = 0;
+  for (let y0 = 0; y0 < height; y0 += 8) for (let x0 = 0; x0 < width; x0 += 8) for (let c = 0; c < 3; c++) {
+    let sum = 0, n = 0;
+    for (let y = y0; y < Math.min(height, y0 + 8); y++) for (let x = x0; x < Math.min(width, x0 + 8); x++, n++) { const i = (y * width + x) * 4; sum += (back[i + c] - data[i + c]) * data[i + 3]; }
+    moved += Math.abs(sum) / n / 255; blocks++;
+  }
+  return moved / blocks <= (5 + Math.max(0, 85 - quality) * 0.155) * (Math.min(width, height) < 57 ? 1.8 : 1);
+}
+const profileOfTables = (icc?: Uint8Array) => {
+  const tags = icc ? Array.from({length: icc[131]}, (_, i) => fourcc(icc, 132 + i * 12)) : [];
+  return tags.includes('A2B0') && !tags.includes('rXYZ');
+};
 async function verifyAnimation(source: Uint8Array, ext: string, jxl: Uint8Array, frames: AnimatedFrames): Promise<Check> {
   const a = await readFrames(frames, source, ext);
   const fail = (reason = 'The animation did not read back.'): Check => ({ok: false, reason});
@@ -447,11 +467,10 @@ export async function encodeVideo(anim: VideoAnimationInput, o: {quality?: numbe
       return {bytes: null, reason: `Too large to convert on this device (${Math.round(pixels / 1e6)} MP).`};
     }
     const effort = o.effort !== undefined ? effortOf(o.effort, EFFORT) : DEFAULTS.animation.effort;
-    const r = await encodeAnimation(
-      {width: anim.width, height: anim.height, loops: anim.loops ?? 0, frames: anim.frames} as never,
-      {fidelity: {quality: o.quality ?? DEFAULTS.fidelity.quality}, effort} as never,
-    );
+    const video = {width: anim.width, height: anim.height, loops: anim.loops ?? 0, frames: anim.frames};
+    const r = await encodeAnimation(video, {fidelity: {quality: o.quality ?? DEFAULTS.fidelity.quality}, effort} as never);
     if (!r.bytes) return {bytes: null, reason: r.reason?.message ?? 'Not converted.'};
+    await verify(video, claimed(r.bytes, receiptOf(r)) as never, {maxPixels: MAX_PIXELS});
     return {bytes: r.bytes, kept: 'lossy', look: 'photo', animated: true};
   } catch (e) {
     return {bytes: null, reason: message(e)};

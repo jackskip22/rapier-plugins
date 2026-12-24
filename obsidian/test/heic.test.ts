@@ -5,7 +5,10 @@ import {decode} from 'jpegxl/decode';
 import {header} from 'jpegxl/metadata';
 import {analyze, convert, display, pixelsOf, verifyJxl} from '../src/core/engine.js';
 import {IMAGE_EXTENSIONS, jxlSize} from '../src/core/format.js';
-import {decodeHeic, extractHeicMetadata, heicCicp, isHeic, isHeicLoaded, parseHeicMeta} from '../src/core/heic.js';
+import {heicSize} from '../src/core/heic-meta.js';
+import {decodePng} from '../src/core/png.js';
+import {partsOf} from '../src/core/carry.js';
+import {decodeHeic, heicCicp, isHeic, isHeicLoaded, parseHeicMeta} from '../src/core/heic.js';
 
 const fx = (n: string) => new Uint8Array(readFileSync('test/fixtures/' + n));
 const noBrowser = async () => { throw new Error('no browser decoder in tests'); };
@@ -73,8 +76,8 @@ test('iPhone Display P3 HEIC with Exif and XMP converts at High, Very high, and 
   const heic = fx('iphone-p3-exif.heic');
   const expectedIcc = fx('display-p3.icc');
   assert.ok(same(parseHeicMeta(heic).icc!, expectedIcc));
-  const rawMeta = extractHeicMetadata(heic);
-  assert.ok(rawMeta?.exif && rawMeta.xmp);
+  const rawMeta = partsOf(heic);
+  assert.ok(rawMeta.exif && rawMeta.xmp);
 
   const decodedSrc = await decodeHeic(heic);
   assert.equal(isHeicLoaded(), true);
@@ -85,7 +88,7 @@ test('iPhone Display P3 HEIC with Exif and XMP converts at High, Very high, and 
   for (const quality of [90, 95, 100]) {
     const out = await convert(heic, 'heic', {mode: 'photo', quality, effort: 3}, noBrowser);
     assert.ok(out.bytes, `quality ${quality}: ${out.reason ?? ''}`);
-    assert.deepEqual(await verifyJxl(heic, 'heic', out.bytes, out.kept!, noBrowser), {ok: true});
+    assert.deepEqual(await verifyJxl(heic, 'heic', out.bytes, out.kept!, out.receipt, noBrowser), {ok: true});
     assert.deepEqual(jxlSize(out.bytes), {width: 64, height: 48});
 
     const latin1 = new TextDecoder('latin1').decode(out.bytes);
@@ -112,7 +115,7 @@ test('rotated HEIC (irot+imir) and iPhone-style portrait apply orientation once 
   const rot = fx('rotated-irot-imir.heic');
   const outRot = await convert(rot, 'heic', {mode: 'photo', quality: 100, effort: 3}, noBrowser);
   assert.ok(outRot.bytes, outRot.reason);
-  assert.deepEqual(await verifyJxl(rot, 'heic', outRot.bytes, outRot.kept!, noBrowser), {ok: true});
+  assert.deepEqual(await verifyJxl(rot, 'heic', outRot.bytes, outRot.kept!, outRot.receipt, noBrowser), {ok: true});
   const pxRot = await pixelsOf(outRot.bytes);
   assert.equal(pxRot.width, 32);
   assert.equal(pxRot.height, 48);
@@ -127,10 +130,10 @@ test('rotated HEIC (irot+imir) and iPhone-style portrait apply orientation once 
   assert.ok(rotText.includes('tiff:Orientation="1"'));
 
   const portrait = fx('iphone-portrait.heic');
-  for (const quality of [90, 100]) {
-    const outP = await convert(portrait, 'heic', {mode: 'photo', quality, effort: 3}, noBrowser);
+  for (const quality of [60, 30]) {
+    const outP = await convert(portrait, 'heic', {mode: 'photo', quality, effort: 7}, noBrowser);
     assert.ok(outP.bytes, outP.reason);
-    assert.deepEqual(await verifyJxl(portrait, 'heic', outP.bytes, outP.kept!, noBrowser), {ok: true});
+    assert.deepEqual(await verifyJxl(portrait, 'heic', outP.bytes, outP.kept!, outP.receipt, noBrowser), {ok: true});
     assert.deepEqual(jxlSize(outP.bytes), {width: 48, height: 64});
     const pxP = await pixelsOf(outP.bytes);
     assert.equal(pxP.width, 48);
@@ -147,13 +150,57 @@ test('rotated HEIC (irot+imir) and iPhone-style portrait apply orientation once 
   }
 });
 
+test('a HEIC that tells its turn in its Exif alone stands as it was taken, and one that turns itself is not turned twice', async () => {
+  const told = fx('iphone-portrait.heic'), at = Buffer.from(told).indexOf('irot'), exifAt = Buffer.from(told).indexOf('II*\0') < 0 ? Buffer.from(told).indexOf('MM\0*') : Buffer.from(told).indexOf('II*\0');
+  assert.ok(at > 0 && exifAt > 0);
+  const lost = told.slice(); lost.set([0x66, 0x72, 0x65, 0x65], at);
+  const whole = await decodeHeic(told), again = await decodeHeic(lost);
+  assert.deepEqual([heicSize(told), heicSize(lost)], Array(2).fill({width: whole.width, height: whole.height}), 'its place in a note is kept at the size it is shown at');
+  assert.deepEqual([again.width, again.height], [whole.width, whole.height]);
+  assert.ok(whole.height > whole.width);
+  assert.ok(same(again.data as Uint8Array, whole.data as Uint8Array));
+  const out = await convert(lost, 'heic', {mode: 'photo', quality: 60, effort: 7}, noBrowser);
+  assert.deepEqual(jxlSize(out.bytes!), {width: whole.width, height: whole.height});
+  assert.deepEqual(await verifyJxl(lost, 'heic', out.bytes!, out.kept!, out.receipt, noBrowser), {ok: true});
+  const stored = lost.slice(), turnAt = (() => { for (let k = exifAt + 10; ; k += 12) if ((told[k] | told[k + 1]) === 0x13 || (told[k] === 1 && told[k + 1] === 0x12) || (told[k] === 0x12 && told[k + 1] === 1)) return k + 8; })();
+  const little = told[exifAt] === 0x49, turned = async (n: number) => { stored[turnAt] = little ? n : 0; stored[turnAt + 1] = little ? 0 : n; return decodeHeic(stored); };
+  const px = (r: {data: Uint8Array | Uint16Array; width: number}, x: number, y: number) => r.data.slice((y * r.width + x) * 4, (y * r.width + x) * 4 + 3).join();
+  const kept = told.slice(), none = told.slice(); none[at + 4] = 0;
+  const own = {kept: await decodeHeic(kept), none: await decodeHeic(none)};
+  for (const n of [1, 3, 6, 8]) for (const [name, file] of Object.entries({kept, none})) {
+    file[turnAt] = little ? n : 0; file[turnAt + 1] = little ? 0 : n;
+    const r = await decodeHeic(file), want = own[name as 'kept' | 'none'];
+    assert.deepEqual([r.width, r.height, heicSize(file)], [want.width, want.height, {width: want.width, height: want.height}], `${name}, Exif says ${n}`);
+    assert.ok(same(r.data as Uint8Array, want.data as Uint8Array), `${name}, Exif says ${n}`);
+  }
+  const base = await turned(1), {width: W, height: H} = base;
+  for (const [n, f] of Object.entries({2: (x: number, y: number) => [W - 1 - x, y], 3: (x: number, y: number) => [W - 1 - x, H - 1 - y], 4: (x: number, y: number) => [x, H - 1 - y], 5: (x: number, y: number) => [y, x],
+    6: (x: number, y: number) => [H - 1 - y, x], 7: (x: number, y: number) => [H - 1 - y, W - 1 - x], 8: (x: number, y: number) => [y, W - 1 - x]})) {
+    const r = await turned(Number(n));
+    for (const [x, y] of [[0, 0], [5, 9], [W - 1, 0], [W - 1, H - 1], [17, H - 3]]) { const [u, v] = f(x, y); assert.equal(px(r, u, v), px(base, x, y), `turn ${n}`); }
+  }
+});
+
+test('a HEIC is shown as it is seen: upright, 8 bits, its colors told, and one that would grow stays a HEIC', async () => {
+  const cicp = (png: Uint8Array) => { const at = Buffer.from(png).indexOf('cICP'); return at < 0 ? null : [...png.subarray(at + 4, at + 8)]; };
+  for (const [name, colors] of [['iphone-portrait.heic', undefined], ['rotated-irot-imir.heic', undefined], ['hdr-10bit-p3.heic', [12, 13, 0, 1]], ['hdr-10bit-pq.heic', [9, 16, 0, 1]], ['iphone-p3-exif.heic', undefined]] as const) {
+    const file = fx(name), px = await decodeHeic(file), out = await display(file), back = (await decodePng(out.png))!;
+    assert.deepEqual([out.width, out.height, out.frames, out.animated, heicSize(file)], [px.width, px.height, 1, false, {width: px.width, height: px.height}], name);
+    const top = 2 ** px.bitDepth - 1;
+    assert.ok(back.data.every((v, i) => Math.abs(v - px.data[i] * 255 / top) <= 0.5), name);
+    if (px.icc) assert.ok(back.icc && same(back.icc, px.icc), name);
+    else assert.deepEqual(cicp(out.png), colors ?? [1, 13, 0, 1], name);
+  }
+  assert.equal((await convert(fx('iphone-portrait.heic'), 'heic', {mode: 'photo', quality: 100, effort: 3}, noBrowser)).reason, 'No smaller.');
+});
+
 test('10-bit HEIC stays more than 8 bits into JPEG XL with Display P3 and Rec.2020 PQ nclx', async () => {
   const p3 = fx('hdr-10bit-p3.heic');
   assert.deepEqual(heicCicp(p3), {colorSpace: 'display-p3', transferFunction: 'srgb'});
   for (const quality of [90, 100]) {
     const out = await convert(p3, 'heic', {mode: 'photo', quality, effort: 3}, noBrowser);
     assert.ok(out.bytes, out.reason);
-    assert.deepEqual(await verifyJxl(p3, 'heic', out.bytes, out.kept!, noBrowser), {ok: true});
+    assert.deepEqual(await verifyJxl(p3, 'heic', out.bytes, out.kept!, out.receipt, noBrowser), {ok: true});
     const bits = (header(out.bytes) as {bitDepth?: {bits?: number}}).bitDepth?.bits ?? 8;
     assert.ok(bits > 8, `expected >8 bits at q=${quality}, got ${bits}`);
     const d16 = await decode(out.bytes, {format: 'uint16'});
@@ -168,7 +215,7 @@ test('10-bit HEIC stays more than 8 bits into JPEG XL with Display P3 and Rec.20
   assert.deepEqual(heicCicp(pq), {colorSpace: 'rec2020', transferFunction: 'pq'});
   const outPq = await convert(pq, 'heic', {mode: 'photo', quality: 100, effort: 3}, noBrowser);
   assert.ok(outPq.bytes, outPq.reason);
-  assert.deepEqual(await verifyJxl(pq, 'heic', outPq.bytes, outPq.kept!, noBrowser), {ok: true});
+  assert.deepEqual(await verifyJxl(pq, 'heic', outPq.bytes, outPq.kept!, outPq.receipt, noBrowser), {ok: true});
   const dPq = await decode(outPq.bytes, {format: 'uint16'});
   assert.equal(dPq.colorSpace, 'rec2020');
   assert.equal(dPq.transferFunction, 'pq');
@@ -181,7 +228,7 @@ test('multi-image HEIC converts its primary image (pitm), enforces maxPixels, an
   const multi = fx('multi-pitm.heic');
   const out = await convert(multi, 'heif', {mode: 'photo', quality: 100, effort: 3}, noBrowser);
   assert.ok(out.bytes, out.reason);
-  assert.deepEqual(await verifyJxl(multi, 'heif', out.bytes, out.kept!, noBrowser), {ok: true});
+  assert.deepEqual(await verifyJxl(multi, 'heif', out.bytes, out.kept!, out.receipt, noBrowser), {ok: true});
   const px = await pixelsOf(out.bytes);
   assert.equal(px.width, 48);
   assert.equal(px.height, 36);
