@@ -11,7 +11,7 @@ what changed and get the edited copy back.
 The file needs no hosted workspace.
 
 - The page writes, saves Markdown, exports Word, PDF and a web page, and prints. It needs no account and fetches
-  nothing to open, edit or save. It is the base editor (about 1.7 MB) with the plug-ins the document displays with
+  nothing to open, edit or save. It is the base editor (about 3.2 MB) with the plug-ins the document displays with
   (Math, Mermaid, and page layout for a template page). `--include draw` adds drawing and painting. Notes never travel.
 - Where scripts don't run (a mail preview, a strict viewer), the file shows the document's words.
 - `--return` adds a one-use Send back address from the agent door.

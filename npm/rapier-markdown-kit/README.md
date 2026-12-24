@@ -137,7 +137,7 @@ tests also check the exported HTTP response through a browser DOM.
 
 ### A complete prose host
 
-For a small browser integration, save the following as `prose-host.mjs` and bundle it with your application. Install its explicit host dependencies with `npm install markdown-it@15.0.3 dompurify@3.4.16`. This host handles prose, headings, lists, tables and fenced code. It refuses front matter, media and diagram providers that it does not supply. The factories’ larger host contracts remain available in their declarations.
+For a small browser integration, save the following as `prose-host.mjs` and bundle it with your application. Install its explicit host dependencies with `npm install markdown-it@15.0.3 dompurify@3.5.2`. This host handles prose, headings, lists, tables and fenced code. It refuses front matter, media and diagram providers that it does not supply. The factories’ larger host contracts remain available in their declarations.
 
 <details>
 <summary>Browser host source</summary>

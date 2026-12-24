@@ -2,8 +2,8 @@
 
 Turn Markdown into one offline HTML file that contains the full Rapier editor.
 
-Try it: `npx rapier-html@1.3.14 notes.md`, then open `notes.rapier.html` in any browser.
-Install: `npm install rapier-html@1.3.14`.
+Try it: `npx rapier-html@1.3.15 notes.md`, then open `notes.rapier.html` in any browser.
+Install: `npm install rapier-html@1.3.15`.
 
 It opens on a phone or computer, with no account. People read, edit, draw and paint. Agents hand over documents, show
 what changed and get the edited copy back.
@@ -11,7 +11,7 @@ what changed and get the edited copy back.
 The file needs no hosted workspace.
 
 - The page writes, saves Markdown, exports Word, PDF and a web page, and prints. It needs no account and fetches
-  nothing to open, edit or save. It is the base editor (about 1.7 MB) with the plug-ins the document displays with
+  nothing to open, edit or save. It is the base editor (about 3.2 MB) with the plug-ins the document displays with
   (Math, Mermaid, and page layout for a template page). `--include draw` adds drawing and painting. Notes never travel.
 - Where scripts don't run (a mail preview, a strict viewer), the file shows the document's words.
 - `--return` adds a one-use Send back address from the agent door.
@@ -22,14 +22,14 @@ The file needs no hosted workspace.
 Needs Node 22 or newer.
 
 ```sh
-npx -- rapier-html@1.3.14 notes.md                          # the editor, notes.md inside it, written beside the file
-npx -- rapier-html@1.3.14 notes.md --view draw              # opens on Draw: sketch and paint, the document behind it
-npx -- rapier-html@1.3.14 notes.md --include draw,math     # carries Draw and Math (default: what the document needs)
-npx -- rapier-html@1.3.14 notes.md --drawing sketch.svg     # carries a drawing, opened on Draw over the document
-npx -- rapier-html@1.3.14 revised.md --compare original.md # opens showing what changed
-npx -- rapier-html@1.3.14 notes.md --return <return_url> --return-expires-at <return_expires_at> # Send back
-npx -- rapier-html@1.3.14 notes.md out.html                 # a named output
-npm install rapier-html@1.3.14                              # as a library: writePage, unwrap
+npx -- rapier-html@1.3.15 notes.md                          # the editor, notes.md inside it, written beside the file
+npx -- rapier-html@1.3.15 notes.md --view draw              # opens on Draw: sketch and paint, the document behind it
+npx -- rapier-html@1.3.15 notes.md --include draw,math     # carries Draw and Math (default: what the document needs)
+npx -- rapier-html@1.3.15 notes.md --drawing sketch.svg     # carries a drawing, opened on Draw over the document
+npx -- rapier-html@1.3.15 revised.md --compare original.md # opens showing what changed
+npx -- rapier-html@1.3.15 notes.md --return <return_url> --return-expires-at <return_expires_at> # Send back
+npx -- rapier-html@1.3.15 notes.md out.html                 # a named output
+npm install rapier-html@1.3.15                              # as a library: writePage, unwrap
 ```
 
 The first `--` is for npm, so `--help` reaches the command. It never overwrites a file.

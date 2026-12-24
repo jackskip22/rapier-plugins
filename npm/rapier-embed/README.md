@@ -3,7 +3,7 @@
 Put Rapier's Markdown editor or reader in your web app, each one offline HTML file.
 
 Try the embedded editor at [rapier.website/embed](https://rapier.website/embed).
-Install: `npm install rapier-embed@1.3.14`.
+Install: `npm install rapier-embed@1.3.15`.
 
 The helper is MIT. Framing an unmodified `rapier.html` or reader in an iframe does not make your page a derivative work of it.
 
@@ -26,7 +26,7 @@ Honor no-upload or no-host instructions. The workflow choices below are alternat
 Embed Rapier's Markdown editor or lightweight reader in your web app. Each build is one offline HTML file. The helper is an ES module: `import {Rapier} from 'rapier-embed'` or `<script type="module">`. There is no classic script or UMD build. Your
 app owns the document and storage. Its agent edits live through WebMCP. The person sees the agent's presence and
 change marks, taps a change to see the before and undoes anything. Honor the person's Will/1 regions.
-The reader is one file of about 480 kB, `rapier.html` about 4.0 MB, with optional fonts and plug-ins. The helper is MIT with no dependencies. The two builds it frames are AGPL-3.0-only: use them under the AGPL, or
+The reader is one file of about 480 kB, `rapier.html` about 6.5 MB, with optional fonts and plug-ins. The helper is MIT with no dependencies. The two builds it frames are AGPL-3.0-only: use them under the AGPL, or
 buy a commercial license for other terms (`LICENSING.md` in the Rapier repository).
 
 Choose one of two builds:
@@ -56,7 +56,7 @@ downloaded copy yourself and pass it as `src`.
   document access remain enforced.
 
 ```sh
-npm install rapier-embed@1.3.14
+npm install rapier-embed@1.3.15
 ```
 
 Or copy the installed package's `embed.mjs` and `contract.mjs` into one directory of your app. No runtime CDN is needed.
@@ -142,13 +142,13 @@ The reader on its own page opens a document at an address on its own origin: `ht
 
 ## Keep Rapier in your codebase
 
-Keep the helper, page and plug-in manifest on one version. For version 1.2.46:
+Keep the helper, page and plug-in manifest on one version:
 
-1. Install the helper: `npm install rapier-embed@1.3.14`.
+1. Install the helper: `npm install rapier-embed@1.3.15`.
 2. Create `public/vendor/rapier/` and save the reader into it from
-   `https://cdn.jsdelivr.net/gh/jackskip22/rapier-plugins@cdn-v1.2.46/embed/rapier-reader.html`.
+   `https://cdn.jsdelivr.net/gh/jackskip22/rapier-plugins@cdn-v<version>/embed/rapier-reader.html`.
 3. Fetch its plug-ins from the same version's manifest:
-   `npx -- rapier-embed@1.3.14 plugins public/vendor/rapier/plugins --build reader`. It does not fetch the page.
+   `npx -- rapier-embed@1.3.15 plugins public/vendor/rapier/plugins --build reader`. It does not fetch the page.
 4. Use the complete mount in Show a document above, with `src`, `plugins` and `load`. Serve the files over HTTPS
    (HTTP on localhost) and allow their origin in your `frame-src`. Give the container a height. A same-origin
    parent can script its frame. Use a dedicated origin when the frame must be isolated.
@@ -177,11 +177,11 @@ length and SHA-384 before it runs it, and keeps on the device. A file that fails
 | `elements` | The Elements sheet's traced ornaments: 3,155 pieces from the ornament book. | 15.5 MB (51 files) | `rapier.html` |
 | `lettersets` | The Gallery's letter sets: 31 sets of ornamental capitals. | 2.69 MB (31 files) | `rapier.html` |
 
-Totals: the reader, 9.73 MB (30.3 MB with `ocr`). `rapier.html`, 56.5 MB. Release 1.3.14.
+Totals: the reader, 9.73 MB (30.3 MB with `ocr`). `rapier.html`, 56.5 MB. Release 1.3.15.
 <!-- PLUGIN_TABLE_END -->
 
 The manifest lists every plug-in file and, in `builds`, the pages that use it. `rapier.html` has flowcharts and Word import
-built in. `npx -- rapier-embed@1.3.14 plugins <directory> --build reader` leaves out `ocr` (text in pictures) unless you add `--with ocr`.
+built in. `npx -- rapier-embed@1.3.15 plugins <directory> --build reader` leaves out `ocr` (text in pictures) unless you add `--with ocr`.
 
 **Approve plug-ins up front.** Without `plugins`, a frame asks its person "Install math plug-in?" the first time a document needs math or a diagram, and math and diagrams stay raw until they answer. A host that has decided passes `approvePlugins: true`: the frame installs the plug-in it needs without a question. Naming `plugins` has the same effect, because the host then serves the files itself. In a frame shorter than the question's sheet, the sheet's body scrolls.
 
@@ -194,7 +194,7 @@ The directory must be on the page's own origin, because the page's Content Secur
 throws a `TypeError` for a directory on another origin, and a page opened with one shows each plug-in as failed, with the
 reason, without making a request. To keep the plug-ins on a CDN, serve the page from the same origin.
 
-`npx -- rapier-embed@1.3.14 plugins <directory>` fetches every file the manifest lists, checks it, and writes it. It
+`npx -- rapier-embed@1.3.15 plugins <directory>` fetches every file the manifest lists, checks it, and writes it. It
 keeps a file that is already there and correct, and exits with status 1 if any file is missing or fails its check.
 `--build reader` or `--build full` keeps the files that page uses, `--only name,name` fetches some
 plug-ins, `--check` verifies a directory without fetching, `--from <address>` fetches from your own mirror, and
