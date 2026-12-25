@@ -56,7 +56,7 @@ TypeScript declarations ship for the root and every JavaScript subpath. NodeNext
 import {parseLayout} from 'rapier-markdown-kit/layout';   // the md-layout comment a picture carries
 import {typography, formatPageBreak} from 'rapier-markdown-kit/marks';   // inline typography and page breaks
 import {flowLines} from 'rapier-markdown-kit/model';      // the line planner: text around pictures
-import {parseWill} from 'rapier-markdown-kit/will';       // Will/1 markers: keep, append, edit
+import {parseWill} from 'rapier-markdown-kit/will';       // Will marks: keep, append
 import {parseAssets} from 'rapier-markdown-kit/assets';   // the picture appendix
 ```
 
@@ -68,7 +68,7 @@ as one HTML file on Android, Web, Windows and Linux.
 1. **Work together live.** Connect to `https://mcp.rapier.website/door/mcp`, then call `open` to share one document with the person.
 2. **Deliver an offline editor.** Run `npx rapier-html notes.md` to put the document and editor in one HTML file ([rapier-html](https://github.com/jackskip22/rapier-plugins/tree/main/npm/rapier-html)).
 3. **Embed in your app.** Install [rapier-embed](https://github.com/jackskip22/rapier-plugins/tree/main/npm/rapier-embed). Mount the editor or reader, with your app's agent over WebMCP in the editor.
-4. **Keep portable Markdown.** Use [rapier-markdown-kit](https://github.com/jackskip22/rapier-plugins/tree/main/npm/rapier-markdown-kit) for pictures, editable SVG drawings and layout in one `.md` file. Respect [Will/1](https://github.com/jackskip22/will) `keep`, `append` and `edit` regions.
+4. **Keep portable Markdown.** Use [rapier-markdown-kit](https://github.com/jackskip22/rapier-plugins/tree/main/npm/rapier-markdown-kit) for pictures, editable SVG drawings and layout in one `.md` file. Respect [Will/1](https://github.com/jackskip22/will) `keep` and `append` regions.
 5. **Encode JPEG XL.** Install [rapier-jxl](https://github.com/jackskip22/rapier-jxl) to encode pixels, photographs and existing JPEGs in JavaScript.
 6. **Host the door.** Run [rapier-server](https://github.com/jackskip22/rapier/tree/main/server) over your own folder or S3-compatible bucket.
 
@@ -258,14 +258,14 @@ Without `FontFace`, only the host validator's admission is established. It does 
 browser container support. The HTML font helpers do not bundle the application's font importer,
 container codecs or subsetter. Rapier binds its existing materializer and shared importer at `editor/render-host.js` through
 `editor/export-fonts.mjs`. Those implementations retain their application license.
-An embedded family named Geist or Geist Mono remains custom data and takes precedence over the
+An embedded family named Geist or Gothic Web Mono remains custom data and takes precedence over the
 factory family. Custom fonts have no optional factory size limit.
 
 Factory typography may add a genuine subset of Geist Sans for the page's actual text, using the
 host's subsetter. `exportFontCss` accepts `subset` and `validateFont` ports. With `portableFactory:true`,
 missing or unsuccessful validation omits this optional CSS. The complete set of used factory faces must fit both 8 KiB of font payload and
 12 KiB of emitted font CSS, including base64. If subsetting is unavailable, unsafe, unchanged or too
-large, the page uses the existing local/system fallback. HTML never carries factory Geist Mono.
+large, the page uses the existing local/system fallback. HTML never carries factory Gothic Web Mono.
 Code and native diagram labels retain their existing monospace fallbacks. No font is downloaded
 when the saved file is opened, and optional factory fonts never enter the carried Markdown.
 
@@ -284,7 +284,7 @@ family name share the host's font namespace. Print retains its existing factory 
 | `rapier-markdown-kit/marks` | Unified typography values, span writer and parser installer. Preserved color/font comments, ink and page breaks. |
 | `rapier-markdown-kit/model` | Occupancy profiles and the line planner: the wrapping itself. |
 | `rapier-markdown-kit/typography` | Source-preserving paragraph refinement through `createTypography()`. |
-| `rapier-markdown-kit/will` | The Will/1 grammar (a separate, optional standard): the markers around an agent's intent regions. |
+| `rapier-markdown-kit/will` | The Will marks (a separate, optional standard) around words an agent leaves alone. |
 | `rapier-markdown-kit/assets` | The picture appendix: the reference definitions a document's pictures live in. It never decodes a picture. |
 | `rapier-markdown-kit/style.css` | The reference style: type, lists, tables, tasks, pictures and the document's other markup, scoped to `.md-render`. |
 | `rapier-markdown-kit/rapier-ledger` | The MIT edit ledger: `openLedger`, replay, authorship, selective Undo, offline `merge`, three-way `mergeText`, and the carried parts. |
@@ -477,7 +477,7 @@ Those specifications retain their own licenses.
 Import `rapier-markdown-kit/style.css` in a CSS-aware bundler, or copy that file beside your HTML and
 link it with `<link rel="stylesheet" href="style.css">`. Put rendered content inside
 `<main class="md-render">`. The sheet follows the system theme. `data-md-theme="light"` or `"dark"`
-on that root chooses one. Its `--md-*` properties are defined by the sheet itself. Geist and Geist Mono
+on that root chooses one. Its `--md-*` properties are defined by the sheet itself. Geist and Gothic Web Mono
 are named font families with system fallbacks. No font or external asset is fetched by the sheet.
 
 The example below renders trusted Markdown with `markdown-it` and the kit's readers: run

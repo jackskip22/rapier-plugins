@@ -101,13 +101,11 @@ export {
   hasWillMarkers,
   parseWill,
   stripOneTerminator,
-  terminatorWidth,
   willGovern,
-  willIntentOf,
   willMarkerOf,
   willOffsetBefore,
   willRegionsIn,
-  willTouchesMarker,
+  willSpliceRefusal,
   willTransition
 } from './will.mjs';
 export {
