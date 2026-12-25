@@ -1,6 +1,6 @@
 {
-  "release": "1.3.16",
-  "snapshotId": "1.3.16+skills.0f32c0163223ba28de11584e7576267f3cae4f664a95fcf622c2cad81d18bfa8",
-  "skillsSha256": "c691ed75c8fd9830f553548994bed5e01accc883db1a6ff096d42a4ad35b4f92",
-  "skillSha256": "9d9fe4bf0ae37676e7649ed38b2fc0123045f0b853f4fcaabdf1df2038af5737"
+  "release": "1.3.17",
+  "snapshotId": "1.3.17+skills.026572bdae02a668e0aa8530707597ca8bbf5762f1a5819e8dca7fd25b2afafd",
+  "skillsSha256": "9f97c3e1e68c0d4a13c6d8c855de16f810b5deeadc5df51a39d66a388409e17b",
+  "skillSha256": "962bbf358e70d400ccc9ed4580248ffe472c5bed121705b1eb4a7ad10204137b"
 }

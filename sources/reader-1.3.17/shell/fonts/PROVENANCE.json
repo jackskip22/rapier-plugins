@@ -1,0 +1,79 @@
+{
+  "fonttools": "4.65.0",
+  "instancing": "fontTools.varLib.instancer.instantiateVariableFont(font, {\"wght\": (400, 700)}): the variable font kept variable, its weight axis restricted to the range Rapier uses (400 regular to 700 bold; 650 and 500 lie inside). The originals, full axis, are the .woff2 files beside this record.",
+  "fonts": {
+    "Geist": {
+      "original": {
+        "file": "Geist.original.woff2",
+        "bytes": 40996,
+        "sha256": "a3c3af324e09dad3b55f1d082aa16a35f0cbf5a5b7ebf01b2f91a3c966ce4ab3",
+        "axes": {
+          "wght": [
+            100.0,
+            400.0,
+            900.0
+          ]
+        }
+      },
+      "instanced": {
+        "file": "Geist.wght400-700.woff2",
+        "bytes": 29896,
+        "sha256": "6e3a140e3812161e292fbe42a1fc90533b2407b699c65abc7a098b0979df4e82"
+      }
+    },
+    "Gothic Web Mono": {
+      "instanced": {
+        "file": "GothicWebMono.wght400-700.woff2",
+        "bytes": 24004,
+        "sha256": "7037c864284fdea3a45386cc386dc22898e1aef5463d245cce0b44e54fc0f3c4"
+      }
+    }
+  },
+  "word": {
+    "generator": "tools/build-docx-fonts.py",
+    "fonttools": "4.61.1",
+    "source": "the instanced WOFF2 files above; no glyphs subsetted or redrawn",
+    "instancing": "static wght400,560 sfnt; recalcTimestamp=False; native regular/bold family names; original copyright retained; full OFL license from editor/ui.html in name13",
+    "packing": "one Brotli stream (Node, quality11, font mode, lgwin22); exact sfnt bytes expanded lazily by draw/font-brotli.mjs; immutable faces expose owned binary reads and synchronous base64 data",
+    "fonts": [
+      {
+        "family": "Geist",
+        "style": "Regular",
+        "weight": 400,
+        "bytes": 58016,
+        "sha256": "5b7de1629eb0bf4727996f5810b1fedb2ae64a4694a369a2b687cd60b128231e"
+      },
+      {
+        "family": "Geist",
+        "style": "Bold",
+        "weight": 560,
+        "bytes": 58016,
+        "sha256": "989020539476761370dc2e258ab064ac8547f28029d043027cd1b4e4d9cc1d53"
+      },
+      {
+        "family": "Gothic Web Mono",
+        "style": "Regular",
+        "weight": 400,
+        "also": "Geist Mono",
+        "bytes": 65884,
+        "sha256": "c456cc3fe7abfe5ce324ff772486db24d36bce278768801cc5a6aee53d4421bd"
+      },
+      {
+        "family": "Gothic Web Mono",
+        "style": "Bold",
+        "weight": 560,
+        "also": "Geist Mono",
+        "bytes": 65940,
+        "sha256": "107edcdf355e6b55786f2bcdd0a8b23b6727abaeb63a0aafc997346a51220997"
+      }
+    ]
+  },
+  "title": {
+    "file": "notes/title-font.mjs",
+    "family": "Rapier Title",
+    "from": "Geist.original.woff2",
+    "instancing": "static wght 700, the characters of the 560 face, every advance 15 units of 1000 narrower, woff2",
+    "bytes": 18840,
+    "sha256": "ad5170f8c013209c692b9a27eba462c3d9917d9eef8fffdaa0be99454fe4c62a"
+  }
+}
