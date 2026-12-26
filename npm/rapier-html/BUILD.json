@@ -1,10 +1,10 @@
 {
   "package": "rapier-html",
-  "version": "1.3.16",
+  "version": "1.3.19",
   "path": "dist/rapier.html",
-  "bytes": 8351940,
-  "sha256": "5c4813f40d9e3cf5fbd13cef006fddc02601e9a3a21b07eb6252f929a8596968",
-  "builtAt": "2026-12-24T16:51:01.695Z",
+  "bytes": 8528501,
+  "sha256": "df190654faba9b33b289c987d5620b1e72ddc30fbdd3e88bbb023b7655f57792",
+  "builtAt": "2026-12-26T16:28:22.038Z",
   "node": "v22.23.4",
   "canonical": true,
   "packing": "zopfli",
@@ -48,15 +48,15 @@
       "delivery": "built-in",
       "kind": "files",
       "element": "rapier-plugin-mermaid-zenuml",
-      "bytes": 421169,
-      "packedBytes": 112578,
+      "bytes": 421253,
+      "packedBytes": 112557,
       "files": [
         {
           "id": "rapier-mermaid-zenuml",
-          "name": "rapier-zenuml-svg-4.5.0-2.js",
-          "version": "4.5.0-svg-2",
-          "bytes": 421169,
-          "sri": "g5vdITVAGyvxD4BJdaFJjNZKvlTUXxXlJkqeFyfXREsJVsopr/iH4DC8gPhuEjDK"
+          "name": "rapier-zenuml-svg-4.5.0-3.js",
+          "version": "4.5.0-svg-3",
+          "bytes": 421253,
+          "sri": "w8b320kL5NOsSvcTFmhE0CJoDhetOWaM9Qo2jvE3V/JhaxIfCjzI6x1J63NHtPuf"
         }
       ]
     },

@@ -62,9 +62,10 @@ measured anchor text and stays as recorded. Headings do anchor pictures.
 ## The expectations
 
 `<name>.expected.json` is compared against the exported page's own reflow within 1.5 px. A missing one is a failure.
-Rows 5–13 of `09-drawing-ring-interior` come from the kit's own planner with the recorded measurer: the word-deferral
-rule moves "ordinary" whole into the ring's wide slot, and the exported page wraps with a native `shape-outside` float,
-which exposes no per-slot line boxes to record. `profileHint` is hand-computed from how each fixture's picture bytes were built ("Generation notes" below) and is restored by hand if a file is regenerated.
+The widths, and the lines of the four documents without an obstacle, are Chrome's with the Rapier Sans that Rapier ships (`tools/record-conformance.mjs`). A line beside a
+picture is a slot of the picture's own shape, the same in any font, so the recorded slots stand. All rows of
+`09-drawing-ring-interior` come from the kit's own planner with those widths: its words fill the ring's slots differently,
+and the exported page wraps with a native `shape-outside` float, which exposes no per-slot line boxes to record. `profileHint` is hand-computed from how each fixture's picture bytes were built ("Generation notes" below) and is restored by hand if a file is regenerated.
 
 ## Running the comparison
 
@@ -80,13 +81,12 @@ Prints two separate tables (preservation and presentation are different claims):
 - **Presentation** — does the planned line count, each flowed line's row (its top) and each line's left/right
   agree with the recorded fact, within `--tolerance` pixels (default 2). A wrong row is DIFFERS. This depends entirely on the measurer supplied.
   `run.mjs`'s own default (`measurer.mjs`) replays Rapier's real Pretext trace wherever one was
-  captured, falling back to the character-glyph sum only where none exists. Result: **3/13
-AGREE outright** (`04-wrap-box`, `10-both-sides`, `12-rule-barrier`, each a case where the compared edge is
-pure obstacle-slot geometry), **10 CLOSE, 0 DIFFERS**. `01-inline`, `02-width-x-align`, `05-behind` and `06-front`
-have no real trace (see `measurements` above) and rest on the character-sum fallback. `03-wrap-around-silhouette`,
+  captured, falling back to the character-glyph sum only where none exists. Result: **4/13
+AGREE outright** (`04-wrap-box`, `09-drawing-ring-interior`, `10-both-sides`, `12-rule-barrier`), **9 CLOSE, 0 DIFFERS**. `01-inline`, `02-width-x-align`, `05-behind` and `06-front`
+rest partly on the character-sum fallback. `03-wrap-around-silhouette`,
 `11-neighbour-skips-image` and `13-rtl-text` run Pretext for real yet carry a constant 9.64px left-edge delta, a
-picture-obstacle geometry fact: their `profileHint` is a hand-computed, quantized alpha-band descriptor. `09` carries
-7.8px of the same kind. `07-rotate-raster` and `08-drawing-rotation` have right-edge geometry deltas of 4.48px and
+picture-obstacle geometry fact: their `profileHint` is a hand-computed, quantized alpha-band descriptor.
+`07-rotate-raster` and `08-drawing-rotation` have right-edge geometry deltas of 4.48px and
 5.31px, with no measurer calls.
 
 ## Generation notes (how the pictures were built)

@@ -1,0 +1,23 @@
+{
+  "version": "pele-1.9.0-native-2-zenuml-4.5.0-svg-3",
+  "files": [
+    {
+      "name": "core",
+      "version": "1.9.0-native-2",
+      "url": "https://rapier.website/plugins/pele-1.9.0-native-2.js",
+      "file": "plugins/pele-1.9.0-native-2.js",
+      "bytes": 722820,
+      "sri": "vPm/+HAI9fOqGc1GFl8wFvzMcZjXMhIUXWSdd2qAAVW6fBqjmK6Np6MVprxE8DFK",
+      "path": "shell/vendor/pele/pele-1.9.0-native-2.js"
+    },
+    {
+      "name": "zenuml",
+      "version": "4.5.0-svg-3",
+      "url": "https://rapier.website/plugins/rapier-zenuml-svg-4.5.0-3.js",
+      "file": "plugins/rapier-zenuml-svg-4.5.0-3.js",
+      "path": "shell/vendor/zenuml/rapier-zenuml-svg-4.5.0-3.js",
+      "bytes": 421253,
+      "sri": "w8b320kL5NOsSvcTFmhE0CJoDhetOWaM9Qo2jvE3V/JhaxIfCjzI6x1J63NHtPuf"
+    }
+  ]
+}

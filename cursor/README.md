@@ -4,7 +4,7 @@ Rapier is a Markdown editor with art built in. With this plugin your agent write
 one page you both edit, draws diagrams whose boxes you move by hand, and paints watercolors that spread, mix and dry.
 Keep the result as Markdown, or as one offline HTML file that is the whole editor with your document inside.
 
-Version 1.3.16. MCP server: `https://mcp.rapier.website/door/mcp`. No Rapier account, key or sign-in is needed.
+Version 1.3.19. MCP server: `https://mcp.rapier.website/door/mcp`. No Rapier account, key or sign-in is needed.
 
 ## Write together
 
@@ -31,10 +31,13 @@ Every picture here was made in Rapier: the agent's words and diagram, and the pe
 |---|---|
 | MCP server `rapier` | Eight tools: `open`, `read`, `edit`, `undo`, `show`, `export`, `convert`, `feedback` |
 | Rule `rapier.mdc` | When to reach for Rapier, and the short workflow |
-| Skill `rapier-agent-door` | Work together live: documents, Notes, diagrams, drawing, painting, Water, pairing |
+| Skill `rapier-editor` | Work together live: documents, Notes, diagrams, drawing, painting, Water, pairing |
 | Skill `rapier-html` | An editable offline HTML file, or a page that shows a deliberate comparison |
-| Skill `rapier-markdown` | Portable Markdown that keeps pictures, drawings and layout in one `.md` file |
+| Skill `self-contained-markdown` | Portable Markdown that keeps pictures, drawings and layout in one `.md` file |
 | Skill `embed-rapier` | Put the Rapier reader or editor inside your own site or app |
+| Skill `rapier-sync` | The same notes on every device, in the person's own storage |
+| Skill `rapier-jpeg-xl` | Smaller pictures with JPEG XL |
+| Skill `free-fonts` | A free sans and a free code font |
 
 ## Install
 
@@ -68,12 +71,12 @@ directory. An installed marketplace copy with the same name takes precedence. No
   reports them as locked or unavailable, not empty. Sync runs only when you ask and can replace files.
 - Word, PDF and rendered-page exports need an available editor or renderer. Rapier keeps no copy of a document, and an
   export link works while the document is open. Download your work to keep it.
-- The rapier-html and rapier-markdown skills' local helpers need Node and npm. With the MCP server alone, the agent
+- The rapier-html and self-contained-markdown skills' local helpers need Node and npm. With the MCP server alone, the agent
   exports the file instead.
 
 ## Pair another browser
 
-If the editor link shows a four-letter code, tell the agent the code within a minute. It calls `show` with
+If the editor link shows a code, tell the agent the code within a minute. It calls `show` with
 `target: "pair"` and the code. Then press **Allow** in that browser. Each code works once.
 
 ## Other hosts
