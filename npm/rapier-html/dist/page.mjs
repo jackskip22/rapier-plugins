@@ -21,8 +21,8 @@ const USAGE = 'usage: rapier-html <document.md> [out.html] [--include draw,layou
 	'  --drawing   carries an SVG drawing alongside the document, opened on Draw as the page boots\n' +
 	'  --compare   carries the original text; the page opens showing its diff from the current document\n' +
 	'  --by        with --compare: the name shown on the diff with the time the page was made\n' +
-	'  --return    carries a one-use return URL from show {target:"return"}; Share offers Send back\n' +
-	'  --return-expires-at  carries the same mint\'s expiry; Share offers Save once the return expires\n' +
+	'  --return    carries a return URL from show {target:"return"}. Export offers Send back\n' +
+	'  --return-expires-at  carries the same mint\'s expiry. Export offers Save once the return expires\n' +
 	'  --editor    the editor page to use: any Rapier .html page, such as one export {format:"html"} delivered; the\n' +
 	'              page this package carries by default\n' +
 	'  --          everything after it is a filename, even one that starts with a dash\n' +
