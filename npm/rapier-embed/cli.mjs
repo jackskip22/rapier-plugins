@@ -194,22 +194,34 @@ function detectPlace(directory, {pkg, deps}) {
   return 'npm';
 }
 
-function reactTemplate(ts, client) {
-  const head = client ? "'use client';\n" : '';
-  if (ts) return `${head}import {useEffect, useRef} from 'react';
-import {Rapier, type MountedEditor, type SaveRequest, type Theme} from 'rapier-embed';
-
-export interface RapierEditorProps {
-  content?: string;
+const SAVE = `async save(request) {
+        if (ONSAVE) {
+          const next = await ONSAVE(request);
+          rev = next.revision;
+          return next;
+        }
+        rev = typeof rev === 'number' ? rev + 1 : String(Date.now());
+        localStorage.setItem(key, JSON.stringify({content: request.content, revision: rev}));
+        return {revision: rev};
+      },`;
+const PROPS = `content?: string;
   filename?: string;
   revision?: number | string;
   src?: string;
   plugins?: string;
   theme?: Theme;
   height?: string;
-  onSave?: (request: SaveRequest) => Promise<{revision: number | string}> | {revision: number | string};
-}
+  onSave?: (request: SaveRequest) => Promise<{revision: number | string}> | {revision: number | string};`;
 
+function reactTemplate(ts, client) {
+  const type = text => ts ? text : '';
+  return `${client ? "'use client';\n" : ''}import {useEffect, useRef} from 'react';
+import {Rapier${type(', type SaveRequest, type Theme')}} from 'rapier-embed';
+${type(`
+export interface RapierEditorProps {
+  ${PROPS}
+}
+`)}
 export function RapierEditor({
   content = '# Notes\\n',
   filename = 'notes.md',
@@ -219,75 +231,22 @@ export function RapierEditor({
   theme = 'system',
   height = '32rem',
   onSave,
-}: RapierEditorProps) {
-  const ref = useRef<HTMLDivElement>(null);
-  const rev = useRef<number | string>(revision);
+}${type(': RapierEditorProps')}) {
+  const ref = useRef${type('<HTMLDivElement>')}(null);
   const saveRef = useRef(onSave);
-  saveRef.current = onSave;
+  useEffect(() => { saveRef.current = onSave; });
 
   useEffect(() => {
     if (!ref.current) return;
-    rev.current = revision;
-    const editor: MountedEditor = Rapier.mount(ref.current, {
-      ...(src ? {src} : {}),
-      ...(plugins ? {plugins} : {}),
-      theme,
-      load: {content, filename, revision: rev.current},
-      async save(request) {
-        if (saveRef.current) {
-          const next = await saveRef.current(request);
-          rev.current = next.revision;
-          return next;
-        }
-        const next = typeof rev.current === 'number' ? rev.current + 1 : String(Date.now());
-        localStorage.setItem('rapier:' + request.filename, JSON.stringify({content: request.content, revision: next}));
-        rev.current = next;
-        return {revision: next};
-      },
-    });
-    return () => editor.disconnect();
-  }, [src, plugins, filename]);
-
-  return <div ref={ref} style={{width: '100%', height}} />;
-}
-`;
-  return `${head}import {useEffect, useRef} from 'react';
-import {Rapier} from 'rapier-embed';
-
-export function RapierEditor({
-  content = '# Notes\\n',
-  filename = 'notes.md',
-  revision = 1,
-  src,
-  plugins,
-  theme = 'system',
-  height = '32rem',
-  onSave,
-}) {
-  const ref = useRef(null);
-  const rev = useRef(revision);
-  const saveRef = useRef(onSave);
-  saveRef.current = onSave;
-
-  useEffect(() => {
-    if (!ref.current) return;
-    rev.current = revision;
+    const key = 'rapier:' + filename;
+    const kept = saveRef.current ? null : JSON.parse(localStorage.getItem(key) || 'null');
+    let rev${type(': number | string')} = kept?.revision ?? revision;
     const editor = Rapier.mount(ref.current, {
       ...(src ? {src} : {}),
       ...(plugins ? {plugins} : {}),
       theme,
-      load: {content, filename, revision: rev.current},
-      async save(request) {
-        if (saveRef.current) {
-          const next = await saveRef.current(request);
-          rev.current = next.revision;
-          return next;
-        }
-        const next = typeof rev.current === 'number' ? rev.current + 1 : String(Date.now());
-        localStorage.setItem('rapier:' + request.filename, JSON.stringify({content: request.content, revision: next}));
-        rev.current = next;
-        return {revision: next};
-      },
+      load: {content: kept?.content ?? content, filename, revision: rev},
+      ${SAVE.replaceAll('ONSAVE', 'saveRef.current')}
     });
     return () => editor.disconnect();
   }, [src, plugins, filename]);
@@ -297,11 +256,21 @@ export function RapierEditor({
 `;
 }
 
-const VUE_TEMPLATE = `<script setup>
+function vueTemplate(ts) {
+  const type = text => ts ? text : '';
+  return `<script setup${type(' lang="ts"')}>
 import {onBeforeUnmount, onMounted, ref} from 'vue';
-import {Rapier} from 'rapier-embed';
+import {Rapier${type(', type MountedEditor, type SaveRequest, type Theme')}} from 'rapier-embed';
 
-const props = defineProps({
+${ts ? `const props = withDefaults(defineProps<{
+  ${PROPS}
+}>(), {
+  content: '# Notes\\n',
+  filename: 'notes.md',
+  revision: 1,
+  theme: 'system',
+  height: '32rem',
+});` : `const props = defineProps({
   content: {type: String, default: '# Notes\\n'},
   filename: {type: String, default: 'notes.md'},
   revision: {type: [Number, String], default: 1},
@@ -310,31 +279,22 @@ const props = defineProps({
   theme: {type: String, default: 'system'},
   height: {type: String, default: '32rem'},
   onSave: {type: Function, default: undefined},
-});
+});`}
 
-const root = ref(null);
-let editor = null;
-let rev = props.revision;
+const root = ref${type('<HTMLElement | null>')}(null);
+let editor${type(': MountedEditor | null')} = null;
 
 onMounted(() => {
   if (!root.value) return;
-  rev = props.revision;
+  const key = 'rapier:' + props.filename;
+  const kept = props.onSave ? null : JSON.parse(localStorage.getItem(key) || 'null');
+  let rev${type(': number | string')} = kept?.revision ?? props.revision;
   editor = Rapier.mount(root.value, {
     ...(props.src ? {src: props.src} : {}),
     ...(props.plugins ? {plugins: props.plugins} : {}),
     theme: props.theme,
-    load: {content: props.content, filename: props.filename, revision: rev},
-    async save(request) {
-      if (props.onSave) {
-        const next = await props.onSave(request);
-        rev = next.revision;
-        return next;
-      }
-      const next = typeof rev === 'number' ? rev + 1 : String(Date.now());
-      localStorage.setItem('rapier:' + request.filename, JSON.stringify({content: request.content, revision: next}));
-      rev = next;
-      return {revision: next};
-    },
+    load: {content: kept?.content ?? props.content, filename: props.filename, revision: rev},
+    ${SAVE.replaceAll('ONSAVE', 'props.onSave').replaceAll('\n  ', '\n')}
   });
 });
 
@@ -345,36 +305,32 @@ onBeforeUnmount(() => { editor?.disconnect(); editor = null; });
   <div ref="root" :style="{width: '100%', height: props.height}"></div>
 </template>
 `;
+}
 
-function svelteTemplate(svelte5) {
+function svelteTemplate(svelte5, ts) {
+  const type = text => ts ? text : '';
   const decl = svelte5
-    ? `  let {content = '# Notes\\n', filename = 'notes.md', revision = 1, src = undefined, plugins = undefined, theme = 'system', height = '32rem', onSave = undefined} = $props();`
+    ? `  let {content = '# Notes\\n', filename = 'notes.md', revision = 1, src, plugins, theme = 'system', height = '32rem', onSave}${type(`: {
+    ${PROPS.replaceAll('\n', '\n  ')}
+  }`)} = $props();`
     : `  export let content = '# Notes\\n';\n  export let filename = 'notes.md';\n  export let revision = 1;\n  export let src = undefined;\n  export let plugins = undefined;\n  export let theme = 'system';\n  export let height = '32rem';\n  export let onSave = undefined;`;
-  return `<script>
+  return `<script${type(' lang="ts"')}>
   import {onMount} from 'svelte';
-  import {Rapier} from 'rapier-embed';
+  import {Rapier${type(', type SaveRequest, type Theme')}} from 'rapier-embed';
 
 ${decl}
-  let root;
+  let root${type(': HTMLElement')};
 
   onMount(() => {
-    let rev = revision;
+    const key = 'rapier:' + filename;
+    const kept = onSave ? null : JSON.parse(localStorage.getItem(key) || 'null');
+    let rev${type(': number | string')} = kept?.revision ?? revision;
     const editor = Rapier.mount(root, {
       ...(src ? {src} : {}),
       ...(plugins ? {plugins} : {}),
       theme,
-      load: {content, filename, revision: rev},
-      async save(request) {
-        if (onSave) {
-          const next = await onSave(request);
-          rev = next.revision;
-          return next;
-        }
-        const next = typeof rev === 'number' ? rev + 1 : String(Date.now());
-        localStorage.setItem('rapier:' + request.filename, JSON.stringify({content: request.content, revision: next}));
-        rev = next;
-        return {revision: next};
-      },
+      load: {content: kept?.content ?? content, filename, revision: rev},
+      ${SAVE.replaceAll('ONSAVE', 'onSave')}
     });
     return () => editor.disconnect();
   });
@@ -420,44 +376,24 @@ const {content = '# Notes\\n', filename = 'notes.md', src, plugins, theme = 'sys
 `;
 
 function npmTemplate(ts) {
-  if (ts) return `import {Rapier, defineRapierEditor, type MountOptions, type MountedEditor} from 'rapier-embed';
+  const type = text => ts ? text : '';
+  return `import {Rapier, defineRapierEditor${type(', type MountOptions, type MountedEditor')}} from 'rapier-embed';
 export {Rapier, defineRapierEditor};
 
-export function mountEditor(target: HTMLElement, {
+export function mountEditor(target${type(': HTMLElement')}, {
   content = '# Notes\\n',
   filename = 'notes.md',
   revision = 1,
   ...options
-}: MountOptions & {content?: string; filename?: string; revision?: number | string} = {}): MountedEditor {
-  let rev: number | string = revision;
+}${type(': MountOptions & {content?: string; filename?: string; revision?: number | string}')} = {})${type(': MountedEditor')} {
+  const key = 'rapier:' + filename;
+  const kept = options.save ? null : JSON.parse(localStorage.getItem(key) || 'null');
+  let rev${type(': number | string')} = kept?.revision ?? revision;
   return Rapier.mount(target, {
-    load: {content, filename, revision: rev},
+    load: {content: kept?.content ?? content, filename, revision: rev},
     async save(request) {
       rev = typeof rev === 'number' ? rev + 1 : String(Date.now());
-      if (typeof localStorage !== 'undefined')
-        localStorage.setItem('rapier:' + request.filename, JSON.stringify({content: request.content, revision: rev}));
-      return {revision: rev};
-    },
-    ...options,
-  });
-}
-`;
-  return `import {Rapier, defineRapierEditor} from 'rapier-embed';
-export {Rapier, defineRapierEditor};
-
-export function mountEditor(target, {
-  content = '# Notes\\n',
-  filename = 'notes.md',
-  revision = 1,
-  ...options
-} = {}) {
-  let rev = revision;
-  return Rapier.mount(target, {
-    load: {content, filename, revision: rev},
-    async save(request) {
-      rev = typeof rev === 'number' ? rev + 1 : String(Date.now());
-      if (typeof localStorage !== 'undefined')
-        localStorage.setItem('rapier:' + request.filename, JSON.stringify({content: request.content, revision: rev}));
+      localStorage.setItem(key, JSON.stringify({content: request.content, revision: rev}));
       return {revision: rev};
     },
     ...options,
@@ -517,15 +453,16 @@ function plannedFiles(directory, place, {deps, isTs}) {
   }
   if (place === 'vue') {
     const prefix = hasSrc ? 'src/components/' : 'components/';
-    return [{rel: prefix + 'RapierEditor.vue', bytes: Buffer.from(VUE_TEMPLATE, 'utf8'),
-      removeCandidates: ['src/components/RapierEditor.vue', 'components/RapierEditor.vue']}, ...list];
+    return [{rel: prefix + 'RapierEditor.vue', bytes: Buffer.from(vueTemplate(isTs), 'utf8'),
+      removeCandidates: ['src/components/RapierEditor.vue', 'components/RapierEditor.vue'],
+      matchers: [vueTemplate(true), vueTemplate(false)]}, ...list];
   }
   if (place === 'svelte') {
     const svelte5 = /^\D*5\b/.test(String(deps.svelte || ''));
     const prefix = existsSync(join(directory, 'src/lib')) || deps['@sveltejs/kit'] ? 'src/lib/' : hasSrc ? 'src/' : '';
-    return [{rel: prefix + 'RapierEditor.svelte', bytes: Buffer.from(svelteTemplate(svelte5), 'utf8'),
+    return [{rel: prefix + 'RapierEditor.svelte', bytes: Buffer.from(svelteTemplate(svelte5, svelte5 && isTs), 'utf8'),
       removeCandidates: ['src/lib/RapierEditor.svelte', 'src/RapierEditor.svelte', 'RapierEditor.svelte'],
-      matchers: [svelteTemplate(true), svelteTemplate(false)]}, ...list];
+      matchers: [svelteTemplate(true, true), svelteTemplate(true), svelteTemplate(false)]}, ...list];
   }
   return [{rel: 'src/components/RapierEditor.astro', bytes: Buffer.from(ASTRO_TEMPLATE, 'utf8'),
     removeCandidates: ['src/components/RapierEditor.astro', 'components/RapierEditor.astro']}, ...list];
@@ -551,7 +488,8 @@ async function installDependency(directory, ownPkg, fromSpec) {
     : existsSync(join(directory, 'yarn.lock')) ? ['yarn', ['add', spec]]
     : existsSync(join(directory, 'bun.lock')) || existsSync(join(directory, 'bun.lockb')) ? ['bun', ['add', spec]]
     : ['npm', ['install', '--no-audit', '--no-fund', spec]];
-  const run = spawnSync(cmd, args, {cwd: directory, encoding: 'utf8'});
+  const run = process.platform === 'win32' ? spawnSync([cmd, ...args.map(arg => `"${arg}"`)].join(' '), {cwd: directory, encoding: 'utf8', shell: true})
+    : spawnSync(cmd, args, {cwd: directory, encoding: 'utf8'});
   if (run.status !== 0)
     throw fault('EMBED_INSTALL', (run.stderr || run.stdout || cmd + ' failed').trim().split('\n').slice(-4).join(' '),
       'Check network access or pass a local tarball with `--from <path>`.');
@@ -643,7 +581,8 @@ async function main(argv) {
   const json = argv.includes('--json');
   try {
     const [command, ...rest] = argv;
-    if (command === 'add') await add(rest);
+    if (argv.includes('--help')) console.log(usage);
+    else if (command === 'add') await add(rest);
     else if (command === 'remove') await remove(rest);
     else if (command === 'plugins') {
       const failed = await plugins(argv);

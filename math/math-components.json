@@ -5,7 +5,7 @@
   "name": "rapier-math-3.1.1",
   "documentNamespace": "https://rapier.website/spdx/rapier-math-3.1.1-cf8174ca40aec34b52dc74beae467407c83835c3cc09a5d1cc7593581c49d2d2",
   "creationInfo": {
-    "created": "2026-12-27T16:11:52.757Z",
+    "created": "2026-12-28T10:20:54.448Z",
     "creators": [
       "Tool: rapier-math-components",
       "Organization: rapier.website"
@@ -21,7 +21,7 @@
       "licenseConcluded": "MIT AND LicenseRef-GUST-Font-License",
       "licenseDeclared": "MIT AND LicenseRef-GUST-Font-License",
       "copyrightText": "NOASSERTION",
-      "sourceInfo": "Original build inputs: math-resources.json (SHA-256 bd01f510a291b91f84738371c3b5f912ebc7d43fef89f3d362b4aff456f377eb). Current source is independent of this pinned payload.",
+      "sourceInfo": "Original build inputs: math-resources.json (SHA-256 dc2b2fede6ea1955b127f57a8f989cab160bc9cfcf06cf20c36610f06c80a8b9). Current source is independent of this pinned payload.",
       "checksums": [
         {
           "algorithm": "SHA256",
