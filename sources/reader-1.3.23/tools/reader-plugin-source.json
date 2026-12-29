@@ -1,6 +1,6 @@
 {
   "schema": "rapier-reader-plugin-source/1",
-  "version": "1.3.22",
+  "version": "1.3.23",
   "sources": [
     {
       "path": "LICENSE",
@@ -417,10 +417,10 @@
     },
     {
       "path": "editor/engine.js",
-      "bytes": 2348709,
-      "sha256": "80037c8f7011ac98f46118f304fea5ec40d03812d1deded40d1dd605fcae1f09",
-      "sha384": "2489d6da97a693e505ecacadb0d6b2cfdf5803f6c0d2b21d02dbe8b6f5dc042bb031139292e875e149bed4a4954c144b",
-      "gitBlob": "a36dbda59a5d288396c7722a5565459f159be957"
+      "bytes": 2348715,
+      "sha256": "e138ef7c693e6bbe8e3b498afa055f43fd43b9748fcf9d045ac5de7bc1943a8c",
+      "sha384": "9de4c541961020318addf6a10858241239b14d1d565227ca6bf7169b76490870c6097c5db5f4a52228ba5dadaa273103",
+      "gitBlob": "204e8ad93d98eb586e55f25c923ed2b9481bced0"
     },
     {
       "path": "editor/source-facts.mjs",
@@ -2028,25 +2028,25 @@
     {
       "path": "version.mjs",
       "bytes": 664,
-      "sha256": "0481f355b8787691731fb40c1f99d58923139a06468d41bf8710d067f0a9aea7",
-      "sha384": "8b0486c410b8bc7491d8717f83cf374ad5b44989aa6737efef4f460c69adb57538d5110746e7617d642615a7b1465fe8",
-      "gitBlob": "726e165ae9c2f4fcb69cba8ab63b5d06bb55df30"
+      "sha256": "063a906cda13a241ab5b9af7b849a0af9b5201be3bc8ae23a50152273f008555",
+      "sha384": "175bbd39baf2cd0e213da1861ae0b11bb562c5defa94641935de4005f31bc560ca92e001766835e2c33a88e42a04a2ec",
+      "gitBlob": "4b29a2e2a8ec15697875b2c2c3855ca281aca46d"
     }
   ],
   "outputs": {
-    "rapier-docx-1.3.22.js": {
+    "rapier-docx-1.3.23.js": {
       "bytes": 1143509,
       "sha256": "2757f9f9dcd767af0ff7b4214101efa35b16897816b19797baecedf13a76ced7",
       "sha384": "603d6a387b8b49a095446fd50073ce5ccc004346a5e4a41a8904c1c2ce6f7f55f2f5042a31b17aa739656b65dabfbf4a",
       "gitBlob": "44a04617046dea1e4f6d04c29fe1e8fd0d69baee"
     },
-    "rapier-flowchart-1.3.22.js": {
+    "rapier-flowchart-1.3.23.js": {
       "bytes": 706304,
       "sha256": "313ccbb3e00d5471075fb44e64c8ac6e720de0a3d711e9c969e2a65594380350",
       "sha384": "e026578afb383162d97cc1c72a153a7a85e428702f92f987dcb321372371f0c977b49978d5e2a8926a763b28ace4713a",
       "gitBlob": "a19fb53bef8bed24fe8fd60c01780b455e93189e"
     },
-    "rapier-pdf-1.3.22.js": {
+    "rapier-pdf-1.3.23.js": {
       "bytes": 71487,
       "sha256": "498e1ee3a60bc126f829fd22939ea5251eb93f4198952fbbcf586034dd8246d3",
       "sha384": "46ac729b9f163241f57da151a096761e9405898b06073c02e0a74907ff163f100799c7f7b485133e6643169a4bcf7b62",
