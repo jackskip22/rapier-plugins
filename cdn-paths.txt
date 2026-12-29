@@ -6,5 +6,6 @@ flowchart/
 pdf/
 pdfjs-dist-
 docx/
+ocr/
 runtime/
 assets/
