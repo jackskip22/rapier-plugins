@@ -1,6 +1,6 @@
 {
   "schema": "rapier-reader-plugin-source/1",
-  "version": "1.3.23",
+  "version": "1.3.24",
   "sources": [
     {
       "path": "LICENSE",
@@ -417,10 +417,10 @@
     },
     {
       "path": "editor/engine.js",
-      "bytes": 2348715,
-      "sha256": "e138ef7c693e6bbe8e3b498afa055f43fd43b9748fcf9d045ac5de7bc1943a8c",
-      "sha384": "9de4c541961020318addf6a10858241239b14d1d565227ca6bf7169b76490870c6097c5db5f4a52228ba5dadaa273103",
-      "gitBlob": "204e8ad93d98eb586e55f25c923ed2b9481bced0"
+      "bytes": 2351062,
+      "sha256": "a3aec3b49ad3c121326516b9b79d931c72ddef003d38e33930c3d4ee39b40f07",
+      "sha384": "8e9a5c3e51ec0362c6aa4eee81fa82bb4f3581110cc8b159dc4b4c8df754f14f034308ec7ff27f49a9da864e05c6d531",
+      "gitBlob": "625d807ec5dacf7f9e5fd3596d66ed26d41d0924"
     },
     {
       "path": "editor/source-facts.mjs",
@@ -431,10 +431,10 @@
     },
     {
       "path": "editor/ui.html",
-      "bytes": 224673,
-      "sha256": "00f6b5e5b169d5419f78807997d5d11cd880837c580cdad352fd963c96cc0325",
-      "sha384": "c3175f6fbdf35c33671e0ce776c78768d02030345883aad175fcc166b94ec13ab8d50af7d5dd62cb59965cf31964239a",
-      "gitBlob": "dddd87df6f154bea85edc1abd6ad0689f5105097"
+      "bytes": 224401,
+      "sha256": "e8f5d66a8ebad96eb30e47d9a98027662eaa01d793914245d274d71789c1db80",
+      "sha384": "a24a539713b7d380a4ff29cfcf1e336688ff18953bfab0ac1931060cedfbf49a39d8c483a95285b9a871bb3937dd8dc9",
+      "gitBlob": "64f3d6cd6b24490547c787fca90cfef5eef42676"
     },
     {
       "path": "images/archive.mjs",
@@ -1642,10 +1642,10 @@
     },
     {
       "path": "tools/build-docx-fonts.py",
-      "bytes": 11310,
-      "sha256": "be34bfe3541af2e852d708edf63286d46a4d6108b5a36428a3dfe7ef24acede5",
-      "sha384": "798133133aef26d9d4b5856491a469cd1a11c6925a6bb6448c7acd0b9e9ac73f2719040d5d7736913c20f80e772d3189",
-      "gitBlob": "b5d6b6621dd3f61f607248c6d976758d703e040f"
+      "bytes": 11296,
+      "sha256": "7217dfbef967818c9aa5181ec0221babf228683f3d2cea7ed591e73f2cdf01d2",
+      "sha384": "1b6973131572d97b0fa364f2c8248d0fc910d99aa7a0e16418a3402da4da59b0fbea5f41c20aa604214bb190e11b0127",
+      "gitBlob": "68c5a582c0db33f99ea3522b2366e4638c318850"
     },
     {
       "path": "tools/build-math.mjs",
@@ -1663,10 +1663,10 @@
     },
     {
       "path": "tools/build-worker.mjs",
-      "bytes": 10357,
-      "sha256": "59849354008384f2a27146d2d9b8999fed4262f037f612d0cd507c59b6d7f34c",
-      "sha384": "d961808b1b383963d31a2a191208f770c5e191d75c70d02e3dd5ed8d252da99856aa666fe7a2703417f0d3b1305f207d",
-      "gitBlob": "e988b989d49c2555edb90790e387f2e47ba5a47c"
+      "bytes": 10562,
+      "sha256": "48af86714f324b0c4b9add3331b137d1ac23dd8f3967217870d843d1a2cd67ba",
+      "sha384": "b39d50634a4914abfa946fd0453ba26078cc8b675064d6da17365b19bf134da24b147fc92171d0a83bb7c6e9d57a5887",
+      "gitBlob": "fc41702e8b95952d633fd0c6adce5a4d2e18d858"
     },
     {
       "path": "tools/carried-palette.mjs",
@@ -1740,10 +1740,10 @@
     },
     {
       "path": "tools/korean.mjs",
-      "bytes": 1495,
-      "sha256": "6844b7c02bbf34a42b9c27e1f124286c5521d8da8f5f692697abc841ec449402",
-      "sha384": "162583fced18972be4236c7c84c91c56d826c66d965802a146061a71d73449c2b9fc48c19737e1336bf30f21e5e224d4",
-      "gitBlob": "f8039ff443c8062d077084d679a9f52a21952cac"
+      "bytes": 1500,
+      "sha256": "5567731638feb7fe8abd966e804eeb943b2e510b0409a7cf18be39ecdd0be871",
+      "sha384": "1b4b3a7fbd880d33fdabd0c56590bce581a274a6f58089e503726a40c1e8952516d54dd22de0f0d480f98af39d0b4116",
+      "gitBlob": "2f6dcecb1deca9b2a8eefd4e4fa44166152c09a4"
     },
     {
       "path": "tools/mermaid-resources.mjs",
@@ -1751,6 +1751,13 @@
       "sha256": "44131f67dc2698b99f46ab744fd6597dfbfbf854103435c23e651921aa6cdc4a",
       "sha384": "a1850a1be78b03d269d689011009f71364ede7ccdfc116abebad76b0d18c91668a227f371208e6045eb412eac877b3b5",
       "gitBlob": "79c6b4184145d89831fe289aca1333145c0ef329"
+    },
+    {
+      "path": "tools/minify.mjs",
+      "bytes": 21198,
+      "sha256": "c3bc0c10126fe2d48797c3424e255b618cb6bd4f1e41332c03d4e34e957a3c7a",
+      "sha384": "55b5c1cb0509e83326478143702a1305cbda0b44da56f533c7f7fb2c5f25ba34b7d802e95273f548636e939759b47da4",
+      "gitBlob": "daa4bf23cb98ba3d780b80645f58aeb73270e9ff"
     },
     {
       "path": "tools/native-only.mjs",
@@ -1803,10 +1810,10 @@
     },
     {
       "path": "tools/reader-build.mjs",
-      "bytes": 32067,
-      "sha256": "86a837c40915277cbf96d1df63064f77dd92c0c0a13caa649c4869f02a74f0db",
-      "sha384": "527acc1538fcae73a15b2837699db532069fc7884094c6509cc2ee0afdab04bb914d13cb7a5576aa066eb8a123f843f6",
-      "gitBlob": "e0a4977c5a40a774df87f83bef622c9ad868bd10"
+      "bytes": 32154,
+      "sha256": "f5a5418889a4d07aa62ab1440f9541ea9bf678cfe38c3f9139ed41121b2d9db4",
+      "sha384": "4cd490131b2390868b83022be8a29d161bea88a961f73b5d797aeaced2aefa58353daaf88f3c7f21507ee7b21e643678",
+      "gitBlob": "ba8100d0c0b33c2f693c71125b6db2f6c0f1a180"
     },
     {
       "path": "tools/reader-css.mjs",
@@ -1852,10 +1859,10 @@
     },
     {
       "path": "tools/reader-plugins.mjs",
-      "bytes": 6986,
-      "sha256": "d332b9d69b19a97378a69894409d40bf79789f22905f19f8c3f8b6dfed445b5f",
-      "sha384": "a11a76e01ce9e4c62a0b19b69fa859679741e023a731a740a289af28ce5255425508a1906a0bb650eb83410bdfd823e5",
-      "gitBlob": "3dd4f2f43b99232b8072fd235bcfeb0ee636b6e6"
+      "bytes": 6974,
+      "sha256": "cf6d30b9fa5b981d5e7a2cdd447e7076696dfea3286fa8d3528de099db157fe4",
+      "sha384": "09a87f090e7cb3765fef07bb278bf5f9e9e02b2ded571ec9dcaedaba272bd8c45836dba64439731491abe087a104ec72",
+      "gitBlob": "3e19868cde5656961deb450bf5f586147e12bf20"
     },
     {
       "path": "tools/reader-profile.mjs",
@@ -2028,25 +2035,25 @@
     {
       "path": "version.mjs",
       "bytes": 664,
-      "sha256": "063a906cda13a241ab5b9af7b849a0af9b5201be3bc8ae23a50152273f008555",
-      "sha384": "175bbd39baf2cd0e213da1861ae0b11bb562c5defa94641935de4005f31bc560ca92e001766835e2c33a88e42a04a2ec",
-      "gitBlob": "4b29a2e2a8ec15697875b2c2c3855ca281aca46d"
+      "sha256": "c5549617dd5c44e7cada4e1eae599f5ae0a4ed456dbdd734d5af6476c55fd977",
+      "sha384": "5b3460d01aee74e6c69b74cacbad6173d414ed2ef9309ab77769ba8c816f82577552ec87853d5d7fbf8003dc6aa6d32f",
+      "gitBlob": "eaa415f6043aca17055cf838f6e50361c761b2a7"
     }
   ],
   "outputs": {
-    "rapier-docx-1.3.23.js": {
+    "rapier-docx-1.3.24.js": {
       "bytes": 1143509,
       "sha256": "2757f9f9dcd767af0ff7b4214101efa35b16897816b19797baecedf13a76ced7",
       "sha384": "603d6a387b8b49a095446fd50073ce5ccc004346a5e4a41a8904c1c2ce6f7f55f2f5042a31b17aa739656b65dabfbf4a",
       "gitBlob": "44a04617046dea1e4f6d04c29fe1e8fd0d69baee"
     },
-    "rapier-flowchart-1.3.23.js": {
+    "rapier-flowchart-1.3.24.js": {
       "bytes": 706304,
       "sha256": "313ccbb3e00d5471075fb44e64c8ac6e720de0a3d711e9c969e2a65594380350",
       "sha384": "e026578afb383162d97cc1c72a153a7a85e428702f92f987dcb321372371f0c977b49978d5e2a8926a763b28ace4713a",
       "gitBlob": "a19fb53bef8bed24fe8fd60c01780b455e93189e"
     },
-    "rapier-pdf-1.3.23.js": {
+    "rapier-pdf-1.3.24.js": {
       "bytes": 71487,
       "sha256": "498e1ee3a60bc126f829fd22939ea5251eb93f4198952fbbcf586034dd8246d3",
       "sha384": "46ac729b9f163241f57da151a096761e9405898b06073c02e0a74907ff163f100799c7f7b485133e6643169a4bcf7b62",

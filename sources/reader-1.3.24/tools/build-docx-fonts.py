@@ -37,7 +37,7 @@ if fontTools.__version__ != '4.61.1':
 root = Path(__file__).resolve().parents[1]
 folder = root / 'shell/fonts'
 provenance = json.loads((folder / 'PROVENANCE.json').read_text())
-notice = re.search(r'Rapier Sans · Gothic Web Mono · Carlito · Pretendard · M PLUS U · Gothic Web</span>[\s\S]*?<pre class="license-text">([\s\S]*?)</pre>',
+notice = re.search(r'Rapier Sans · Gothic Web Mono · Carlito · M PLUS U · Gothic Web</span>[\s\S]*?<pre class="license-text">([\s\S]*?)</pre>',
                   (root / 'editor/ui.html').read_text()).group(1)
 for family, source in provenance['fonts'].items():
     data = (folder / source['file']).read_bytes()
