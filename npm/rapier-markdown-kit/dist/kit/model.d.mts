@@ -55,9 +55,6 @@ export interface PreparationScope {
   retire(options?: {documentChanged?: boolean}): void;
 }
 export function createPreparationScope(document?: Document | null): PreparationScope;
-export function prepareRichParagraph(items: readonly RichItem[], options: ParagraphPreparation): ParagraphGeometry | null;
-export function prepareRichParagraph(items: readonly RichItem[], options?: WrapPreparation): PreparedRichParagraph | null;
-export function prepareRichParagraph(items: readonly RichItem[], options: PreparationOptions): PreparedHandle | null;
 export function captureFontAuthority(document?: Document | null): number;
 export function invalidateRichMetrics(document?: Document | null): number;
 export interface RichStyle {
@@ -157,15 +154,13 @@ export function frameScale(element: Element | null | undefined): number;
 export function pictureSlices(profile: ShapeProfile | null, x: number, y: number, width: number, height: number, scale?: number): Rect[];
 export function besideSlices<T extends Rect>(slices: readonly T[], columnLeft: number, columnRight: number,
   pictureLeft: number, pictureWidth: number): readonly T[];
+export function roomEnd(obstacles: readonly Rect[], holds: unknown): number;
+export function insideSlices(slices: readonly Rect[], columnLeft: number, columnRight: number,
+  x: number, y: number, width: number, height: number, scale?: number, least?: number): readonly Rect[];
 export interface BandSlot {x: number; width: number}
 export interface FlowSlot extends BandSlot {y: number; block?: number; channel?: number}
 export type SlotsForBand = (width: number, obstacles: readonly Rect[], top: number, height: number, minWidth?: number) => BandSlot[] | null;
 export const slotsForBand: SlotsForBand;
-export interface SlotSequenceResult {slots: FlowSlot[]; end: number; multiple: boolean}
-export type SlotSequence = (width: number, top: number, obstacles: readonly Rect[], lineHeight: number,
-  minWidth: number, slotsForBand: SlotsForBand, direction?: 'ltr' | 'rtl', order?: 'columns' | 'rows') => SlotSequenceResult | null;
-export const slotSequence: SlotSequence;
-export function columnsFilled(slots: readonly FlowSlot[], placed: readonly FlowSlot[]): boolean;
 export type FlowLine<F extends FlowFragment = MaterializedFragment> = FlowSlot & {fragments: F[]} &
   (F extends MaterializedFragment ? {end: RichInlineCursor} : {wordSpacing: number});
 export interface FlowPlan<F extends FlowFragment = MaterializedFragment> {lines: FlowLine<F>[]; height: number}

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 export {};
 export type Alignment = 'left' | 'center' | 'right' | 'justify';
-export type Wrap = 'around' | 'beside' | 'box' | 'behind' | 'front';
+export type Wrap = 'around' | 'beside' | 'box' | 'inside' | 'behind' | 'front';
 export type LineSpacing = number | `${number}pt` | `${number}pt+`;
 export interface TextLayout {
   first?: number;
@@ -57,3 +57,4 @@ export function wrapNeighbour<T, Stop = T | null>(node: T,
   classify: (node: T) => WrapClassification<Stop>, step: (node: T, direction: 1 | -1) => T | null | undefined): T | Stop | null;
 export function wrapColumnFloor(fontSize: number | null | undefined): number;
 export function formatLayout(value: Layout): string;
+export declare const HIGHLIGHT_HEX: Readonly<Record<string, string>>;

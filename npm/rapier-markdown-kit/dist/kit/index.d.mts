@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 export {
+  HIGHLIGHT_HEX,
   INDENT_LIMIT,
   SPACING_FIELDS,
   alignments,
@@ -65,7 +66,6 @@ export {
   besideSlices,
   boxClearance,
   captureFontAuthority,
-  columnsFilled,
   createLineMeasurer,
   createPreparationScope,
   edgeLines,
@@ -74,6 +74,7 @@ export {
   frameScale,
   imageBox,
   imageOnly,
+  insideSlices,
   invalidateRichMetrics,
   layoutNextRichInlineLineRange,
   lineMetrics,
@@ -85,13 +86,12 @@ export {
   parseProfile,
   pictureSlices,
   polygonProfile,
-  prepareRichParagraph,
   rasterReserved,
   rasterTiltProfile,
+  roomEnd,
   rotatedBoundsRad,
   rotatedRasterAlpha,
   serializeProfile,
-  slotSequence,
   slotsForBand,
   supportsRichStyle,
   wrapShape

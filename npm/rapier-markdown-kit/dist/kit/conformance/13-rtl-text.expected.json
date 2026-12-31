@@ -75,7 +75,7 @@
   "glyphWidths": {
     "ه": 9.218,
     "ذ": 7.835,
-    " ": 4.346,
+    " ": 4.618,
     "ف": 18.238,
     "ق": 13.651,
     "ر": 8.496,
@@ -105,10 +105,10 @@
     "ض": 21.271,
     "ز": 8.496,
     "ئ": 13.771,
-    ".": 3.484
+    ".": 3.809
   },
   "measurements": {
-    "normal 400 17.6px Rapier Sans, system-ui, sans-serif\u0000 ": 4.346,
+    "normal 400 17.6px Rapier Sans, system-ui, sans-serif\u0000 ": 4.618,
     "normal 400 17.6px Rapier Sans, system-ui, sans-serif\u0000هذه": 27.731,
     "normal 400 17.6px Rapier Sans, system-ui, sans-serif\u0000ه": 9.218,
     "normal 400 17.6px Rapier Sans, system-ui, sans-serif\u0000ذ": 7.835,
@@ -171,8 +171,8 @@
     "normal 400 17.6px Rapier Sans, system-ui, sans-serif\u0000جزئي": 40.144,
     "normal 400 17.6px Rapier Sans, system-ui, sans-serif\u0000ز": 8.496,
     "normal 400 17.6px Rapier Sans, system-ui, sans-serif\u0000ئ": 13.771,
-    "normal 400 17.6px Rapier Sans, system-ui, sans-serif\u0000العمود.": 49.315,
-    "normal 400 17.6px Rapier Sans, system-ui, sans-serif\u0000.": 3.484,
-    "normal 400 17.6px Rapier Sans, system-ui, sans-serif\u0000-": 8.172
+    "normal 400 17.6px Rapier Sans, system-ui, sans-serif\u0000العمود.": 49.64,
+    "normal 400 17.6px Rapier Sans, system-ui, sans-serif\u0000.": 3.809,
+    "normal 400 17.6px Rapier Sans, system-ui, sans-serif\u0000-": 7.425
   }
 }
