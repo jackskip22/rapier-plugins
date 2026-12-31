@@ -1,4 +1,0 @@
-elements/
-templates/
-lettersets/
-letters/
