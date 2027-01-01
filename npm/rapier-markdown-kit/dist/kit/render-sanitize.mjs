@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import {typography} from '../spec/md-marks.mjs';
 const RAPIER_SANITIZE_FORBID_TAGS = Object.freeze(['form', 'style', 'dialog', 'template', 'iframe']);
-const RAPIER_SANITIZE_FORBID_ATTR = Object.freeze(['action', 'formaction', 'form', 'for', 'command', 'commandfor', 'popover', 'popovertarget', 'popovertargetaction']);
+const RAPIER_SANITIZE_FORBID_ATTR = Object.freeze(['action', 'formaction', 'form', 'for', 'command', 'commandfor', 'popover', 'popovertarget', 'popovertargetaction', 'autoplay']);
 const RAPIER_SANITIZE_PROFILES = Object.freeze({
 	htmlTags: Object.freeze('a abbr acronym address area article aside audio b bdi bdo big blink blockquote body br button canvas caption center cite code col colgroup content data datalist dd decorator del details dfn dialog dir div dl dt element em fieldset figcaption figure font footer form h1 h2 h3 h4 h5 h6 head header hgroup hr html i img input ins kbd label legend li main map mark marquee menu menuitem meter nav nobr ol optgroup option output p picture pre progress q rp rt ruby s samp search section select shadow slot small source spacer span strike strong style sub summary sup table tbody td template textarea tfoot th thead time tr track tt u ul var video wbr'.split(' ')),
 	svgTags: Object.freeze('svg a altglyph altglyphdef altglyphitem animatecolor animatemotion animatetransform circle clippath defs desc ellipse filter font g glyph glyphref hkern image line lineargradient marker mask metadata mpath path pattern polygon polyline radialgradient rect stop style switch symbol text textpath title tref tspan view vkern'.split(' ')),
@@ -473,7 +473,7 @@ function _rapierInstallDocumentSanitizeHooks() {
 		if (!/^(?:paste|render|raw|export)$/.test(_rapierSanitizeRuntime.context)) return;
 		if (!node || node.nodeName !== 'IMG' || node.hasAttribute('data-rapier-remote-src')) return;
 		const src = node.getAttribute('src') || '';
-		if (!src || !(_rapierShownContext() && _rapierPathOnly(src) || !_rapierRemoteContent.allowed && _rapierRemoteSubresourceOrigin(src)) || globalThis.RapierEmbedPictureBase?.vouched?.has(src)) return;
+		if (!src || !(_rapierShownContext() && _rapierPathOnly(src) || !_rapierRemoteContent.allowed && _rapierRemoteSubresourceOrigin(src)) || globalThis.RapierEmbedPictureBase?.vouched?.has(src) || globalThis.RapierAskedPictures?.has(src)) return;
 		node._rapierHeldBack = true;
 		node.setAttribute('data-rapier-remote-src', src);
 		const alt = node.getAttribute('alt');
@@ -506,7 +506,7 @@ function _rapierInstallDocumentSanitizeHooks() {
 		if (attribute.startsWith('data-')) return;
 		const element = String(node && node.nodeName || '').toUpperCase();
 		if (attribute === 'href' && (element === 'A' || element === 'AREA')) return;
-		if (attribute === 'src' && element === 'IMG' && globalThis.RapierEmbedPictureBase?.vouched?.has(value)) return;
+		if (attribute === 'src' && element === 'IMG' && (globalThis.RapierEmbedPictureBase?.vouched?.has(value) || globalThis.RapierAskedPictures?.has(value))) return;
 		if (attribute !== 'xmlns' && attribute !== 'xmlns:xlink' && (_rapierCssPresentationIsRemote(attribute, value) ||
 			/url\s*\(\s*['"]?\s*(?:https?:|ftp:|ftps:|\/\/)/i.test(value) ||
 			value.split(/[\s,;]+/).some(token => _rapierRemoteSubresourceOrigin(token)))) {

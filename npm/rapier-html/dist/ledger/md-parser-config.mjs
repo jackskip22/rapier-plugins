@@ -241,16 +241,21 @@ function _rapierApplyMarkdownSpec(instance, root, spec = RAPIER_MARKDOWN_SPEC) {
 	});
 	const render = instance.renderer.render;
 	instance.renderer.rapierTransformHtml = html => html.indexOf('[!') < 0 ? html : html.replace(
-			/<blockquote>\s*(<p(?:\s[^>]*)?>)\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION|DANGER|INFO)\]\s*(?:<br\s*\/?>)?\s*/gi,
-			(_match, paragraph, value, at, whole) => {
+			/<blockquote>\s*(<p(?:\s[^>]*)?>)\s*\[!([a-z][\w-]*)\]([+-]?)(?=[\s<]|$)\s*(?:<br\s*\/?>)?\s*/gi,
+			(_match, paragraph, value, fold, at, whole) => {
 				const type = value.toLowerCase(), icons = spec.callouts;
 				const icon = icons[type === 'info' ? 'note' : type === 'danger' ? 'caution' : type];
-				const own = /^(?!<span class="[^"]*--softbreak)(?:(?!<\/p>)[^])*?--softbreak/.test(whole.slice(at + _match.length));
-				return '<blockquote class="callout callout-' + type + '">' + paragraph + '<span class="callout__label' + (own ? ' callout__label--words' : '') + '">' +
-					'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-					icon + '</svg>' + type[0].toUpperCase() + type.slice(1) + '</span>';
+				const rest = whole.slice(at + _match.length), line = rest.slice(0, rest.indexOf('</p>'));
+				const gap = _match.slice(_match.indexOf('[!') + value.length + fold.length + 3), beside = /^[ \t]+$/.test(gap) && !/^(?:<\/p>|<span class="[^"]*--softbreak)/.test(rest);
+				const own = /^(?!<span class="[^"]*--softbreak)[^]*?--softbreak/.test(line) || beside && !/\n|<br|--softbreak/.test(line);
+				const source = instance.renderer.rapierCalloutSource ? ' data-rapier-callout="' + encodeURIComponent('[!' + value + ']' + fold + (beside ? gap : /<br/i.test(gap) ? '  \n' : '')) + '"' : '';
+				return '<blockquote class="callout callout-' + type + (icon ? '' : ' callout--plain') + (fold ? ' callout--fold' + (fold === '-' ? ' callout--minus callout--shut' : '') : '') + '"' + source + '>' + paragraph + '<span class="callout__label' + (own ? ' callout__label--words' : '') + '">' +
+					(icon ? '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+					icon + '</svg>' : '') + (own ? '<b hidden>' : '') + type[0].toUpperCase() + type.slice(1) + (own ? '</b>' : '') + (fold ? '<button type="button" class="callout__fold" contenteditable="false" aria-expanded="' + (fold === '+') + '" aria-label="' + (fold === '+' ? 'collapse' : 'expand') + ' section: ' + type + '"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button>' : '') + '</span>';
 			}
-		);
+		).replace(/(<span class="callout__label callout__label--words">(?:(?!<\/span>)[^])*<\/span>)((?:(?!<\/p>)[^])*?)(?=<span class="[^"]*--softbreak|<\/p>)/g,
+			(whole, label, words) => { const fold = /<button[^]*<\/button>/.exec(label)?.[0] || ''; return (words.match(/<[a-z]/gi) || []).length - (words.match(/<(?:img|br|input|wbr)\b/gi) || []).length === (words.match(/<\//g) || []).length ? label.replace(fold, '') + '<span class="callout__title">' + words + '</span>' + fold : whole; })
+		.replace(/(<blockquote class="callout [^"]*callout--fold[^"]*"[^>]*>(?:(?!<\/p>)[^])*?)(<span class="[^"]*--softbreak(?:(?!<\/p>)[^])*)/g, '$1<span class="callout__body">$2</span>');
 	instance.renderer.render = function (tokens, options, env) {
 		return this.rapierTransformHtml(render.call(this, tokens, options, env));
 	};

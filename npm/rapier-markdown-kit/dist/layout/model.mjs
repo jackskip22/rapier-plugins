@@ -116,6 +116,11 @@ export function imageBox(columnWidth, naturalWidth, naturalHeight, layout = {}, 
   return finite(height) && height > 0 ? {x, width, height} : null;
 }
 
+export function textBox(columnWidth, layout, heightAt) {
+  const width = Math.min(columnWidth, columnWidth * (layout.width ?? 40) / 100);
+  return imageBox(columnWidth, width, heightAt(width), layout, width);
+}
+
 export function rasterReserved(columnWidth, unrotated, rad) {
   if (!unrotated || ![columnWidth, unrotated.x, unrotated.width, unrotated.height].every(value => finite(value) && value >= 0) ||
       columnWidth <= 0 || unrotated.width <= 0 || unrotated.height <= 0) return null;
@@ -259,6 +264,8 @@ export function frameScale(element) {
   const unit = view ? parseFloat(view.getComputedStyle(element).getPropertyValue('--md-unit')) : NaN;
   return unit > 0 ? unit / 16 : 1;
 }
+
+export const roomOf = element => (element?.hasAttribute('data-md-caption') ? 2 : 10) * frameScale(element);
 
 export function pictureSlices(profile, x, y, width, height, scale = 1) {
   const gap = 10 * scale;
@@ -450,7 +457,7 @@ export function edgeMarks(root, before, skip = () => false) {
 		if (shift > .5) markers.push({item, shift});
 	}
 	const steps = [];
-	for (const list of within('ol')) {
+	for (const list of within('ol, ul.rapier-jump-list')) {
 		const items = [...list.children].filter(child => child.tagName === 'LI');
 		items.forEach((item, index) => {
 			const next = items[index + 1];

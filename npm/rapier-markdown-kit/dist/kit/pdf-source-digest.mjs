@@ -321,6 +321,7 @@ export async function writeRasterPdf({pages, textPages, linkPages = [], vectorPa
 			}
 			const element = structOf(run.tags || []);
 			if (element) {element.kids.push({page: index, mcid: marked.length}); commands += `/${element.role} << /MCID ${marked.length} >> BDC\n`; marked.push(element);}
+			else if (run.repeats) commands += '/Artifact BMC\n';
 			if (element && /^H[1-6]$/.test(element.role)) {if (!element.at) {element.at = {page: index, y: run.y}; headings.push(element);} element.title = (element.title || '') + run.text + ' ';}
 			commands += 'q\n';
 			const lineBaseline = run.parts?.find(item => item.font && Number.isFinite(item.baseline))?.baseline;
@@ -364,7 +365,7 @@ export async function writeRasterPdf({pages, textPages, linkPages = [], vectorPa
 			}
 				commands += `q\n${text}ET\nEMC\nQ\n`;
 			}
-			commands += 'Q\n' + (element ? 'EMC\n' : '');
+			commands += 'Q\n' + (element || run.repeats ? 'EMC\n' : '');
 		}
 		textPages[index] = null;
 		if (numberFont) commands += `BT\n/F2 9 Tf\n0 Tr\n1 0 0 1 ${decimal(width / 2 - String(index + 1).length * 2.5)} ${decimal(margins.bottom / 2)} Tm\n(${index + 1}) Tj\nET\n`;

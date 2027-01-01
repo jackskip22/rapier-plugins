@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import type {Layout} from './layout.mjs';
+import type {FreeRows} from './typography.mjs';
 export {};
 
 export interface RichTextItem {
@@ -128,6 +129,7 @@ export function linesSlices<T extends Rect>(slices: readonly T[], layout: Layout
 export function linesTop(layout: Layout | null | undefined, metrics: LineMetrics | null | undefined): number;
 export function imageBox(columnWidth: number, naturalWidth: number, naturalHeight: number, layout?: Layout,
   defaultWidth?: number, metrics?: LineMetrics | null): PictureBox | null;
+export function textBox(columnWidth: number, layout: Layout, heightAt: (width: number) => number): ReturnType<typeof imageBox>;
 export interface ReservedRaster {
   fit: PictureBox;
   reserved: PictureBox;
@@ -151,6 +153,7 @@ export function bandsProfile(bands: readonly (readonly ProfileSpan[])[]): RunPro
 export function serializeProfile(profile: ShapeProfile | null | undefined, count?: number): string;
 export function parseProfile(text: string): RunProfile | null;
 export function frameScale(element: Element | null | undefined): number;
+export function roomOf(element: Element | null | undefined): number;
 export function pictureSlices(profile: ShapeProfile | null, x: number, y: number, width: number, height: number, scale?: number): Rect[];
 export function besideSlices<T extends Rect>(slices: readonly T[], columnLeft: number, columnRight: number,
   pictureLeft: number, pictureWidth: number): readonly T[];
@@ -180,3 +183,67 @@ export interface EdgeMarks {
 }
 export function edgeMarks(root: Element, before: readonly EdgeLine[], skip?: (text: Text) => boolean): EdgeMarks;
 export function imageOnly(paragraph: Node, image: Node): boolean;
+export const FLOAT: 'rapier-flow-float';
+export function clearJumps(root: Element): void;
+export function runAcross(node: Text, offset: number): {text: string; point: number; first: Text};
+export interface FlowObstacle extends Rect {inside?: boolean}
+export interface FlowColumn {left: number; top: number; width: number}
+export interface FlowBand {y: number; height: number; free: ProfileSpan[]}
+export interface FlowStretch {top: number; end: number; bands: FlowBand[]}
+export interface FlowGroup {
+  host: Element;
+  column: FlowColumn;
+  floor: number;
+  line: number;
+  obstacles: FlowObstacle[];
+  stretches: Map<Element, FlowStretch>;
+  blocks: Set<Element>;
+  heights: Map<Element, number>;
+  end: number;
+  rows: {y: number; height: number; closed: ProfileSpan[]}[];
+}
+export interface FlowBlock {
+  element: Element;
+  box: Element;
+  words: Element | null;
+  top: number;
+  left?: number;
+  width?: number;
+  insets?: {left: number; top: number; right: number} | null;
+  em?: number;
+  holds?: boolean;
+  open?: boolean;
+  inRow?: boolean;
+  drawn(): readonly Pick<DOMRectReadOnly, 'left' | 'top' | 'right' | 'bottom'>[];
+  push(below: number): void;
+}
+export interface FlowOptions {
+  style(element: Element, values: Record<string, string>): void;
+  page(): {left: number; top: number};
+  prepare(paragraph: Element, items: readonly RichItem[], options: WrapPreparation): PreparedRichParagraph | null;
+  model: {
+    flowLines: typeof flowLines;
+    slotsForBand: SlotsForBand;
+    roomEnd: typeof roomEnd;
+    edgeMarks: typeof edgeMarks;
+  };
+  floorOf(fontSize: number): number;
+  fit?: {
+    set(paragraph: Element, rows: FreeRows): boolean | null | undefined;
+    leave(paragraph: Element): void;
+  } | null;
+}
+export interface Flow {
+  open(host: Element, column: FlowColumn, em: number): FlowGroup;
+  add(group: FlowGroup, slices: readonly FlowObstacle[]): void;
+  lay(group: FlowGroup, block: FlowBlock): void;
+  moveMarks(element: Element, lines: readonly EdgeLine[]): void;
+  clear(within?: ((element: Element) => boolean) | null, floats?: boolean): void;
+  again(group: FlowGroup, block: FlowBlock): void;
+  fonts(): void;
+  readonly jumped: ReadonlySet<Element>;
+  groups(): readonly FlowGroup[];
+  refusals(): number;
+  groupOf(element: Element): FlowGroup | undefined;
+}
+export function createFlow(options: FlowOptions): Flow;

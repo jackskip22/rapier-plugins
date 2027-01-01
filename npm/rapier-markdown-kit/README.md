@@ -2,11 +2,6 @@
 
 Read, render and write Self-contained Markdown: one `.md` file with its pictures, drawings and layout.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jackskip22/rapier-plugins/main/assets/diagram-390-dark.png">
-  <img src="https://raw.githubusercontent.com/jackskip22/rapier-plugins/main/assets/diagram-390-light.png" alt="A Rapier document on a phone with an editable diagram of connected boxes" width="320">
-</picture>
-
 Try it: open a `.md` file at [rapier.website](https://rapier.website).
 Install: `npm install rapier-markdown-kit`.
 

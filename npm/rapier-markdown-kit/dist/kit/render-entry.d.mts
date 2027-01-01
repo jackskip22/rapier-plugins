@@ -360,7 +360,6 @@ export interface MarkdownRenderer {
   _rapierDisambiguateRenderedAnchors(root: Element): void;
   _rapierDecodeHash(hash: string | null): string;
   _rapierDecorateJumpLists(root: Element, carry?: SemanticCarry | null): void;
-  _rapierMarkFigureCaptions(root: Element): void;
   _rapierMarkListContinuations(blocks: Iterable<Element>, mark?: (element: Element, name: string) => void): void;
   _rapierMarkTableCaptions(root: Element, carry?: SemanticCarry | null): void;
   _rapierNormalizeCodeElement(code: Element): void;

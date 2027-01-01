@@ -340,9 +340,13 @@ async function _rapierProjectStyledRootAsync(semanticRoot, options = {}) { retur
 function* _rapierProjectStyledRootSteps(semanticRoot, options) {
 	const opts = options || {};
 	const root = yield* cloneTree(semanticRoot);
+	for (const fold of root.querySelectorAll('.callout__fold')) fold.remove();
+	for (const callout of root.querySelectorAll('[data-rapier-callout]')) callout.removeAttribute('data-rapier-callout');
+	for (const body of root.querySelectorAll('.callout__body')) body.replaceWith(...body.childNodes);
 	for (const token of root.querySelectorAll('.rapier-source-token--softbreak')) { yield;
 		if (token.getAttribute('data-rapier-source') !== '%0A') token.replaceWith(...token.childNodes);
 		else if (token.previousSibling?.classList?.contains('callout__label')) token.remove();
+		else if (token.previousSibling?.classList?.contains('callout__title')) token.replaceWith(root.ownerDocument.createElement('br'));
 		else token.replaceWith(root.ownerDocument.createTextNode(token.closest('pre') ? '\n' : ' '));
 	}
 	const metadata = opts.metadata || {};
@@ -629,6 +633,7 @@ function _rapierSharedPageFallbackCss(clearOnly = false) {
 }
 
 function _rapierShareWrapKind(element) {
+	if (element.hasAttribute('data-md-box')) return 'picture';
 	if (globalThis.RapierMarkdownLayout.wrapTextBlock(element)) return 'prose';
 	const image = element.tagName === 'P' ? element.querySelector('img') : null;
 	if (image && globalThis.RapierImageLayout.imageOnly(element, image)) return 'picture';
@@ -648,27 +653,32 @@ function _rapierSharedPageLayout(root) { return finish(_rapierSharedPageLayoutSt
 
 function* _rapierSharedPageLayoutSteps(root) {
 	const assignments = [];
-	for (const image of root.querySelectorAll('img[data-rapier-image-layout]')) {
+	for (const image of root.querySelectorAll('img[data-rapier-image-layout], [data-md-box]')) {
 		yield;
-		const layout = globalThis.RapierMarkdownLayout.parseLayoutAttribute(image.getAttribute('data-rapier-image-layout'));
+		const boxed = image.hasAttribute('data-md-box'), layout = globalThis.RapierMarkdownLayout.parseLayoutAttribute(image.getAttribute(boxed ? 'data-md-box' : 'data-rapier-image-layout'));
 		if (layout?.wrap === 'inside') {
 			const x = layout.x ?? 0;
 			image.style.cssText += `;display:block;margin:0 ${x > 66 ? 0 : 'auto'} 0 ${x < 34 ? 0 : 'auto'}`;
 			continue;
 		}
 		if (layout?.wrap !== 'around' && layout?.wrap !== 'beside' && layout?.wrap !== 'box') continue;
-		const paragraph = _rapierSharePictureParagraph(image);
+		const paragraph = boxed ? image : _rapierSharePictureParagraph(image);
 		if (!paragraph) continue;
 		const owner = globalThis.RapierMarkdownLayout.wrapNeighbour(paragraph, _rapierShareWrapKind);
-		if (owner) assignments.push({image, paragraph, layout, owner});
+		if (owner) assignments.push({image, paragraph, boxed, layout, owner});
 	}
-	for (const {image, paragraph, layout, owner} of assignments) {
+	for (const {image, paragraph, boxed, layout, owner} of assignments) {
 		yield;
 		const side = (layout.x ?? 0) < 50 ? 'left' : 'right';
-		paragraph.style.cssText = 'float:' + side + ';max-width:100%;margin:0 ' + (side === 'left' ? '1rem 1rem 0' : '0 1rem 1rem');
+		paragraph.style.cssText = (boxed ? paragraph.style.cssText + ';' : '') + 'float:' + side + ';max-width:100%;margin:0 ' + (side === 'left' ? '1rem 1rem 0' : '0 1rem 1rem');
 		if (layout.y > 0) {
 			paragraph.style.marginTop = layout.y + 'em';
 			paragraph.style.setProperty('shape-outside', 'inset(' + layout.y + 'em 0 0)');
+		}
+		if (boxed) {
+			paragraph.style.width = (layout.width ?? 40) + '%'; paragraph.style.clear = side; owner.before(paragraph);
+			if (paragraph.hasAttribute('data-md-caption')) paragraph.style.setProperty('margin-top', 'calc(var(--md-space-1) - 1rem)');
+			continue;
 		}
 		image.style.margin = '0';
 		const naturalWidth = Number(image.getAttribute('width')) || 0, naturalHeight = Number(image.getAttribute('height')) || 0;

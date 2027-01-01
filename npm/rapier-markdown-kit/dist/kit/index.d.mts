@@ -61,11 +61,14 @@ export {
   typographySourceRanges
 } from './marks.mjs';
 export {
+  FLOAT,
   alphaProfile,
   bandsProfile,
   besideSlices,
   boxClearance,
   captureFontAuthority,
+  clearJumps,
+  createFlow,
   createLineMeasurer,
   createPreparationScope,
   edgeLines,
@@ -89,11 +92,14 @@ export {
   rasterReserved,
   rasterTiltProfile,
   roomEnd,
+  roomOf,
   rotatedBoundsRad,
   rotatedRasterAlpha,
+  runAcross,
   serializeProfile,
   slotsForBand,
   supportsRichStyle,
+  textBox,
   wrapShape
 } from './model.mjs';
 export {

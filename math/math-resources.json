@@ -98,13 +98,13 @@
       "file": "math/build-font.py",
       "packageFile": "src/math/build-font.py",
       "bytes": 31423,
-      "sha256": "c625bb87aea8931457edfe1bae9c0a4d4d387298d3ed1b2987de32ba644e4c2d"
+      "sha256": "a6db9acd7caf3023e879769491f71bd3a709274efa722aa55a7020852bf8dd94"
     },
     {
       "file": "math/FONT-SOURCE.md",
       "packageFile": "docs/font-source.md",
       "bytes": 12596,
-      "sha256": "8eab4d02acc4af36d1c07eed2bd5630374be96f2ae32774280f76cfefca26716"
+      "sha256": "e598c2d8e0569162d922fd9c235a5a2d51b87d3df7e0478d447230a300c6bd29"
     },
     {
       "file": "math/FONT-LICENSE.txt",

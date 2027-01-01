@@ -4,6 +4,7 @@ import {pdfFontSources, waitForFonts} from './export-fonts.mjs';
 import {printTypography} from './artifact-modules.mjs';
 import {documentLanguage, pageSizeOf, paperForLanguage} from '../spec/document-settings.mjs';
 import {applyPrintCapitals} from './print-capitals.mjs';
+import {keepWords, shareTables} from './print-tables.mjs';
 import {stripOneTerminator as _rapierWillStripOneTerminator} from '../agent/will.mjs';
 import {quotedWillSpan} from '../spec/md-marks.mjs';
 import {sourceForOthers} from '../spec/source-for-others.mjs';
@@ -331,7 +332,8 @@ async function _rapierWritePrintPdf({root, css, fontCss = '', canonical, docKind
 				globalThis.RapierExportFonts.preparePdfFont(bytes, text, style, face, {subset: globalThis.RapierFontSubsetPlugin?.subset, work})),
 			systemFonts: globalThis.RapierExportFonts?.systemPdfFonts,
 			maskFont: globalThis.RapierExportFonts?.maskPdfFont,
-			faces: [...customFonts, ...(globalThis.RapierDocxFonts?.DOCX_FONTS || []).filter(face => !customFamilies.has(face.family.toLowerCase())),
+			faces: [...customFonts, ...(globalThis.RapierDocxFonts?.DOCX_FONTS || []).filter(face => !customFamilies.has(face.family.toLowerCase()))
+				.map(face => face.weight === 400 ? face : Object.defineProperties({}, {...Object.getOwnPropertyDescriptors(face), weight: {value: face.weight + ' 1000', enumerable: true}})),
 				...pdfFontSources(css).filter(face => !customFamilies.has(face.family.toLowerCase()))]};
 		const collectPdfGlyphs = runtime.collectPdfGlyphs || globalThis.RapierExportFonts.collectPdfGlyphs;
 		let imageBytes = 0;
@@ -360,6 +362,12 @@ async function _rapierWritePrintPdf({root, css, fontCss = '', canonical, docKind
 		};
 		const prepareDomConstraints = async () => {
 			let n = 0;
+			const gauge = into.createElement('div'); gauge.style.cssText = 'position:absolute;visibility:hidden;padding:0;border:0;font:16px/20.9999px serif'; gauge.textContent = 'x';
+			surface.append(gauge); const floors = gauge.getBoundingClientRect().height < 20.5; gauge.remove();
+			if (floors) {
+				const lines = [main, ...main.querySelectorAll('*')].map(node => [node, into.defaultView.getComputedStyle(node).lineHeight]), set = new Set();
+				for (const [node, line] of lines) if (/px$/.test(line) && (/^\d+px$/.test(line) || set.has(node.parentElement))) { set.add(node); node.style.setProperty('line-height', line, 'important'); }
+			}
 			for (const node of [main, ...main.querySelectorAll('*')]) {
 				if (work && (++n & 7) === 0 && needFrameYield(2.5)) await pause(work);
 				const style = into.defaultView.getComputedStyle(node);
@@ -407,6 +415,11 @@ async function _rapierWritePrintPdf({root, css, fontCss = '', canonical, docKind
 					const kept = blocks.slice(start, held.at(-1) + 1), top = at[start][0].y, space = into.createElement('div');
 					from = pageOf(at[start][0]);
 					space.style.cssText = `display:block!important;margin:0;padding:0;border:0;height:${top}px`;
+					kept[0].style.setProperty('break-before', 'auto', 'important');
+					for (let n = start + 1, last = at[start][1]; n < start + kept.length; n++) if (at[n]) {
+						if (at[n][0].y < 1 && pageOf(at[n][0]) > pageOf(last)) { blocks[n].style.setProperty('break-before', 'column', 'important'); blocks[n].style.setProperty('margin-top', '0', 'important'); }
+						last = at[n][1];
+					}
 					main.replaceChildren(space, ...kept);
 					space.style.marginBottom = top - places([kept[0]])[0][0].y + 'px';
 					if (places(kept).some((now, n) => now?.some((place, end) => { const was = at[start + n][end];
@@ -494,13 +507,41 @@ async function _rapierWritePrintPdf({root, css, fontCss = '', canonical, docKind
 		check();
 		await prepareDomConstraints();
 		await fitMath();
+		keepWords(main);
 		if (work && needFrameYield(4)) await pause(work);
 		applyPrintCapitals(main);
 		typography = printTypography(main, globalThis.RapierArtifactLayoutDependencies);
 		typography?.apply(main, {all: true});
 		ink?.(main);
+		main.lastElementChild?.style.setProperty('margin-bottom', '0', 'important');
+		const share = shareTables(main, surface);
 		count = Math.max(1, Math.ceil((main.scrollWidth - 1) / bodyWidth));
 		if (!Number.isSafeInteger(count)) refuse('pdf_page_geometry_invalid');
+		const captioned = node => !!node.nextElementSibling?.matches('p[data-md-caption],.rapier-figure-caption') && !node.matches('table') && !node.querySelector('table') && node.getClientRects().length < 2;
+		const leads = node => captioned(node) || /^H[1-6]$/.test(node.tagName) || /^avoid/.test(into.defaultView.getComputedStyle(node).breakAfter);
+		const span = node => { const boxes = node?.getClientRects(); return boxes?.length ? [boxes[0].left, boxes[boxes.length - 1].left, boxes[0].top] : null; };
+		const close = block => {
+			for (const node of [block, ...block.querySelectorAll('pre,blockquote,div')].reverse()) {
+				const boxes = node.getClientRects(), last = boxes[boxes.length - 1]; if (boxes.length < 2 || last.left - boxes[boxes.length - 2].left < bodyWidth / 2) continue;
+				const style = into.defaultView.getComputedStyle(node), under = Number.parseFloat(style.paddingBottom) || 0;
+				if (last.height <= under + (Number.parseFloat(style.borderBottomWidth) || 0) + .5) {
+					const over = Number.parseFloat(style.paddingTop) || 0, less = last.height + .5, above = Math.min(over, Math.max(less / 2, less - under));
+					node.style.setProperty('padding-top', over - above + 'px', 'important'); node.style.setProperty('padding-bottom', Math.max(0, under - less + above) + 'px', 'important');
+				}
+			}
+		};
+		for (const block of [...main.children]) {
+			if (!leads(block)) { share(block); close(block); continue; }
+			let next = block.nextElementSibling; while (next && !span(next)) next = next.nextElementSibling;
+			if (next) share(next);
+			const own = span(block), then = span(next); if (!own || !then || then[0] - own[1] < bodyWidth / 2) continue;
+			let first = block; while (first.previousElementSibling && span(first.previousElementSibling)?.[1] === own[0] && leads(first.previousElementSibling)) first = first.previousElementSibling;
+			const rest = into.createElement('div'); rest.style.cssText = 'display:block!important;margin:0;padding:0;border:0;height:0';
+			first.before(rest);
+			rest.style.height = Math.max(0, main.getBoundingClientRect().top + main.clientHeight - rest.getBoundingClientRect().top - .5) + 'px';
+			const moved = span(block), after = span(next); if (after[0] - moved[1] > bodyWidth / 2 || moved[0] <= own[0]) rest.remove();
+		}
+		count = Math.max(1, Math.ceil((main.scrollWidth - 1) / bodyWidth));
 		for (const item of main.querySelectorAll('ol>li:not(:last-child)')) {
 			const own = item.getClientRects(), next = item.nextElementSibling.getClientRects();
 			if (own.length && next.length && Math.round((next[0].left - own[own.length - 1].left) / bodyWidth) > 0) item.setAttribute('data-rapier-print-ends', '');
@@ -644,6 +685,16 @@ async function _rapierPrintTextPages(main, pageWidth, count, check, origin = mai
 				const size = parseFloat(style.fontSize) || 16, width = Math.min(size, box.width), height = Math.min(size, box.height);
 				const text = node.checked ? '[x] ' : '[ ] ', part = {text, x: box.left - origin.left - page * pageWidth + (box.width - width) / 2,
 					y: box.top - origin.top + (box.height - height) / 2, width, height};
+				const words = into.createTreeWalker(taskParent, 4);
+				words.currentNode = node;
+				let word = words.nextNode();
+				while (word && !word.data.trim()) word = words.nextNode();
+				if (word) {
+					const at = word.data.search(/\S/);
+					range.setStart(word, at); range.setEnd(word, at + 1);
+					const line = range.getClientRects()[0];
+					if (line?.height > 0 && line.top < box.bottom && line.bottom > box.top) { part.baseline = nativeNodes?.get(word)?.find(glyph => Number.isFinite(glyph.baseline))?.baseline ?? line.top - origin.top + line.height * .8; }
+				}
 				pages[page].push({...part, parts: [part], block: taskItem, carrier: null, marker: true});
 			}
 		}
@@ -754,7 +805,7 @@ async function _rapierPrintTextPages(main, pageWidth, count, check, origin = mai
 	const tags = (block, marker) => {
 		const chain = [];
 		for (let node = block; node && node !== main; node = node.parentElement)
-			if (ROLES[node.tagName] || node === block && node.matches('.math-display-wrap,.rapier-will-carrier')) chain.unshift({node, role: node.tagName === 'P' && (node.classList.contains('rapier-table-caption') || node.classList.contains('rapier-figure-caption')) ? 'Caption' : ROLES[node.tagName] || 'P'});
+			if (ROLES[node.tagName] || node === block && node.matches('.math-display-wrap,.rapier-will-carrier')) chain.unshift({node: node._rapierWhole || node, role: node.hasAttribute('data-md-caption') ? 'Caption' : ROLES[node.tagName] || 'P'});
 		const out = [];
 		chain.forEach((entry, at) => {
 			const note = entry.node.localName === 'li' && entry.node.classList.contains('footnote-item');
@@ -775,7 +826,7 @@ async function _rapierPrintTextPages(main, pageWidth, count, check, origin = mai
 	const nodeIds = new WeakMap();
 	let nextId = 1;
 	const idOf = n => { let id = nodeIds.get(n); if (!id) nodeIds.set(n, id = nextId++); return id; };
-	return pages.map(page => page.map(({block, carrier, ...run}) => ({...run, carrier: !!carrier, tags: tags(block, run.marker).map(t => ({node: idOf(t.node), role: t.role}))})));
+	return pages.map(page => page.map(({block, carrier, ...run}) => ({...run, carrier: !!carrier, ...(block?.closest?.('[data-rapier-repeats]') ? {repeats: true, tags: []} : {tags: tags(block, run.marker).map(t => ({node: idOf(t.node), role: t.role}))})})));
 }
 
 function _rapierPrintLinkPages(main, width, height, count) {
