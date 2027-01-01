@@ -1,45 +1,45 @@
 {
   "schema": 1,
-  "release": "1.3.26",
+  "release": "1.3.28",
   "directory": "Put every file in one directory, keeping each file's folder, and give the page its address with `plugins`. The reader and the full editor read the same directory; `builds` says which use a plug-in.",
   "plugins": [
     {
       "name": "flowchart",
-      "rapier": "1.3.26",
+      "rapier": "1.3.28",
       "adds": "Draws Mermaid flowcharts and graphs natively, in the editor's own style.",
       "builds": [
         "reader"
       ],
       "files": [
         {
-          "file": "rapier-flowchart-1.3.26.js",
+          "file": "rapier-flowchart-1.3.28.js",
           "bytes": 726400,
           "sha384": "f0345892025ffacc0bc9cff26341f4fa46a412c05d90bf1e68ca354827e30b8818b48ee71268ebfe05d98b041fc16ec0",
           "sri": "8DRYkgJf+swLyc/yY0H0+kakEsBdkL8eaMo1SCfjC4gYtI7nEmjr/gXZiwQfwW7A",
-          "url": "https://rapier.website/plugins/flowchart/rapier-flowchart-1.3.26.js"
+          "url": "https://rapier.website/plugins/flowchart/rapier-flowchart-1.3.28.js"
         }
       ]
     },
     {
       "name": "docx",
-      "rapier": "1.3.26",
+      "rapier": "1.3.28",
       "adds": "Opens a Word document (.docx) as a Markdown document: headings, lists, tables, pictures and comments.",
       "builds": [
         "reader"
       ],
       "files": [
         {
-          "file": "rapier-docx-1.3.26.js",
+          "file": "rapier-docx-1.3.28.js",
           "bytes": 1167952,
           "sha384": "389421924811ab689834a0be547d51bc29cf54168bc9aa521d65b8700b2441f8fd54654f6d2dab85beaac4728a88e686",
           "sri": "OJQhkkgRq2iYNKC+VH1RvCnPVBaLyapSHWW4cAskQfj9VGVPbS2rhb6qxHKKiOaG",
-          "url": "https://rapier.website/plugins/docx/rapier-docx-1.3.26.js"
+          "url": "https://rapier.website/plugins/docx/rapier-docx-1.3.28.js"
         }
       ]
     },
     {
       "name": "math",
-      "rapier": "1.3.26",
+      "rapier": "1.3.28",
       "adds": "Typesets TeX math ($...$ and $$...$$) as SVG.",
       "builds": [
         "reader",
@@ -57,7 +57,7 @@
     },
     {
       "name": "diagrams",
-      "rapier": "1.3.26",
+      "rapier": "1.3.28",
       "adds": "Draws every other Mermaid diagram: sequence, class, state, ER, Gantt, pie and more.",
       "builds": [
         "reader",
@@ -82,7 +82,7 @@
     },
     {
       "name": "pdf",
-      "rapier": "1.3.26",
+      "rapier": "1.3.28",
       "adds": "Opens a PDF as a Markdown document: its text layer, or each page as a picture. Fetches the pdf.js files itself.",
       "builds": [
         "reader",
@@ -90,11 +90,11 @@
       ],
       "files": [
         {
-          "file": "rapier-pdf-1.3.26.js",
+          "file": "rapier-pdf-1.3.28.js",
           "bytes": 71924,
           "sha384": "30456aee0d7f839086146cc3e3cc6b4c07c91ea095c541b5629739452a61b174e4d9b4c792e63a2251c2e01b1de12942",
           "sri": "MEVq7g1/g5CGFGzD48xrTAfJHqCVxUG1Ypc5RSphsXTk2bTHkuY6IlHC4Bsd4SlC",
-          "url": "https://rapier.website/plugins/pdf/rapier-pdf-1.3.26.js",
+          "url": "https://rapier.website/plugins/pdf/rapier-pdf-1.3.28.js",
           "builds": [
             "reader"
           ]
@@ -1482,7 +1482,7 @@
     },
     {
       "name": "heic",
-      "rapier": "1.3.26",
+      "rapier": "1.3.28",
       "adds": "Opens HEIC and HEIF photos on hosts without a built-in HEVC decoder (libheif 1.23.7 WebAssembly, LGPL-3.0-or-later).",
       "builds": [
         "full"
@@ -1506,7 +1506,7 @@
     },
     {
       "name": "raw",
-      "rapier": "1.3.26",
+      "rapier": "1.3.28",
       "adds": "",
       "builds": [
         "full"
@@ -1530,7 +1530,7 @@
     },
     {
       "name": "ocr",
-      "rapier": "1.3.26",
+      "rapier": "1.3.28",
       "adds": "Reads the words in pictures on the device (PP-OCRv6 tiny on ONNX Runtime Web), so search finds them. About 21 MB.",
       "builds": [
         "reader",
@@ -1611,7 +1611,7 @@
     },
     {
       "name": "font-subset",
-      "rapier": "1.3.26",
+      "rapier": "1.3.28",
       "adds": "Keeps the used characters in fonts embedded in exported pages.",
       "builds": [
         "full"
@@ -1628,7 +1628,7 @@
     },
     {
       "name": "letters",
-      "rapier": "1.3.26",
+      "rapier": "1.3.28",
       "adds": "Draw's ornamental letter sets: Field, Relief, Leaf, Arabesque, Silhouette, Gothic, Sugar, Illuminated 1490, Tuscan 1845, Renaissance alphabet.",
       "builds": [
         "full"
@@ -1708,7 +1708,7 @@
     },
     {
       "name": "templates",
-      "rapier": "1.3.26",
+      "rapier": "1.3.28",
       "adds": "Starters' traced page borders: 72 borders from the ornament book.",
       "builds": [
         "full"
@@ -2222,7 +2222,7 @@
     },
     {
       "name": "elements",
-      "rapier": "1.3.26",
+      "rapier": "1.3.28",
       "adds": "The Elements sheet's traced ornaments: 3,155 pieces from the ornament book.",
       "builds": [
         "full"
@@ -2589,7 +2589,7 @@
     },
     {
       "name": "lettersets",
-      "rapier": "1.3.26",
+      "rapier": "1.3.28",
       "adds": "The Gallery's letter sets: 31 sets of ornamental capitals.",
       "builds": [
         "full"

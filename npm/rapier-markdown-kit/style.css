@@ -53,7 +53,7 @@
 	--md-color-dark:var(--md-color);
 	--md-highlight-color:var(--md-color-accent);
 	--md-image-width:100%;
-	--md-task-box:clamp(14px,.92em,24px);
+	--md-task-box:.6234em;
 	--md-jump-gap:calc(.9 * var(--md-unit));
 	--md-jump-marker-inline-start:calc(-1.18 * var(--md-unit));
 	--md-jump-marker-center:1em;
@@ -289,7 +289,7 @@
 
 .md-render {
 	font:var(--md-fw-regular) var(--md-text-body)/var(--md-line) var(--md-font-sans);color:var(--md-color-text);text-align:start;
-&>:first-child, & :is(blockquote,li,td,th,dd,.callout,details)>:first-child:not(li>:is(ul,ol)){margin-top:0}
+&>:first-child, & :is(blockquote,li,td,th,dd,.callout,details)>:first-child:not(input,li>:is(ul,ol)){margin-top:0}
 & :is(blockquote,td,th,dd)>:last-child{margin-bottom:0}
 & h1, & h2, & h3, & h4, & h5, & h6{
 	font-family:var(--md-font-sans);
@@ -323,22 +323,13 @@
 	padding-inline-start: 0;
 	position: relative;
 
-& > p:has(> input[type="checkbox"]:first-child), &:has(> input[type="checkbox"]:first-child) {
-	--md-task-space: .24em;
-	padding-inline-start: calc(16px + var(--md-task-space));
-	text-indent: calc(-16px - var(--md-task-space));
-}
-& :where(*) { text-indent: 0; }
-& > input[type="checkbox"]:first-child ~ :is(p, ul, ol, pre, blockquote, table, div, dl, details, figure, hr) {
-	margin-inline-start: calc(-16px - var(--md-task-space));
-}
-
 & input[type="checkbox"] {
-	--md-task-box: clamp(14px, .92em, 24px);
+	--md-task-box: .6234em;
 	color: inherit;
 	position: relative;
-	inset-inline-start: calc(var(--md-task-box) * 5 / 9 - 8px - var(--md-space-5));
-	margin: -16px;
+	inset-inline-start: var(--md-task-middle, -.781em);
+	margin-block: calc(-11px - .355em) calc(.355em - 21px);
+	margin-inline: -24px calc(-24px - .24em);
 	width: 48px; height: 48px;
 	font: inherit;
 	appearance: none;
@@ -352,14 +343,21 @@
 }
 }
 }
+@media (hover: hover) and (pointer: fine) {.md-render .task-list-item input[type="checkbox"] { clip-path: inset(8px calc(24px - .781em) 8px 8px); }
+}
 @media (pointer: coarse), screen and (max-width: 600px) {
 .md-render .task-list-item {
 	--md-task-room: max(0px, (48px - 1lh) / 2);
+	--md-task-box: calc(var(--md-unit) * 1.35);
+	--md-task-words: calc(var(--md-task-box) * 10 / 9 + var(--md-unit) * .75);
+	padding-inline-start: calc(var(--md-task-words) - 1.136em);
 	padding-block-end: var(--md-task-room);
 	&:has(> :is(ul, ol)) { padding-block-end: 0; }
 	& > :is(ul, ol) { margin-block-start: var(--md-task-room); }
 	& input[type="checkbox"] {
-		margin-block: 0 calc(-4px - var(--md-task-room));
+		--md-task-box: inherit;
+		--md-task-middle: calc(var(--md-task-box) * 5 / 9 - var(--md-task-words));
+		margin-block: calc(5px - .355em) calc(.355em - 9px - var(--md-task-room));
 		vertical-align: calc(var(--md-task-room) - 15px);
 	}
 }
@@ -368,6 +366,13 @@
 	--md-glyph-task-box: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Cpath d='M3 3h18v18H3z'/%3E%3C/svg%3E");
 	--md-glyph-task-open: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M21 12v9H3V3h13'/%3E%3C/svg%3E");
 	--md-glyph-task-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='9 11 12 14 22 4'/%3E%3C/svg%3E");
+}
+body:not(.rapier-notes-mode) .md-render .task-list-item {
+	--md-glyph-task-box: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5'%3E%3Cpath d='M3 3h18v18H3z'/%3E%3C/svg%3E");
+	--md-glyph-task-open: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M21 12v9H3V3h13'/%3E%3C/svg%3E");
+	--md-glyph-task-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='9 11 12 14 22 4'/%3E%3C/svg%3E");
+}
+@media (pointer: coarse), screen and (max-width: 600px) {body:not(.rapier-notes-mode) .md-render .task-list-item { --md-glyph-task-box: inherit; --md-glyph-task-open: inherit; --md-glyph-task-tick: inherit; }
 }
 .md-render .task-list-item input[type="checkbox"] {
 &::before, &:checked::after {
