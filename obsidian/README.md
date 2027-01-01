@@ -33,8 +33,8 @@ One file each, converted by this plugin at its defaults (quality Very high). Web
 |---|---|---|---|
 | Screenshot of a note, 2200 × 1520 PNG | 192 KB | 56 KB | **36 KB**, every pixel kept |
 | Screenshot of code, 1960 × 840 PNG | 175 KB | 57 KB | **39 KB**, every pixel kept |
-| Phone photo pasted as a 2560 × 1920 PNG | 7.63 MB | 893 KB | **789 KB**, quality 90 |
-| Phone photo, 12.5 MP JPEG | 5.44 MB | 1.83 MB, re-encoded with loss | **4.85 MB**, the JPEG restores exactly |
+| Phone photo pasted as a 2560 × 1928 PNG | 7.63 MB | 893 KB | **828 KB**, quality 90 |
+| Phone photo, 12.5 MP JPEG | 5.44 MB | 1.83 MB, re-encoded with loss | **4.87 MB**, the JPEG restores exactly |
 | Animated GIF, 24 frames, 360 × 160 | 77 KB | 66 KB | **37 KB**, every pixel kept |
 
 rapier-jxl makes smaller files than other encoders and automatically keeps text exact inside screenshots while still compressing surrounding images.
