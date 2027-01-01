@@ -1,3 +1,6 @@
+import {crc32} from '../../images/crc32.mjs';
+import {pngChunk, pngFile, pngHead, pngRows, profileChunk, writePng} from '../../images/png-write.mjs';
+
 export interface Raster {data: Uint8Array; width: number; height: number; icc?: Uint8Array; cicp?: readonly [primaries: number, transfer: number]}
 
 const SIG = [137, 80, 78, 71, 13, 10, 26, 10];
@@ -6,35 +9,15 @@ async function inflate(bytes: Uint8Array): Promise<Uint8Array> {
   const stream = new Blob([bytes as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate'));
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
-async function deflate(bytes: Uint8Array): Promise<Uint8Array> {
-  const stream = new Blob([bytes as BlobPart]).stream().pipeThrough(new CompressionStream('deflate'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
-}
-
-let table: Uint32Array | undefined;
-function crc32(parts: Uint8Array[]): number {
-  if (!table) {
-    table = new Uint32Array(256);
-    for (let n = 0; n < 256; n++) {
-      let c = n;
-      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-      table[n] = c >>> 0;
-    }
-  }
-  let c = 0xffffffff;
-  for (const part of parts) for (let i = 0; i < part.length; i++) c = table[(c ^ part[i]) & 255] ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-}
 
 export const isPng = (b: Uint8Array): boolean => b.length > 8 && SIG.every((v, i) => b[i] === v);
 
-export function pngWhole(b: Uint8Array, drawn = false): boolean {
+export function pngWhole(b: Uint8Array): boolean {
   if (!isPng(b)) return false;
   const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
   for (let pos = 8; pos + 12 <= b.length;) {
     const end = pos + 8 + view.getUint32(pos);
-    const passed = drawn && ((b[pos + 4] >= 97 && b[pos + 5] !== 100) || view.getUint32(pos + 4) === 0x49454e44);
-    if (end + 4 > b.length || (!passed && crc32([b.subarray(pos + 4, end)]) !== view.getUint32(end))) return false;
+    if (end + 4 > b.length || crc32(b.subarray(pos + 4, end)) !== view.getUint32(end)) return false;
     if (view.getUint32(pos + 4) === 0x49454e44) return true;
     pos = end + 4;
   }
@@ -131,101 +114,42 @@ async function samples(idat: Uint8Array[], width: number, height: number, type: 
 }
 
 const u32 = (n: number): Uint8Array => new Uint8Array([n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]);
-export const chunk = (name: string, body: Uint8Array): Uint8Array => {
-  const head = new Uint8Array([name.charCodeAt(0), name.charCodeAt(1), name.charCodeAt(2), name.charCodeAt(3)]);
-  const out = new Uint8Array(12 + body.length);
-  out.set(u32(body.length), 0); out.set(head, 4); out.set(body, 8); out.set(u32(crc32([head, body])), 8 + body.length);
-  return out;
-};
 
-const isOpaque = (data: Uint8Array): boolean => {
-  for (let i = 3; i < data.length; i += 4) if (data[i] !== 255) return false;
-  return true;
-};
-
-const scanlines = (data: Uint8Array, width: number, height: number, opaque: boolean): Uint8Array => {
-  const ch = opaque ? 3 : 4;
-  const raw = new Uint8Array((width * ch + 1) * height);
-  for (let y = 0; y < height; y++) {
-    let o = y * (width * ch + 1);
-    raw[o++] = 0;
-    for (let x = 0; x < width; x++) {
-      const s = (y * width + x) * 4;
-      raw[o++] = data[s]; raw[o++] = data[s + 1]; raw[o++] = data[s + 2];
-      if (!opaque) raw[o++] = data[s + 3];
-    }
-  }
-  return raw;
-};
-
-const join = (parts: Uint8Array[]): Uint8Array => {
-  let total = 0;
-  for (const p of parts) total += p.length;
-  const out = new Uint8Array(total);
-  let at = 0;
-  for (const p of parts) { out.set(p, at); at += p.length; }
-  return out;
-};
-
-const iccChunk = async (icc: Uint8Array): Promise<Uint8Array> => {
-  const packed = await deflate(icc);
-  const body = new Uint8Array(5 + packed.length);
-  body.set([105, 99, 99, 0, 0]);
-  body.set(packed, 5);
-  return chunk('iCCP', body);
-};
-
-export async function encodePng(r: Raster): Promise<Uint8Array> {
-  const {data, width, height} = r;
-  const opaque = isOpaque(data);
-  const raw = scanlines(data, width, height, opaque);
-  const ihdr = new Uint8Array(13);
-  ihdr.set(u32(width), 0); ihdr.set(u32(height), 4); ihdr[8] = 8; ihdr[9] = opaque ? 2 : 6;
-  const parts: Uint8Array[] = [new Uint8Array(SIG), chunk('IHDR', ihdr)];
-  if (r.cicp) parts.push(chunk('cICP', new Uint8Array([...r.cicp, 0, 1])));
-  if (r.icc) parts.push(await iccChunk(r.icc));
-  parts.push(chunk('IDAT', await deflate(raw)), chunk('IEND', new Uint8Array(0)));
-  return join(parts);
-}
+export const encodePng = async (r: Raster): Promise<Uint8Array> =>
+  writePng(r, [...(r.cicp ? [pngChunk('cICP', new Uint8Array([...r.cicp, 0, 1]))] : []), ...(r.icc ? [await profileChunk(r.icc)] : [])]);
 
 export class ApngBuilder {
   private readonly packed: Uint8Array[] = [];
   private readonly delays: number[] = [];
+  private readonly channels: 3 | 4;
   constructor(private readonly width: number, private readonly height: number, private readonly loops: number,
-    private readonly alpha: boolean, private readonly icc?: Uint8Array) {}
+    alpha: boolean, private readonly icc?: Uint8Array) { this.channels = alpha ? 4 : 3; }
   get count(): number { return this.packed.length; }
   get size(): number { let n = 0; for (const p of this.packed) n += p.length; return n; }
-  private ihdr(): Uint8Array {
-    const ihdr = new Uint8Array(13);
-    ihdr.set(u32(this.width), 0); ihdr.set(u32(this.height), 4); ihdr[8] = 8; ihdr[9] = this.alpha ? 6 : 2;
-    return ihdr;
+  private async head(): Promise<Uint8Array[]> {
+    return [pngHead(this.width, this.height, this.channels, false), ...(this.icc ? [await profileChunk(this.icc)] : [])];
   }
   async frame(rgba: Uint8Array, delayMs: number): Promise<Uint8Array> {
-    const packed = await deflate(scanlines(rgba, this.width, this.height, !this.alpha));
+    const packed = await pngRows({width: this.width, height: this.height, data: rgba}, this.channels);
     this.packed.push(packed); this.delays.push(delayMs);
-    const parts: Uint8Array[] = [new Uint8Array(SIG), chunk('IHDR', this.ihdr())];
-    if (this.icc) parts.push(await iccChunk(this.icc));
-    parts.push(chunk('IDAT', packed), chunk('IEND', new Uint8Array(0)));
-    return join(parts);
+    return pngFile([...await this.head(), pngChunk('IDAT', packed)]);
   }
   async finish(): Promise<Uint8Array> {
     if (this.packed.length < 2) throw new Error('An animation needs two frames.');
     const actl = new Uint8Array(8);
     actl.set(u32(this.packed.length), 0); actl.set(u32(Math.max(0, Math.floor(this.loops))), 4);
-    const out: Uint8Array[] = [new Uint8Array(SIG), chunk('IHDR', this.ihdr()), chunk('acTL', actl)];
-    if (this.icc) out.push(await iccChunk(this.icc));
+    const [head, ...colors] = await this.head(), out: Uint8Array[] = [head, pngChunk('acTL', actl), ...colors];
     let seq = 0;
     this.packed.forEach((packed, n) => {
       const ms = Math.min(65535, Math.max(0, Math.round(this.delays[n])));
       const fctl = new Uint8Array(26);
       fctl.set(u32(seq++), 0); fctl.set(u32(this.width), 4); fctl.set(u32(this.height), 8);
       fctl[20] = ms >> 8; fctl[21] = ms & 255; fctl[22] = 1000 >> 8; fctl[23] = 1000 & 255;
-      out.push(chunk('fcTL', fctl));
-      if (n === 0) out.push(chunk('IDAT', packed));
-      else { const body = new Uint8Array(4 + packed.length); body.set(u32(seq++), 0); body.set(packed, 4); out.push(chunk('fdAT', body)); }
+      out.push(pngChunk('fcTL', fctl));
+      if (n === 0) out.push(pngChunk('IDAT', packed));
+      else { const body = new Uint8Array(4 + packed.length); body.set(u32(seq++), 0); body.set(packed, 4); out.push(pngChunk('fdAT', body)); }
     });
-    out.push(chunk('IEND', new Uint8Array(0)));
-    return join(out);
+    return pngFile(out);
   }
 }
 

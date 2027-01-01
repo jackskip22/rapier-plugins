@@ -1,5 +1,5 @@
 import type {Check, ConvertOptions, Converted, Kept, Part, Receipt, VideoAnimationInput} from './engine.js';
-import type {Look} from './classify.js';
+import type {Look} from '../../jxl/classify.mjs';
 
 declare const __WORKER_SOURCE_Z__: string;
 
@@ -135,7 +135,7 @@ export class Engine {
   }
   analyze(bytes: Uint8Array, ext: string, signal?: AbortSignal) {
     const b = this.copy(bytes);
-    return this.work.call<{look: Look; width: number; height: number; kind: 'jpeg' | 'gif' | 'animation' | 'still' | 'lossy-webp' | 'separate-apng' | 'heic'}>('analyze', [b, ext], [b.buffer], signal);
+    return this.work.call<{look: Look; width: number; height: number; kind: 'jpeg' | 'gif' | 'animation' | 'still' | 'lossy-webp' | 'separate-apng' | 'heic' | 'raw'}>('analyze', [b, ext], [b.buffer], signal);
   }
   toPng(bytes: Uint8Array) { const b = this.copy(bytes); return this.work.call<{bytes: Uint8Array}>('toPng', [b], [b.buffer]); }
   toJpeg(bytes: Uint8Array) { const b = this.copy(bytes); return this.work.call<Uint8Array>('toJpeg', [b], [b.buffer]); }
@@ -159,7 +159,7 @@ export class Engine {
     const frames = anim.frames.map(f => ({data: this.copy(f.data), duration: f.duration}));
     return this.work.call<Converted>('encodeVideo', [{width: anim.width, height: anim.height, loops: anim.loops ?? 0, frames}, o], frames.map(f => f.data.buffer), signal);
   }
-  verifyVideoJxl(jxl: Uint8Array, expected: {width: number; height: number; frames: number}) {
+  verifyVideoJxl(jxl: Uint8Array, expected: {width: number; height: number; frames: number; seconds: number}) {
     const b = this.copy(jxl);
     return this.work.call<Check>('verifyVideoJxl', [b, expected], [b.buffer]);
   }

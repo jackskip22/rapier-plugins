@@ -2,7 +2,7 @@
 
 For videos, see [Video Shrinker for Obsidian](https://obsidian.md/plugins?id=video-shrinker): it trims videos without re-encoding, edits their details, and compresses and converts them, offline and free.
 
-Open `.jxl` images in your notes and convert PNG, JPEG, WebP, HEIC and GIF files to smaller JPEG XL files from paste or across your vault. Offline, free, open source, powered by the [rapier-jxl](https://github.com/jackskip22/rapier-jxl) encoder project.
+Open `.jxl` images in your notes and convert PNG, JPEG, WebP, HEIC, RAW and GIF files to smaller JPEG XL files from paste or across your vault. Offline, free, open source, powered by the [rapier-jxl](https://github.com/jackskip22/rapier-jxl) encoder project.
 
 This plugin also supports viewing HEIC in Obsidian.
 
@@ -17,7 +17,7 @@ Settings, Community plugins, Browse, search for "JPEG XL", Install, Enable.
 ## Your files
 
 - Each new image is checked against the original before any link changes.
-- Originals are kept unless you turn on **Remove originals**, then they go to Obsidian's trash. Videos stay unless **Remove videos** is on too.
+- Originals are kept unless you turn on **Remove originals**, then they go to Obsidian's trash.
 - **Undo the last conversion** restores links.
 - An image is replaced only if the new file is smaller.
 - Everything runs on your device. No network, no telemetry. No file leaves your vault. Feedback in the plugin's settings opens your own browser only when you press Report.
@@ -27,7 +27,7 @@ Open settings to choose your conversion settings including optional downsizing: 
 
 ## What it saves
 
-One file each, converted by this plugin at its defaults (quality High). WebP made with Pillow 12.3: lossless for screenshots and the animation, quality 90 for photographs. Not an average.
+One file each, converted by this plugin at its defaults (quality Very high). WebP made with Pillow 12.3: lossless for screenshots and the animation, quality 90 for photographs. Not an average.
 
 | Image | Original | WebP | JPEG XL |
 |---|---|---|---|

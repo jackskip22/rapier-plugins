@@ -2,10 +2,11 @@ import {readFileSync} from 'node:fs';
 import {deflateRawSync, deflateSync} from 'node:zlib';
 
 const {jpegxlDefaults} = JSON.parse(readFileSync(new URL('./node_modules/jpegxl/package.json', import.meta.url), 'utf8'));
-const libheifWasm = deflateSync(readFileSync(new URL('./node_modules/libheif-js/libheif-wasm/libheif.wasm', import.meta.url)), {level: 9}).toString('base64');
+const packed = path => JSON.stringify(deflateSync(readFileSync(new URL(path, import.meta.url)), {level: 9}).toString('base64'));
 export const codecDefines = {
   __OBSIDIAN_DEFAULTS__: JSON.stringify(jpegxlDefaults.products.obsidian),
-  __LIBHEIF_WASM_Z__: JSON.stringify(libheifWasm),
+  __LIBHEIF_WASM_Z__: packed('./node_modules/libheif-js/libheif-wasm/libheif.wasm'),
+  __LIBRAW_WASM_Z__: packed('./images/vendor/libraw/libraw.wasm'),
 };
 function fold(b) {
   const out = [], seen = new Map(), K = 32;
@@ -31,7 +32,7 @@ export const workerDefine = text => ({__WORKER_SOURCE_Z__: JSON.stringify(deflat
 const stubNodeBuiltins = {
   name: 'stub-node-builtins',
   setup(build) {
-    build.onResolve({filter: /^(fs|path|crypto)$/}, args => ({path: args.path, namespace: 'stub-node'}));
+    build.onResolve({filter: /^(node:)?(fs|path|crypto)$/}, args => ({path: args.path, namespace: 'stub-node'}));
     build.onLoad({filter: /.*/, namespace: 'stub-node'}, () => ({contents: 'export default {};', loader: 'js'}));
   },
 };

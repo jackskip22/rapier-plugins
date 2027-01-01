@@ -1,4 +1,5 @@
 import type {BatchPort, Stat} from '../src/core/batch.js';
+import {resolveVaultLink} from '../src/core/links.js';
 
 export class FakeVault implements BatchPort {
   files = new Map<string, {bytes: Uint8Array; mtime: number; ctime?: number}>();
@@ -16,7 +17,7 @@ export class FakeVault implements BatchPort {
   stat(p: string): Stat | null { const f = this.files.get(p); return f ? {size: f.bytes.length, mtime: f.mtime, ctime: f.ctime} : null; }
   async read(p: string) { const f = this.files.get(p); if (!f) throw new Error('missing ' + p); const b = f.bytes; this.hooks.afterRead?.(p); return b; }
   async create(p: string, b: Uint8Array, dates?: {ctime?: number; mtime?: number}) { this.hooks.beforeCreate?.(p); if (this.exists(p)) throw new Error('exists'); this.add(p, b, dates?.mtime, dates?.ctime); }
-  noteReferrers(p: string) { const name = p.split('/').pop()!; return [...this.notes].filter(([, t]) => t.includes(name)).map(([k]) => k); }
+  noteReferrers() { return [...this.notes.keys()]; }
   otherReferrers(p: string) { return this.others.get(p) ?? []; }
   async processNote(n: string, change: (t: string) => string) {
     this.hooks.beforeProcess?.(n);
@@ -24,7 +25,6 @@ export class FakeVault implements BatchPort {
     this.notes.set(n, change(this.notes.get(n)!));
   }
   async readNote(n: string) { return this.notes.get(n)!; }
-  refersTo(_note: string, target: string, file: string) { return target === file || target === file.split('/').pop(); }
-  nameIsUnique(name: string) { return [...this.files.keys()].filter(k => k.split('/').pop() === name).length <= 1; }
+  refersTo(note: string, target: string, file: string) { return resolveVaultLink([...this.files.keys()], note, target) === file; }
   async trash(p: string) { if (this.failTrash) throw new Error('trash failed'); this.files.delete(p); this.trashed.push(p); }
 }

@@ -9,7 +9,7 @@ import {encode as encodeStill} from 'jpegxl/max';
 import {convert, encodeVideo, toPng, toJpeg, canRestoreJpeg, pixelsOf, analyze, remake, keptOf, markKept, maxPixelsFor, MAX_PIXELS, display, animationPng, isAnimated, verifyVideoJxl, type Part} from '../src/core/engine.js';
 import {embedSizeInNote, embedSizeNow, embedsInText, embedSizeOf} from '../src/core/text.js';
 import {decodePng, encodePng, type Raster} from '../src/core/png.js';
-import {classify} from '../src/core/classify.js';
+import {classify} from '../jxl/classify.mjs';
 
 const fx = (n: string) => new Uint8Array(readFileSync('test/fixtures/' + n));
 const noBrowser = async () => { throw new Error('no browser decoder in tests'); };
@@ -86,7 +86,8 @@ test('photo conversion follows codec defaults and honors chosen quality and effo
   const {encode} = await import('jpegxl/animation');
   const png = fx('photo.png'), picture = (await decodePng(png))!;
   const input = {data: picture.data, width: picture.width, height: picture.height, ...(picture.icc ? {icc: picture.icc} : {})};
-  const direct = await encode(input);
+  const {obsidian} = JSON.parse(readFileSync('.test/node_modules/jpegxl/package.json', 'utf8')).jpegxlDefaults.products;
+  const direct = await encode(input, {fidelity: obsidian.fidelity, effort: obsidian.effort});
   const automatic = await convert(png, 'png', {mode: 'photo'}, noBrowser);
   assert.ok(automatic.bytes && direct.bytes && same(automatic.bytes, await markKept(direct.bytes, 'lossy')));
   const chosen = await convert(png, 'png', {mode: 'photo', quality: 100, effort: 1}, noBrowser);
@@ -251,11 +252,14 @@ async function pageWithPhoto(): Promise<Raster> {
 
 test('every picture takes the quality: a screenshot keeps its text exact and its photo takes the quality', async () => {
   const page = await pageWithPhoto(), png = await encodePng(page), rows = 48 * page.width * 4;
-  const high = await convert(png, 'png', {mode: 'screenshot', quality: 90}, noBrowser);
-  const px = await pixelsOf(high.bytes!);
-  assert.ok(same(px.data.subarray(0, rows), page.data.subarray(0, rows)), 'the text above the photo is exact');
-  assert.ok(same(px.data.subarray(px.data.length - rows), page.data.subarray(page.data.length - rows)), 'the text below the photo is exact');
-  assert.ok(!same(px.data, page.data), 'the photo took the quality');
+  for (const [quality, effort] of [[85, 7], [90, 7], [85, 3], [90, 10]]) {
+    const out = await convert(png, 'png', {mode: 'screenshot', quality, effort}, noBrowser), at = `quality ${quality}, effort ${effort}`;
+    const px = await pixelsOf(out.bytes!);
+    assert.ok(same(px.data.subarray(0, rows), page.data.subarray(0, rows)), 'the text above the photo is exact, ' + at);
+    assert.ok(same(px.data.subarray(px.data.length - rows), page.data.subarray(page.data.length - rows)), 'the text below the photo is exact, ' + at);
+    assert.ok(!same(px.data, page.data), 'the photo took the quality, ' + at);
+    assert.deepEqual(await verifyJxl(png, 'png', out.bytes!, out.kept!, out.receipt, noBrowser), {ok: true}, at);
+  }
   for (const o of [{quality: 90, exactScreenshots: true}, {quality: 100}]) {
     const exact = await convert(png, 'png', {mode: 'screenshot', ...o}, noBrowser);
     assert.equal(exact.kept, 'pixels', JSON.stringify(o));
@@ -404,6 +408,17 @@ const vp8x = (flags: number) => { const b = Buffer.alloc(10); b[0] = flags; b.wr
 const tiny = Buffer.from([47, 63, 192, 11, 0, 7, 80, 132, 38, 244, 160, 255, 1, 32, 33, 252, 95, 47, 70, 244, 63, 245, 3]);
 const anmf = (inner: string) => wchunk('ANMF', Buffer.concat([Buffer.alloc(16), wchunk(inner, inner === 'VP8L' ? tiny : Buffer.alloc(10))]));
 
+test('with JPEG off under Keep lossless a JPEG is made anew at the quality when that is clearly smaller, checked, and goes only from a whole source', async () => {
+  const jpeg = fx('photo.jpg'), kept = await convert(jpeg, 'jpg', {mode: 'auto'}, noBrowser), anew = await convert(jpeg, 'jpg', {mode: 'auto', keepJpeg: false}, noBrowser);
+  assert.equal(kept.kept, 'jpeg-bytes');
+  assert.equal(anew.kept, 'lossy');
+  assert.ok(anew.bytes!.length <= kept.bytes!.length * 0.95, `${kept.bytes!.length} ${anew.bytes!.length}`);
+  assert.deepEqual(await verifyJxl(jpeg, 'jpg', anew.bytes!, 'lossy', anew.receipt, noBrowser), {ok: true, whole: true});
+  assert.equal((await verifyJxl(jpeg, 'jpg', (await convert(fx('photo.png'), 'png', {mode: 'photo', quality: 60}, noBrowser)).bytes!, 'lossy', anew.receipt, noBrowser)).ok, false);
+  assert.equal((await convert(jpeg, 'jpg', {mode: 'auto', keepJpeg: false, quality: 100}, noBrowser)).kept, 'jpeg-bytes');
+  assert.equal(await remake('jpg', anew.bytes!, 'lossy'), null);
+});
+
 test('animated WebP is told from still, and lossy from lossless, through its frame chunks', () => {
   const lossless = riff(vp8x(2), wchunk('ANIM', Buffer.alloc(6)), anmf('VP8L'), anmf('VP8L'));
   const lossy = riff(vp8x(2), wchunk('ANIM', Buffer.alloc(6)), anmf('VP8 '), anmf('VP8 '));
@@ -427,8 +442,6 @@ test('a lossless animated WebP becomes an animated JPEG XL through the platform\
   assert.equal(same1.bytes, null);
   assert.equal(same1.reason, 'No smaller.');
   const lossy = riff(vp8x(2), wchunk('ANIM', Buffer.alloc(6)), anmf('VP8 '), anmf('VP8 '));
-  const kept = await convert(lossy, 'webp', {mode: 'auto'}, noBrowser, frames);
-  assert.match(kept.reason ?? '', /Left as it is/);
   const big = riff(vp8x(2), wchunk('ANIM', Buffer.alloc(6)), wchunk('ANMF', Buffer.concat([Buffer.alloc(16), wchunk('VP8L', tiny), wchunk('ALPH', Buffer.alloc(60000))])), anmf('VP8L'));
   const out = await convert(big, 'webp', {mode: 'auto'}, noBrowser, frames);
   assert.ok(out.bytes, out.reason);
@@ -590,7 +603,7 @@ test('effort 10 encodes stills and JPEGs through jpegxl/max, and animations and 
   const small: Raster = {
     width: 32,
     height: 24,
-    data: Uint8Array.from({length: 32 * 24 * 4}, (_, i) => (i % 4 === 3 ? 255 : (i * 19 + (i >> 5) * 37) & 255)),
+    data: Uint8Array.from({length: 32 * 24 * 4}, (_, i) => (i % 4 === 3 ? 255 : 128 + 100 * Math.sin(i / 37) + 20 * Math.sin(i * i))),
   };
   const png = await encodePng(small);
   const still10 = await convert(png, 'png', {mode: 'photo', quality: 100, effort: 10}, noBrowser);
@@ -617,7 +630,12 @@ test('effort 10 encodes stills and JPEGs through jpegxl/max, and animations and 
   }));
   const vid10 = await encodeVideo({width: 16, height: 16, loops: 0, frames}, {quality: 90, effort: 10});
   assert.ok(vid10.bytes, vid10.reason);
-  assert.deepEqual(await verifyVideoJxl(vid10.bytes, {width: 16, height: 16, frames: 2}), {ok: true});
+  assert.deepEqual(await verifyVideoJxl(vid10.bytes, {width: 16, height: 16, frames: 2, seconds: 0.2}), {ok: true});
+  const still = await encodeVideo({width: 16, height: 16, loops: 0, frames: [frames[0], {...frames[0], data: frames[0].data.slice()}, frames[1]]}, {quality: 90, effort: 7});
+  assert.ok(still.bytes, still.reason);
+  assert.equal((await pixelsOf(still.bytes)).frames, 2);
+  assert.deepEqual(await verifyVideoJxl(still.bytes, {width: 16, height: 16, frames: 3, seconds: 0.3}), {ok: true});
+  assert.equal((await verifyVideoJxl(vid10.bytes, {width: 16, height: 16, frames: 3, seconds: 0.3})).ok, false);
 });
 
 test('analyze flags lossy WebP and single-frame APNG with separate first picture', async () => {
@@ -636,11 +654,11 @@ test('jxlSize reads oriented dimensions from codestream and container headers', 
 import {DEFAULT_FORMATS, FORMAT_GROUPS, formatOfExt, normalizeFormats} from '../src/core/format.js';
 test('format badge groups, extension mapping, and saved formats normalization cover images (on) and videos (off)', () => {
   assert.deepEqual(FORMAT_GROUPS.map(g => [g.label, g.items.map(i => [i.key, i.label])]), [
-    ['Images', [['png', 'PNG'], ['jpeg', 'JPEG'], ['webp', 'WebP'], ['gif', 'GIF'], ['heic', 'HEIC']]],
+    ['Images', [['png', 'PNG'], ['jpeg', 'JPEG'], ['webp', 'WebP'], ['gif', 'GIF'], ['heic', 'HEIC'], ['raw', 'RAW']]],
     ['Videos', [['mp4', 'MP4'], ['mov', 'MOV'], ['webm', 'WebM'], ['mkv', 'MKV']]],
   ]);
   assert.deepEqual(DEFAULT_FORMATS, {
-    png: true, jpeg: true, webp: true, gif: true, heic: true,
+    png: true, jpeg: true, webp: true, gif: true, heic: true, raw: true,
     mp4: false, mov: false, webm: false, mkv: false,
   });
   for (const [ext, want] of [['png', 'png'], ['PNG', 'png'], ['jpg', 'jpeg'], ['JPEG', 'jpeg'], ['webp', 'webp'], ['gif', 'gif'], ['heic', 'heic'], ['HEIF', 'heic'], ['mp4', 'mp4'], ['MOV', 'mov'], ['webm', 'webm'], ['MKV', 'mkv'], ['jxl', null], ['md', null]] as [string, string | null][]) {

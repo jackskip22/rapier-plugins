@@ -200,6 +200,10 @@ body.is-phone .jxl-format-badges {
     var(--color-red) var(--jxl-effort-slow, 88.89%) 100%
   );
 }
+input.jxl-effort-slider::-webkit-slider-thumb {
+  top: 0;
+  margin-top: calc((var(--slider-track-height, 4px) - var(--slider-thumb-height, 16px)) / 2);
+}
 
 body.is-phone .jxl-effort .setting-item-control {
   flex: 1 1 auto;

@@ -6,7 +6,7 @@ import {brotliDecompressSync, deflateSync} from 'node:zlib';
 import {readBox} from '../images/jxl/v7/heic-items.mjs';
 import {isParts, packParts, unpackParts} from '../images/jxl/v7/carried-box.mjs';
 import {header, inspect} from 'jpegxl/metadata';
-import {carried, partsOf} from '../src/core/carry.js';
+import {carried, carry, partsOf} from '../src/core/carry.js';
 import {decodePng, encodePng} from '../src/core/png.js';
 import {convert, remake, verifyJxl} from '../src/core/engine.js';
 import {runBatch, plan, type Job} from '../src/core/batch.js';
@@ -114,6 +114,17 @@ test('a new file that lost a part, or holds another one, is refused', async () =
   const other = out.bytes!.slice(); other[other.length - 6] ^= 1;
   assert.equal((await check(other)).ok, false);
   assert.equal((await check(out.bytes!, withChunk(png, 'tEXt', text('Title\0a')))).ok, false);
+});
+
+test('a bare picture, one with no boxes, keeps its picture when parts are put beside it, and stays bare without any', async () => {
+  const boxed = (await convert(await plain(), 'png', {mode: 'photo', effort: 3}, none)).bytes!, bare = boxed.slice();
+  const at = Buffer.from(bare).indexOf('jxlc'), stream = bare.slice(at + 4, at - 4 + new DataView(bare.buffer).getUint32(at - 4));
+  assert.equal(stream[0], 0xff);
+  const parts = partsOf(withChunk(await plain(), 'tEXt', text('Author\0somebody'))), out = carry(stream, parts);
+  assert.ok(Buffer.from(out).includes(Buffer.from(stream)));
+  assert.deepEqual((await inspect(out)).width, (await inspect(stream)).width);
+  assert.deepEqual(await carried(out), parts);
+  assert.equal(carry(stream, {other: []}), stream);
 });
 
 test('undo makes the PNG again with its chunks, and says so when it cannot', async () => {

@@ -1,5 +1,5 @@
 import {
-  App, ButtonComponent, Editor, FileView, MarkdownFileInfo, MarkdownView, Menu, Modal, Notice, Platform, Plugin, PluginSettingTab, setIcon,
+  App, ButtonComponent, Editor, FileView, MarkdownFileInfo, MarkdownView, Menu, Modal, Notice, Platform, Plugin, PluginSettingTab, setIcon, type Setting,
   type BasesEntry, type BasesPropertyId, type BasesViewConfig, type SettingDefinitionItem, TFile, TFolder, WorkspaceLeaf, editorInfoField, editorLivePreviewField, normalizePath,
 } from 'obsidian';
 import {Prec, RangeSetBuilder, StateField, type EditorState, type Extension, type Transaction} from '@codemirror/state';
@@ -8,17 +8,17 @@ import {Engine} from './core/client.js';
 import type {Mode, Part} from './core/engine.js';
 import {LiveFrames, type Show} from './live.js';
 import {embedSizeInNote, embedSizeNow, embedsInText, type EmbedAttrs, type Size} from './core/text.js';
-import {countLinks, decodeLink, linkAtOffset, nonNoteMentionsFile, resolveVaultLink} from './core/links.js';
-import {ANIMATION_KEEP_BYTES, ANIMATION_KEEP_BYTES_MOBILE, bytes as fmt, FORMAT_GROUPS, type FormatSelection, formatOfExt, IMAGE_EXTENSIONS, isHeicExt, isVideoExt, jxlSize, maxPixelsFor, isShown, normalizeFormats, pictures, SHOWN_EXTENSIONS} from './core/format.js';
+import {decodeLink, linkAtOffset, links, otherNames, plain, resolveVaultLink, stillNames} from './core/links.js';
+import {ANIMATION_KEEP_BYTES, ANIMATION_KEEP_BYTES_MOBILE, bytes as fmt, extOfMime, FORMAT_GROUPS, type FormatSelection, formatOfExt, IMAGE_EXTENSIONS, isDone, isHeicExt, isRawExt, isVideoExt, jxlEndingOf, jxlSize, maxPixelsFor, mimeOf, isShown, normalizeFormats, pictures, SHOWN_EXTENSIONS} from './core/format.js';
 import {openVideoTrim, type VideoTrimChoice} from '../family/video-trim.mjs';
-import {EFFORT, SLOW_WORDS, STILL_EFFORT, effortOf} from '../jxl/choices.mjs';
+import {KEEP, NAMES, EFFORT, SLOW_WORDS, STILL_EFFORT, effortOf} from '../jxl/choices.mjs';
 import {createMediabunnyReader} from '../jxl/mediabunny-reader.mjs';
 import {FRAME_PIXELS, readVideo, videoPlan} from '../jxl/frames.mjs';
 import Mediabunny from '../.test/mediabunny.cjs';
 import {KEEPS} from './core/estimate.js';
 import {ANIMATED_JXL, TINY_HEIC, TINY_JXL} from './core/tiny.js';
-import {heicSize} from './core/heic-meta.js';
-import {journalOf, pending, plan, runBatch, undoRun, type BatchPort, type Job, type JournalEntry, type Outcome, type Transformed} from './core/batch.js';
+import {heicSize} from '../images/heic-head.mjs';
+import {journalOf, mayReplace, pending, plan, runBatch, undoRun, type BatchPort, type Job, type JournalEntry, type Kind, type Outcome, type Transformed} from './core/batch.js';
 import {join as joinPath, split} from './core/plan.js';
 import {FEEDBACK as W, reportLink} from './feedback';
 
@@ -30,11 +30,15 @@ interface Settings {
   nameAfterNote: boolean;
   quality?: number;
   effort: number;
+  keepJpeg: boolean;
+  keepRaw: boolean;
   exactScreenshots: boolean;
   largestSide: number;
   look: Mode;
   removeOriginals: boolean;
   removeVideos: boolean;
+  removeEdited: boolean;
+  removePortrait: boolean;
   lastRun: JournalEntry[];
   formats: FormatSelection;
 }
@@ -47,39 +51,35 @@ function normalizeSettings(raw: unknown): Settings {
     nameAfterNote: r.nameAfterNote === true,
     ...(typeof r.quality === 'number' ? {quality: r.quality} : {}),
     effort: typeof r.effort === 'number' ? r.effort : STILL_EFFORT.start,
-    exactScreenshots: r.exactScreenshots === true,
+    keepJpeg: typeof r.keepJpeg === 'boolean' ? r.keepJpeg : KEEP.jpeg,
+    keepRaw: typeof r.keepRaw === 'boolean' ? r.keepRaw : KEEP.raw,
+    exactScreenshots: typeof r.exactScreenshots === 'boolean' ? r.exactScreenshots : KEEP.screenshots,
     largestSide: typeof r.largestSide === 'number' ? r.largestSide : 0,
     look: r.look === 'screenshot' || r.look === 'photo' || r.look === 'auto' ? r.look : 'auto',
     removeOriginals: r.removeOriginals === true,
-    removeVideos: r.removeVideos === true,
+    removeVideos: r.removeVideos !== false || r.removeOriginals !== true,
+    removeEdited: r.removeEdited !== false,
+    removePortrait: r.removePortrait !== false,
     lastRun: Array.isArray(r.lastRun) ? (r.lastRun as JournalEntry[]) : [],
     formats: normalizeFormats(r.formats),
   };
 }
 
+interface Expected {width: number; height: number; frames: number; seconds: number}
+const expectedOf = (width: number, height: number, frames: {duration: number}[]): Expected => ({width, height, frames: frames.length, seconds: frames.reduce((sum, f) => sum + f.duration, 0) / 1000});
 const VIEW_TYPE = 'jxl-picture';
 const MOBILE_PIXELS = 40_000_000;
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
-const isConvertible = (f: TFile) => IMAGE_EXTENSIONS.includes(f.extension.toLowerCase());
+const isConvertible = (f: TFile) => IMAGE_EXTENSIONS.includes(f.extension.toLowerCase()) && !isDone(f.path);
 const PICTURES = SHOWN_EXTENSIONS.map(ext => `img[src*=".${ext}" i]`).join();
 const keyOf = (f: TFile) => `${f.path}:${f.stat.mtime}:${f.stat.size}`;
 const isVideo = (f: TFile) => isVideoExt(f.extension);
-const videoMime = (ext: string): string => ({mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mkv: 'video/x-matroska'})[ext.toLowerCase()] ?? 'video/mp4';
+const videoMime = (ext: string): string => mimeOf(ext) || 'video/mp4';
 const shownPixels = () => Math.max(MOBILE_PIXELS, maxPixels());
 const maxPixels = () => maxPixelsFor(Platform.isMobile);
-const VIDEO_MIME_EXT: Readonly<Record<string, string>> = {
-  'video/mp4': 'mp4',
-  'video/quicktime': 'mov',
-  'video/webm': 'webm',
-  'video/x-matroska': 'mkv',
-};
 const importExt = (f: File): string | null => {
-  const t = /^image\/(png|jpeg|webp|gif|heic|heif)(?:-sequence)?$/i.exec(f.type ?? '')?.[1]?.toLowerCase();
-  if (t) return t === 'jpeg' ? 'jpg' : t;
-  const vt = VIDEO_MIME_EXT[(f.type ?? '').toLowerCase()];
-  if (vt) return vt;
-  const e = /\.(png|jpe?g|webp|gif|heic|heif|mp4|mov|webm|mkv)$/i.exec(f.name ?? '')?.[1]?.toLowerCase();
-  return e ? (e === 'jpeg' ? 'jpg' : e) : null;
+  const ending = split(f.name ?? '').ext.toLowerCase(), key = formatOfExt(ending);
+  return extOfMime(f.type ?? '') ?? (key ? (key === 'jpeg' ? 'jpg' : ending) : null);
 };
 const toBuffer = (b: Uint8Array): ArrayBuffer => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
 
@@ -108,6 +108,15 @@ function resolveFileInVault(app: App, rawTarget: string, notePath: string): TFil
   return resolved ? app.vault.getFileByPath(resolved) : null;
 }
 
+async function createWhole(app: App, path: string, bytes: Uint8Array, opts?: {ctime?: number; mtime?: number}): Promise<TFile> {
+  const {vault} = app, {adapter} = vault, clean = normalizePath(path), before = await adapter.exists(clean);
+  try { return await (opts ? vault.createBinary(clean, toBuffer(bytes), opts) : vault.createBinary(clean, toBuffer(bytes))); } catch (e) {
+    const begun = before ? null : await adapter.readBinary(clean).catch(() => null);
+    if (begun && begun.byteLength < bytes.length && new Uint8Array(begun).every((v, i) => v === bytes[i])) await adapter.remove(clean).catch(() => undefined);
+    throw e;
+  }
+}
+
 class VaultPort implements BatchPort {
   constructor(private app: App, private createdPaths: Set<string> = new Set()) {}
   private file(path: string): TFile {
@@ -126,8 +135,7 @@ class VaultPort implements BatchPort {
     } : undefined;
     this.createdPaths.add(clean);
     try {
-      if (opts) await this.app.vault.createBinary(clean, toBuffer(bytes), opts);
-      else await this.app.vault.createBinary(clean, toBuffer(bytes));
+      await createWhole(this.app, clean, bytes, opts);
     } catch (e) {
       this.createdPaths.delete(clean);
       throw e;
@@ -138,8 +146,22 @@ class VaultPort implements BatchPort {
     const links = this.app.metadataCache.resolvedLinks ?? {};
     return Object.keys(links).filter(note => Boolean(links[note]?.[target]));
   }
-  private async readCachedText(file: TFile): Promise<string> {
-    return typeof this.app.vault.cachedRead === 'function' ? this.app.vault.cachedRead(file) : this.app.vault.read(file);
+  private endings = new Map<string, {mtime: number; size: number; ends: Set<string>}>();
+  private async *naming(path: string): AsyncGenerator<[TFile, string | null]> {
+    const {base, ext} = split(plain(path)), name = `${base.slice(-10)}.${ext}`;
+    for (const f of this.app.vault.getFiles()) {
+      if (!['md', 'canvas', 'base'].includes(f.extension.toLowerCase())) continue;
+      const known = this.endings.get(f.path), {mtime, size} = f.stat, fresh = known?.mtime === mtime && known.size === size;
+      if (fresh && !known.ends.has(name)) continue;
+      const text = await this.app.vault.cachedRead(f).catch(() => null);
+      if (text !== null && !fresh) {
+        const ends = new Set<string>(), said = plain(text);
+        for (const m of said.matchAll(/\.[a-z0-9]{2,5}(?!\w)/g)) for (let n = 1; n <= Math.min(10, m.index); n++) ends.add(said.slice(m.index - n, m.index) + m[0]);
+        this.endings.set(f.path, {mtime, size, ends});
+        if (!ends.has(name)) continue;
+      }
+      yield [f, text];
+    }
   }
   private async saveOpen(): Promise<string[]> {
     const views: {file?: TFile | null; save?: () => Promise<void>}[] = [], failed: string[] = [];
@@ -156,35 +178,14 @@ class VaultPort implements BatchPort {
       const p = (leaf.view as MarkdownView).file?.path;
       if (p && hasFile(p)) found.add(p);
     }
-    const mdFiles = typeof this.app.vault.getMarkdownFiles === 'function'
-      ? this.app.vault.getMarkdownFiles()
-      : this.app.vault.getFiles().filter(f => f.extension === 'md');
-    for (const note of mdFiles) {
-      if (found.has(note.path)) continue;
-      try {
-        const text = await this.readCachedText(note);
-        if (countLinks(text, t => this.refersTo(note.path, t, target)) > 0) found.add(note.path);
-      } catch {
-        found.add(note.path);
-      }
-    }
+    for await (const [note, text] of this.naming(target)) if (note.extension === 'md' && (text === null || stillNames(text, target, t => this.refersTo(note.path, t, target)))) found.add(note.path);
     return [...found];
   }
   async otherReferrers(path: string): Promise<string[]> {
     const target = normalizePath(path);
     const found = new Set<string>(await this.saveOpen());
     this.cachedReferrers(target).filter(p => !p.endsWith('.md') && this.app.vault.getFileByPath(normalizePath(p)) !== null).forEach(p => found.add(p));
-    for (const f of this.app.vault.getFiles()) {
-      const ext = f.extension.toLowerCase();
-      if (ext !== 'canvas' && ext !== 'base') continue;
-      if (found.has(f.path)) continue;
-      try {
-        const text = await this.readCachedText(f);
-        if (nonNoteMentionsFile(text, target)) found.add(f.path);
-      } catch {
-        found.add(f.path);
-      }
-    }
+    for await (const [f, text] of this.naming(target)) if (f.extension !== 'md' && (text === null || otherNames(text, target, t => this.refersTo(f.path, t, target)))) found.add(f.path);
     return [...found];
   }
   async processNote(path: string, change: (text: string) => string) { await this.app.vault.process(this.file(path), change); }
@@ -192,7 +193,6 @@ class VaultPort implements BatchPort {
   refersTo(note: string, target: string, file: string) {
     return resolveFileInVault(this.app, target, note)?.path === normalizePath(file);
   }
-  nameIsUnique(name: string) { return this.app.vault.getFiles().filter(f => f.name === name).length <= 1; }
   async trash(path: string) {
     const files = this.app.fileManager as App['fileManager'] & {getTrashOption?: () => unknown};
     await this.app.vault.trash(this.file(path), files.getTrashOption?.() !== 'local');
@@ -273,6 +273,7 @@ export default class JxlPlugin extends Plugin {
     const settings = (await this.loadData()) as Partial<Settings> | null;
     if (!this.active) return;
     this.settings = normalizeSettings(settings);
+    this.stored = settings;
     this.port = new VaultPort(this.app, this.createdPaths);
     this.addSettingTab(new JxlSettingTab(this.app, this));
 
@@ -378,7 +379,15 @@ export default class JxlPlugin extends Plugin {
     this.inflight.clear();
   }
 
-  async saveSettings() { await this.saveData(this.settings); }
+  private stored: unknown = null;
+  async saveSettings() {
+    const text = JSON.stringify(this.settings), next: unknown = JSON.parse(text);
+    try {
+      await this.saveData(next);
+      if (JSON.stringify(await this.loadData()) !== text) throw new Error('cut short');
+      this.stored = next;
+    } catch (e) { if (this.stored) await this.saveData(this.stored).catch(() => undefined); throw e; }
+  }
 
   private picturesInFolder(folder: TFolder): TFile[] {
     const clean = normalizePath(folder.path ?? '');
@@ -822,26 +831,29 @@ export default class JxlPlugin extends Plugin {
     const add = (f: TFile | null) => {
       if (f && isConvertible(f) && !seen.has(f.path)) { seen.add(f.path); files.push(f); }
     };
-    const links = this.app.metadataCache.resolvedLinks[note.path] ?? {};
-    for (const p of Object.keys(links)) add(this.app.vault.getFileByPath(p));
+    for (const p of Object.keys(this.app.metadataCache.resolvedLinks[note.path] ?? {})) add(this.app.vault.getFileByPath(p));
     const view = this.app.workspace.getActiveViewOfType(MarkdownView);
     const text = view?.file?.path === note.path && view.editor
       ? view.editor.getValue()
       : await (typeof this.app.vault.cachedRead === 'function' ? this.app.vault.cachedRead(note) : this.app.vault.read(note)).catch(() => '');
     if (text) {
-      countLinks(text, target => { add(resolveFileInVault(this.app, target, note.path)); return false; });
+      for (const {path} of links(text)) add(resolveFileInVault(this.app, path, note.path));
     }
     if (!files.length) { new Notice('No pictures to convert in this note.'); return; }
     this.convert(files, 'Convert pictures in this note');
   }
 
+  private keeps(): Set<Kind> {
+    const {removeVideos, removeEdited, removePortrait} = this.settings;
+    return new Set(([['videos', removeVideos], ['edited', removeEdited], ['portrait', removePortrait]] as const).flatMap(([kind, goes]) => goes ? [] : [kind]));
+  }
   private jxlJob(): Job {
-    const {quality, exactScreenshots, largestSide, look, removeOriginals} = this.settings;
+    const {quality, keepJpeg, keepRaw, exactScreenshots, largestSide, look, removeOriginals} = this.settings;
     const effort = effortOf(this.settings.effort, STILL_EFFORT);
     return {
-      destExt: 'jxl', removeOriginals,
+      destExt: 'jxl', removeOriginals, keeps: this.keeps(),
       transform: async (b, ext, signal) => {
-        const r = await this.engine.convert(b, ext, {mode: look, quality, effort, exactScreenshots, largestSide, maxPixels: maxPixels()}, signal);
+        const r = await this.engine.convert(b, ext, {mode: look, quality, effort, keepJpeg, keepRaw, exactScreenshots, largestSide, maxPixels: maxPixels()}, signal);
         return r.bytes ? {bytes: r.bytes, kept: r.kept, receipt: r.receipt} : {bytes: null, reason: r.reason ?? 'Not converted.'};
       },
       verify: (src, ext, out, kept, receipt) => this.engine.verifyJxl(src, ext, out, (kept ?? 'lossy') as 'pixels', receipt),
@@ -882,8 +894,8 @@ export default class JxlPlugin extends Plugin {
   }
 
   private hasSyncedCounterpart(path: string, mtime: number): boolean {
-    const {dir, base} = split(path);
-    const jxl = this.port.stat(joinPath(dir, base, 'jxl'));
+    const {dir, base, ext} = split(path);
+    const jxl = this.port.stat(joinPath(dir, base, jxlEndingOf(ext)));
     return jxl !== null && Math.abs(jxl.mtime - mtime) <= 2000;
   }
 
@@ -891,7 +903,7 @@ export default class JxlPlugin extends Plugin {
     if (!this.active || !this.settings.convertNewFiles || !(file instanceof TFile)) return;
     const path = normalizePath(file.path);
     if (this.createdPaths.delete(path)) return;
-    if (!this.isPickedExt(file.extension) || this.queuedPaths.has(path)) return;
+    if (!this.isPickedExt(file.extension) || isDone(path) || this.queuedPaths.has(path)) return;
     if (this.hasSyncedCounterpart(path, file.stat.mtime)) return;
     this.queuedPaths.add(path);
     this.pendingAuto.push(path);
@@ -945,23 +957,24 @@ export default class JxlPlugin extends Plugin {
     }
   }
 
-  private async wholeVideo(input: Uint8Array, ext: string, o: Pick<Settings, 'quality' | 'largestSide' | 'effort'>, signal?: AbortSignal): Promise<{expected: {width: number; height: number; frames: number}; out: Transformed}> {
+  private async wholeVideo(input: Uint8Array, ext: string, o: Pick<Settings, 'quality' | 'largestSide' | 'effort'>, signal?: AbortSignal): Promise<{expected: Expected; out: Transformed}> {
     const blob = new File([toBuffer(input)], `clip.${ext.toLowerCase()}`, {type: videoMime(ext)});
-    const {width, height, frames} = await this.readVideoFrames(blob, {signal, ...(o.largestSide > 0 ? {longSide: o.largestSide} : {}), budget: FRAME_PIXELS});
-    const expected = {width, height, frames: frames.length};
+    const {width, height, frames, cut, sound} = await this.readVideoFrames(blob, {signal, ...(o.largestSide > 0 ? {longSide: o.largestSide} : {}), budget: FRAME_PIXELS});
+    const expected = expectedOf(width, height, frames);
+    if (cut) return {expected, out: {bytes: null, reason: 'Too long to keep whole as JPEG XL.'}};
     const r = await this.engine.encodeVideo({width, height, loops: 0, frames}, {quality: o.quality, effort: effortOf(o.effort, EFFORT), maxPixels: maxPixels()}, signal);
     frames.length = 0;
     if (!r.bytes) return {expected, out: {bytes: null, reason: r.reason ?? 'Not converted.'}};
     if (r.bytes.length >= input.length) return {expected, out: {bytes: null, reason: 'No smaller.'}};
-    return {expected, out: {bytes: r.bytes, kept: r.kept, receipt: r.receipt}};
+    return {expected, out: {bytes: r.bytes, kept: r.kept, receipt: r.receipt, sound}};
   }
 
   private autoJob(): Job {
     const imgJob = this.jxlJob();
-    const {quality, largestSide, effort, removeOriginals, removeVideos} = this.settings;
-    let expected = {width: 0, height: 0, frames: 1};
+    const {quality, largestSide, effort} = this.settings;
+    let expected: Expected = {width: 0, height: 0, frames: 1, seconds: 0};
     return {
-      destExt: 'jxl', removeOriginals, removeVideos: removeOriginals && removeVideos,
+      ...imgJob,
       transform: async (b, ext, signal) => {
         if (!isVideoExt(ext)) return imgJob.transform(b, ext, signal);
         const r = await this.wholeVideo(b, ext, {quality, largestSide, effort}, signal);
@@ -975,7 +988,7 @@ export default class JxlPlugin extends Plugin {
   private videoJob(fileName: string, choice: VideoTrimChoice): Job {
     const {quality} = this.settings;
     const effort = effortOf(this.settings.effort, EFFORT);
-    let expected = {width: choice.width, height: choice.height, frames: 1};
+    let expected: Expected = {width: choice.width, height: choice.height, frames: 1, seconds: 0};
     return {
       destExt: 'jxl', removeOriginals: false,
       transform: async (b, ext, signal) => {
@@ -988,7 +1001,7 @@ export default class JxlPlugin extends Plugin {
           height: choice.height,
           budget: FRAME_PIXELS,
         });
-        expected = {width: read.width, height: read.height, frames: read.frames.length};
+        expected = expectedOf(read.width, read.height, read.frames);
         const r = await this.engine.encodeVideo(
           {width: read.width, height: read.height, loops: 0, frames: read.frames},
           {quality, effort, maxPixels: maxPixels()},
@@ -1052,9 +1065,10 @@ export default class JxlPlugin extends Plugin {
     }
     this.running = controller;
     const run = (async () => {
-      let results: Outcome[];
+      let results: Outcome[], saved = Date.now();
       try {
-        results = await runBatch(this.port, jobToRun, planned, controller.signal, (i) => {
+        results = await runBatch(this.port, jobToRun, planned, controller.signal, async (i, _path, done) => {
+          if (Date.now() - saved > 15_000) { saved = Date.now(); await this.remember(done); }
           if (!controller.signal.aborted) {
             text.textContent = `Converting ${i + 1} of ${planned.length}`;
             if (multi) bar.value = i;
@@ -1075,11 +1089,17 @@ export default class JxlPlugin extends Plugin {
 
   job(kind: 'jxl' | 'png' | 'jpg'): Job { return kind === 'jxl' ? this.jxlJob() : this.backJob(kind); }
 
+  private async remember(results: Outcome[]) {
+    const journal = journalOf(results);
+    if (!journal.length) return;
+    this.settings.lastRun = journal;
+    await this.saveSettings().catch(() => undefined);
+  }
+
   async finish(results: Outcome[], canceled: boolean, passed = 0, job?: Job) {
-    this.settings.lastRun = journalOf(results);
-    await this.saveSettings();
+    await this.remember(results);
     const done = results.filter((r): r is Extract<Outcome, {status: 'done'}> => r.status === 'done');
-    const left = results.length - done.length + passed, kept = done.filter(r => !r.removed && (isVideoExt(split(r.src).ext) ? job?.removeVideos : job?.removeOriginals)).length;
+    const left = results.length - done.length + passed, kept = job?.removeOriginals ? done.filter(r => !r.removed && !r.chosen).length : 0;
     const before = done.reduce((s, r) => s + r.before, 0), after = done.reduce((s, r) => s + r.after, 0);
     const saved = before > 0 ? Math.round((1 - after / before) * 100) : 0;
     const text = done.length
@@ -1099,7 +1119,7 @@ export default class JxlPlugin extends Plugin {
     if (this.busy()) return;
     const journal = this.settings.lastRun;
     const out = await undoRun(this.port, journal, async e => this.engine.remake(split(e.src).ext, await this.port.read(e.dest), e.kept));
-    this.settings.lastRun = [];
+    this.settings.lastRun = out.held;
     await this.saveSettings();
     if (!this.active) return;
     new Notice(out.left.length ? `Undid ${pictures(out.undone)}. ${out.left.length} left as they are: ${out.left[0].reason}` : `Undid ${pictures(out.undone)}.`, 10000);
@@ -1141,23 +1161,17 @@ export default class JxlPlugin extends Plugin {
     const base = own || noteName || `${kindWord} ${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
     let bytes: Uint8Array = input, outExt = ext, note = '';
     if (this.isPickedExt(ext)) {
-      if (isVideoExt(ext)) {
-        const {expected, out} = await this.wholeVideo(input, ext, this.settings, this.lifetime.signal);
-        if (out.bytes) {
-          const check = await this.engine.verifyVideoJxl(out.bytes, expected);
-          if (check.ok) { bytes = out.bytes; outExt = 'jxl'; note = `Saved as JPEG XL, ${fmt(input.length)} to ${fmt(bytes.length)}.`; }
-          else note = `Saved as ${ext.toUpperCase()}. ${check.reason}`;
-        } else if (out.reason !== 'No smaller.') note = `Saved as ${ext.toUpperCase()}. ${out.reason ?? ''}`;
-      } else {
-        const effort = effortOf(this.settings.effort, STILL_EFFORT);
-        const out = await this.engine.convert(input, ext, {mode: this.settings.look, quality: this.settings.quality, effort, exactScreenshots: this.settings.exactScreenshots, largestSide: this.settings.largestSide, maxPixels: maxPixels()});
-        if (out.bytes) {
-          const check = await this.engine.verifyJxl(input, ext, out.bytes, out.kept ?? 'lossy', out.receipt);
-          if (check.ok && check.rounded) note = `Saved as ${ext.toUpperCase()}.`;
-          else if (check.ok) { bytes = out.bytes; outExt = 'jxl'; note = `Saved as JPEG XL, ${fmt(input.length)} to ${fmt(bytes.length)}.`; }
-          else note = `Saved as ${ext.toUpperCase()}. ${check.reason}`;
-        } else if (out.reason !== 'No smaller.') note = `Saved as ${ext.toUpperCase()}. ${out.reason ?? ''}`;
-      }
+      const job = this.autoJob();
+      const why = await (async () => {
+        const out = await job.transform(input, ext, this.lifetime.signal);
+        if (!out.bytes) return out.reason === 'No smaller.' ? null : out.reason;
+        const check = await job.verify(input, ext, out.bytes, out.kept, out.receipt);
+        if (!check.ok) return check.reason;
+        if (mayReplace(input, out.kept, check)) { bytes = out.bytes; outExt = jxlEndingOf(ext); }
+        return '';
+      })().catch(message);
+      this.lifetime.signal.throwIfAborted();
+      note = outExt !== ext ? `Saved as JPEG XL, ${fmt(input.length)} to ${fmt(bytes.length)}.` : why === null ? '' : `Saved as ${ext.toUpperCase()}. ${why}`.trim();
     }
     this.lifetime.signal.throwIfAborted();
     const path = await this.app.fileManager.getAvailablePathForAttachment(`${base}.${outExt}`, sourcePath);
@@ -1167,16 +1181,14 @@ export default class JxlPlugin extends Plugin {
     this.createdPaths.add(cleanPath);
     let file: TFile;
     try {
-      file = opts
-        ? await this.app.vault.createBinary(path, toBuffer(bytes), opts)
-        : await this.app.vault.createBinary(path, toBuffer(bytes));
+      file = await createWhole(this.app, path, bytes, opts);
     } catch (e) {
       this.createdPaths.delete(cleanPath);
       throw e;
     }
     this.lifetime.signal.throwIfAborted();
     let link = this.app.fileManager.generateMarkdownLink(file, sourcePath);
-    if (!link.startsWith('!')) link = '!' + link;
+    if (!isRawExt(ext) && !link.startsWith('!')) link = '!' + link;
     return {link, note};
   }
 }
@@ -1198,7 +1210,7 @@ class ConvertModal extends Modal {
     const {contentEl} = this;
     if (!this.plugin.active || this.controller.signal.aborted) return;
     const {port, engine} = this.plugin;
-    const {look: mode, quality, exactScreenshots, largestSide} = this.plugin.settings;
+    const {look: mode, quality, keepJpeg, keepRaw, exactScreenshots, largestSide} = this.plugin.settings;
     const lossless = (quality ?? __OBSIDIAN_DEFAULTS__.fidelity.quality) >= 100;
     const all = this.files.map(f => ({path: f.path, size: f.stat.size, mtime: f.stat.mtime}));
     const {todo, done} = this.files.length > 1 ? pending(port, all, this.kind) : {todo: all, done: 0};
@@ -1219,8 +1231,9 @@ class ConvertModal extends Modal {
           }
           const eff = mode === 'auto' ? a.look : mode;
           look = a.kind === 'still' ? eff : a.kind;
-          guess = a.kind === 'jpeg' ? KEEPS.jpeg
+          guess = a.kind === 'jpeg' ? KEEPS[lossless || keepJpeg ? 'jpeg' : 'jpeg-quality']
             : a.kind === 'heic' ? KEEPS.heic
+            : a.kind === 'raw' ? KEEPS[lossless || keepRaw ? 'raw' : 'raw-quality']
             : a.kind === 'gif' || a.kind === 'animation' ? KEEPS.gif
             : eff === 'photo' ? KEEPS[lossless ? 'png-photo-lossless' : 'png-photo']
             : KEEPS[lossless || exactScreenshots ? 'png-screenshot-lossless' : 'png-screenshot'];
@@ -1317,6 +1330,7 @@ class JxlSettingTab extends PluginSettingTab {
   }
 
   getSettingDefinitions(): SettingDefinitionItem[] {
+    const lossy = () => Number(this.getControlValue('quality')) < 100;
     return [
       {type: 'group', items: [
         {name: 'Convert pasted and dropped files', desc: 'Files pasted or dropped into a note are saved as JPEG XL.',
@@ -1324,7 +1338,7 @@ class JxlSettingTab extends PluginSettingTab {
         {name: 'Convert new files in the vault',
           aliases: ['automatic', 'vault', 'watch', 'folder'], control: {type: 'toggle', key: 'convertNewFiles'}},
         {name: 'Formats',
-          aliases: ['format', 'images', 'videos', 'png', 'jpeg', 'jpg', 'webp', 'gif', 'heic', 'heif', 'mp4', 'mov', 'webm', 'mkv'],
+          aliases: ['format', 'images', 'videos', 'png', 'jpeg', 'jpg', 'webp', 'gif', 'heic', 'heif', 'raw', 'dng', 'mp4', 'mov', 'webm', 'mkv'],
           render: setting => {
             setting.setName('Formats');
             setting.settingEl.addClass('jxl-sub-setting', 'jxl-formats-setting');
@@ -1363,29 +1377,29 @@ class JxlSettingTab extends PluginSettingTab {
           }},
         {name: 'Remove originals', desc: 'After conversion, verification and link updating, move original to trash. Off: originals kept.',
           aliases: ['trash', 'delete'], control: {type: 'toggle', key: 'removeOriginals'}},
-        {name: 'Remove videos', aliases: ['trash', 'delete', 'video'],
-          render: setting => {
-            setting.setName('Remove videos');
+        ...([['removeEdited', 'Edited photos'], ['removePortrait', 'Portrait photos'], ['removeVideos', 'Videos']] as const).map(([key, name]) => ({
+          name, aliases: ['trash', 'delete'], visible: () => this.plugin.settings.removeOriginals,
+          render: (setting: Setting) => {
+            setting.setName(name);
             setting.settingEl.addClass('jxl-sub-setting');
-            setting.addToggle(t => t.setValue(this.plugin.settings.removeVideos).onChange(async v => {
-              this.plugin.settings.removeVideos = v;
+            setting.addToggle(t => t.setValue(this.plugin.settings[key]).onChange(async v => {
+              this.plugin.settings[key] = v;
               await this.plugin.saveSettings();
             }));
-          }},
-        {name: 'Quality', desc: 'Text in pictures is always kept exact. JPEGs are also kept lossless and can be restored from the converted JXL without keeping the original.',
-          control: {type: 'dropdown', key: 'quality', options: {'90': 'High', '95': 'Very high', '100': 'Lossless'}}},
-        {name: 'Screenshots and diagrams stay lossless with any quality level selected.', aliases: ['lossless', 'screenshot', 'exact'],
-          render: setting => {
-            setting.setName('Screenshots and diagrams stay lossless with any quality level selected.');
+          }})),
+        {name: 'Quality', desc: 'Text in screenshots is always kept exact.',
+          control: {type: 'dropdown', key: 'quality', options: {'85': 'High', '90': 'Very high', '100': 'Lossless'}}},
+        {name: NAMES.keep, visible: lossy},
+        ...([['keepJpeg', NAMES.jpeg, 'JPEGs can be restored from the converted JXL without keeping the original.'], ['keepRaw', NAMES.raw, ''], ['exactScreenshots', NAMES.screenshots, '']] as const).map(([key, name, desc]) => ({
+          name, ...(desc && {desc}), aliases: ['lossless', 'exact'], visible: lossy,
+          render: (setting: Setting) => {
+            setting.setName(name).setDesc(desc);
             setting.settingEl.addClass('jxl-sub-setting');
-            setting.addToggle(t => t.setValue(this.plugin.settings.exactScreenshots).onChange(async v => {
-              this.plugin.settings.exactScreenshots = v;
+            setting.addToggle(t => t.setValue(this.plugin.settings[key]).onChange(async v => {
+              this.plugin.settings[key] = v;
               await this.plugin.saveSettings();
             }));
-          }},
-        {name: 'Largest side', desc: 'Bigger pictures are scaled down to fit when converted. Smaller ones are never enlarged.',
-          aliases: ['resize', 'size', 'scale', 'width', 'height'],
-          control: {type: 'dropdown', key: 'largestSide', options: {'0': 'Original', '3840': '3840 px', '2560': '2560 px', '1920': '1920 px', '1280': '1280 px'}}},
+          }})),
         {name: 'Effort', aliases: ['fast', 'small'],
           render: setting => {
             setting.setName('Effort');
@@ -1448,8 +1462,13 @@ class JxlSettingTab extends PluginSettingTab {
             setting.descEl.appendText('You can test effort level and quality settings on ');
             setting.descEl.createEl('a', {text: 'rapier.website/jxl', href: 'https://rapier.website/jxl'});
           }},
-        {name: 'Treat pictures as', desc: 'Automatic looks at the colors in each picture.',
-          control: {type: 'dropdown', key: 'look', options: {auto: 'Automatic', screenshot: 'Screenshots', photo: 'Photographs'}}},
+        {type: 'page', name: 'Advanced', items: [
+          {name: 'Largest side', desc: 'Bigger pictures are scaled down to fit when converted. Smaller ones are never enlarged.',
+            aliases: ['resize', 'size', 'scale', 'width', 'height'],
+            control: {type: 'dropdown', key: 'largestSide', options: {'0': 'Original', '3840': '3840 px', '2560': '2560 px', '1920': '1920 px', '1280': '1280 px'}}},
+          {name: 'Treat pictures as', desc: 'Automatic looks at the colors in each picture.',
+            control: {type: 'dropdown', key: 'look', options: {auto: 'Automatic', screenshot: 'Screenshots', photo: 'Photographs'}}},
+        ]},
       ]},
       {type: 'group', heading: 'Videos', items: [
         {name: 'Video Shrinker', desc: 'Compress & convert any video into formats which make the smallest files like AV1, H.265 & VP9. Free, offline, no ads. Trim quickly without re-encoding the video. Edit metadata. Automatic vault options',
@@ -1485,7 +1504,10 @@ class JxlSettingTab extends PluginSettingTab {
   getControlValue(key: string): unknown {
     if (key === 'feedbackKind') return this.feedbackKind;
     if (key === 'feedbackText') return this.feedbackText;
-    if (key === 'quality') return String(this.plugin.settings.quality ?? __OBSIDIAN_DEFAULTS__.fidelity.quality);
+    if (key === 'quality') {
+      const quality = this.plugin.settings.quality ?? __OBSIDIAN_DEFAULTS__.fidelity.quality;
+      return quality > 90 && quality < 100 ? '90' : String(quality);
+    }
     if (key === 'largestSide') return String(this.plugin.settings.largestSide ?? 0);
     return (this.plugin.settings as unknown as Record<string, unknown>)[key];
   }
@@ -1495,6 +1517,7 @@ class JxlSettingTab extends PluginSettingTab {
     if (key === 'feedbackText') { this.feedbackText = String(value); return; }
     (this.plugin.settings as unknown as Record<string, unknown>)[key] = key === 'quality' || key === 'largestSide' ? Number(value) : value;
     if (key === 'convertOnImport' || key === 'convertNewFiles') this.syncFormatsQuiet();
+    if (key === 'quality' || key === 'removeOriginals') this.refreshDomState();
     await this.plugin.saveSettings();
   }
 }

@@ -1,3 +1,5 @@
+import {jxlEndingOf} from './format.js';
+
 export interface Candidate {path: string; size: number; mtime: number}
 export interface Planned {src: Candidate; dest: string}
 
@@ -10,6 +12,8 @@ export const split = (path: string) => {
 };
 export const join = (dir: string, base: string, ext: string) => (dir ? dir + '/' : '') + base + (ext ? '.' + ext : '');
 
+export const endingFor = (srcExt: string, destExt: string): string => (destExt === 'jxl' ? jxlEndingOf(srcExt) : destExt);
+
 export function planBatch(candidates: Candidate[], destExt: string, exists: (path: string) => boolean): Planned[] {
   const taken = new Set<string>();
   const seen = new Set<string>();
@@ -18,9 +22,9 @@ export function planBatch(candidates: Candidate[], destExt: string, exists: (pat
   for (const src of [...candidates].sort((a, b) => a.path.localeCompare(b.path))) {
     if (seen.has(src.path)) continue;
     seen.add(src.path);
-    const {dir, base} = split(src.path);
-    let dest = join(dir, base, destExt);
-    for (let n = 1; !free(dest); n++) dest = join(dir, `${base} ${n}`, destExt);
+    const {dir, base, ext} = split(src.path), ending = endingFor(ext, destExt);
+    let dest = join(dir, base, ending);
+    for (let n = 1; !free(dest); n++) dest = join(dir, `${base} ${n}`, ending);
     taken.add(dest.toLowerCase());
     items.push({src, dest});
   }

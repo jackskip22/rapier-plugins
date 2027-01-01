@@ -1,9 +1,8 @@
 import libheifFactory, {type HeifDecodedImage, type HeifImageHandle, type LibHeifModule} from 'libheif-js/libheif-wasm/libheif.js';
 import type {Raster} from './png.js';
-import {exifTurn} from './carry.js';
-import {cicpFromNclx, type HeicCicp, parseHeicMeta} from './heic-meta.js';
-
-export {heicCicp, isHeic, parseHeicMeta} from './heic-meta.js';
+import {inflated} from './inflate.js';
+import {heicCicp, type HeicCicp, heicTurn, parseHeicMeta} from '../../images/heic-head.mjs';
+import {turned} from '../../images/turn.mjs';
 
 declare const __LIBHEIF_WASM_Z__: string;
 
@@ -30,18 +29,10 @@ export function isHeicLoaded(): boolean {
   return libPromise !== null;
 }
 
-async function inflateWasm(base64: string): Promise<Uint8Array> {
-  const bin = atob(base64);
-  const packed = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) packed[i] = bin.charCodeAt(i);
-  const stream = new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
-}
-
 async function loadLibheif(): Promise<LibHeifModule> {
   if (!libPromise) {
     libPromise = (async () => {
-      const wasmBinary = await inflateWasm(__LIBHEIF_WASM_Z__);
+      const wasmBinary = await inflated(__LIBHEIF_WASM_Z__);
       return libheifFactory({wasmBinary, print: () => undefined, printErr: () => undefined});
     })().catch(err => {
       libPromise = null;
@@ -59,20 +50,11 @@ function hasHeifError(obj: {readonly code?: unknown} | null | undefined): boolea
 }
 
 export async function decodeHeic(bytes: Uint8Array, maxPixels?: number): Promise<HeicRaster> {
-  const picture = await decodeStored(bytes, maxPixels), turn = parseHeicMeta(bytes).turned ? 1 : exifTurn(bytes);
-  if (turn === 1) return picture;
-  const {data, width, height} = picture, across = turn > 4, w = across ? height : width, h = across ? width : height;
-  const from = data instanceof Uint16Array ? new BigUint64Array(data.buffer, data.byteOffset, width * height) : new Uint32Array(data.buffer, data.byteOffset, width * height), to = new (from.constructor as Uint32ArrayConstructor)(w * h);
-  const right = turn === 2 || turn === 3 || turn === 7 || turn === 8, down = turn === 3 || turn === 4 || turn === 6 || turn === 7;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const a = across ? y : x, b = across ? x : y;
-    to[y * w + x] = (from as Uint32Array)[(down ? height - 1 - b : b) * width + (right ? width - 1 - a : a)];
-  }
-  return {...picture, data: data instanceof Uint16Array ? new Uint16Array(to.buffer) : new Uint8Array(to.buffer), width: w, height: h};
+  return turned(await decodeStored(bytes, maxPixels), heicTurn(bytes));
 }
 async function decodeStored(bytes: Uint8Array, maxPixels?: number): Promise<HeicRaster> {
   const meta = parseHeicMeta(bytes);
-  const cicp = cicpFromNclx(meta.nclx);
+  const cicp = heicCicp(bytes);
   const lib = await loadLibheif();
   const ctx = lib.heif_context_alloc();
   if (!ctx) throw new Error('HEIC decoder allocation failed.');

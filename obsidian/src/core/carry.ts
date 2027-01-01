@@ -1,44 +1,7 @@
 import {readBox, tag4, u32be, type Box} from '../../images/jxl/v7/heic-items.mjs';
 import {isParts, packParts, unpackParts, type CarriedPart} from '../../images/jxl/v7/carried-box.mjs';
+import {uprightExif, uprightXmp} from '../../images/turn.mjs';
 import {sourceParts} from '../../images/jxl/v7/source-parts.mjs';
-
-function* turns(tiff: Uint8Array): Generator<[number, boolean]> {
-  const le = tiff[0] === 0x49;
-  const r16 = (o: number) => (le ? tiff[o] | (tiff[o + 1] << 8) : (tiff[o] << 8) | tiff[o + 1]);
-  const r32 = (o: number) => (le ? (tiff[o] | (tiff[o + 1] << 8) | (tiff[o + 2] << 16) | (tiff[o + 3] << 24)) >>> 0 : u32be(tiff, o));
-  const ifd0 = r32(4);
-  if (ifd0 + 2 > tiff.length) return;
-  const entries = r16(ifd0);
-  for (let i = 0; i < entries; i++) {
-    const at = ifd0 + 2 + i * 12;
-    if (at + 12 > tiff.length) break;
-    if (r16(at) === 0x0112 && r16(at + 2) === 3) yield [at + 8, le];
-  }
-}
-function uprightExif(tiff: Uint8Array): Uint8Array {
-  const copy = tiff.slice();
-  for (const [at, le] of turns(tiff)) { copy[at] = le ? 1 : 0; copy[at + 1] = le ? 0 : 1; }
-  return copy;
-}
-export function exifTurn(source: Uint8Array): number {
-  const {exif} = sourceParts(source);
-  for (const [at, le] of exif ? turns(exif) : []) { const turn = le ? exif![at] | exif![at + 1] << 8 : exif![at] << 8 | exif![at + 1]; if (turn >= 1 && turn <= 8) return turn; }
-  return 1;
-}
-
-function uprightXmp(raw: Uint8Array): Uint8Array {
-  let source = '';
-  for (let at = 0; at < raw.length; at += 32768) {
-    source += String.fromCharCode(...raw.subarray(at, at + 32768));
-  }
-  const copy = raw.slice();
-  const pat = /(tiff:Orientation\s*=\s*["'][ \t]*)([2-8])([ \t]*["'])|(<tiff:Orientation\b[^>]*>[ \t\r\n]*)([2-8])([ \t\r\n]*<\/tiff:Orientation\s*>)/g;
-  for (const match of source.matchAll(pat)) {
-    const pre = match[1] ?? match[4];
-    if (pre !== undefined && match.index !== undefined) copy[match.index + pre.length] = 0x31;
-  }
-  return copy;
-}
 
 export function partsOf(source: Uint8Array): Parts {
   const {exif, xmp, other} = sourceParts(source);
@@ -59,7 +22,19 @@ function makeBox(type: string, ...parts: Uint8Array[]): Uint8Array {
   return out;
 }
 
-export function carry(jxl: Uint8Array, {exif, xmp, other}: Parts): Uint8Array {
+const boxed = (jxl: Uint8Array): Uint8Array => {
+  if (jxl[0] !== 0xff || jxl[1] !== 0x0a) return jxl;
+  const text = (s: string) => Uint8Array.from(s, c => c.charCodeAt(0)), all = [makeBox('JXL ', text('\r\n\x87\n')), makeBox('ftyp', text('jxl \0\0\0\0jxl ')), makeBox('jxlc', jxl)];
+  const out = new Uint8Array(all.reduce((sum, b) => sum + b.length, 0));
+  let at = 0;
+  for (const b of all) { out.set(b, at); at += b.length; }
+  return out;
+};
+const pictureOf = (jxl: Uint8Array): Uint8Array[] => { const file = boxed(jxl); return [...boxes(file)].filter(({type}) => type === 'jxlc' || type === 'jxlp').map(({body, end}) => file.subarray(body, end)); };
+
+export function carry(made: Uint8Array, {exif, xmp, other}: Parts): Uint8Array {
+  const jxl = boxed(made);
+  if (jxl !== made && !exif && !xmp && !other.length) return made;
   const head: Uint8Array[] = [], tail: Uint8Array[] = [];
   for (const {type, start, body, end} of boxes(jxl)) {
     if (type === 'Exif' || type === 'xml ' || (type === 'uuid' && isParts(jxl.subarray(body, end)))) continue;
@@ -85,3 +60,15 @@ export async function carried(jxl: Uint8Array): Promise<Parts> {
   }
   return out;
 }
+
+export const same = (a: Uint8Array, b: Uint8Array): boolean => {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+};
+const samePart = (a: unknown, b: unknown): boolean => a instanceof Uint8Array && b instanceof Uint8Array ? same(a, b)
+  : a && b && typeof a === 'object' && typeof b === 'object' ? Object.keys({...a, ...b}).every(k => samePart((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k])) : a === b;
+export const holdsAll = async (jxl: Uint8Array, source: Uint8Array, made: Uint8Array = jxl): Promise<boolean> => {
+  const picture = pictureOf(jxl);
+  return picture.length > 0 && samePart(picture, pictureOf(made)) && samePart(await carried(jxl), partsOf(source));
+};

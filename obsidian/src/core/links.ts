@@ -63,56 +63,93 @@ export function resolveVaultLink(files: readonly string[], notePath: string, raw
   return hits[0];
 }
 
-export function nonNoteMentionsFile(content: string, filePath: string): boolean {
-  try {
-    const parsed = JSON.parse(content) as {nodes?: Array<{type?: string; file?: string}>};
-    if (Array.isArray(parsed?.nodes)) {
-      return parsed.nodes.some(n => typeof n?.file === 'string' && n.file.replace(/^\/+/, '') === filePath);
-    }
-    return content.includes(filePath);
-  } catch {
-    return content.includes(filePath);
+export const plain = (s: string) => s.replace(/(?:%[0-9a-f]{2})+/gi, decodeLink).replace(/&amp;/g, '&').normalize('NFC').toLowerCase();
+
+const propertiesEnd = (text: string) => /^---\r?\n(?:[\s\S]*?\n)?(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/.exec(text)?.[0].length ?? 0;
+const isDrawing = (text: string) => /^excalidraw-plugin:/m.test(text.slice(0, propertiesEnd(text)));
+
+export interface Link {from: number; to: number; path: string; write: (path: string) => string}
+const URL_LINK = String.raw`(<[^>\n]+>|(?:[^()\s]|\([^()\s]*\))+)`;
+const FORMS: ReadonlyArray<{form: RegExp; kind: 'wiki' | 'url' | 'html' | 'property'}> = [
+  {kind: 'wiki', form: /(\[\[)([^\]\n|#^]+?)(?=(?:\\?\||[#^])[^\]\n]*\]\]|\]\])/g},
+  {kind: 'url', form: new RegExp(String.raw`(\]\(\s*)${URL_LINK}(?=\s*(?:\s(?:"[^"]*"|'[^']*')\s*)?\))`, 'g')},
+  {kind: 'url', form: /(^ {0,3}\[[^\]^\n][^\]\n]*\]:[ \t]*)(<[^>\n]+>|\S+)/gm},
+  {kind: 'html', form: /(<(?:img|a)\b[^>]*?\s(?:src|href)\s*=\s*)("[^"]*"|'[^']*'|[^\s"'>]+)/gi},
+  {kind: 'property', form: /(^[ \t]*(?:-[ \t]+)?(?:[^\s:#'"-][^:\n]*:[ \t]+)?)("[^"\n]*"|'[^'\n]*'|[^\s"'[{|>#-][^\n#]*?)(?=[ \t\r]*$)/gm},
+];
+
+export function links(text: string): Link[] {
+  if (isDrawing(text)) return [];
+  const code = codeRanges(text), head = propertiesEnd(text), out: Link[] = [];
+  for (const {form, kind} of FORMS) for (const m of text.matchAll(form)) {
+    const raw = m[2], from = m.index + m[1].length;
+    if (kind === 'property' ? from >= head || !m[1].trim() : code.some(([a, b]) => m.index >= a && m.index < b)) continue;
+    const quote = kind !== 'wiki' && /^["'<]/.test(raw) ? [raw[0], raw.at(-1)!] : ['', ''], inside = quote[0] ? raw.slice(1, -1) : raw;
+    const whole = kind === 'url' || kind === 'html' ? decodeLink(kind === 'html' ? inside.replace(/&amp;/g, '&') : inside) : inside, hash = kind === 'property' ? -1 : whole.indexOf('#');
+    const path = (hash < 0 ? whole : whole.slice(0, hash)).trim(), after = hash < 0 ? '' : whole.slice(hash);
+    if (!path || isUrl(path)) continue;
+    const escaped = (next: string) => kind === 'url' && !quote[0] ? encodeURI(next).replace(/\(/g, '%28').replace(/\)/g, '%29')
+      : kind === 'html' ? (inside.includes('%') ? encodeURI(next) : next).replace(/&/g, '&amp;') : next;
+    out.push({from, to: from + raw.length, path, write: next => quote[0] + escaped(next + after) + quote[1]});
   }
+  return out.sort((a, b) => a.from - b.from);
 }
 
 export interface Rewrite {
   refersTo: (target: string) => boolean;
+  finds: (target: string) => boolean;
   destName: string;
   destPath: string;
-  nameIsUnique: boolean;
 }
 
 export function rewriteLinks(text: string, r: Rewrite): {text: string; count: number} {
-  const code = codeRanges(text);
-  const inCode = (i: number) => code.some(([a, b]) => i >= a && i < b);
-  let count = 0;
-  const target = (old: string) => (old.includes('/') ? lastSegment(old, r.destName) : r.nameIsUnique ? r.destName : r.destPath);
-  let out = text.replace(WIKI, (all, bang: string, t: string, sub: string | undefined, alias: string | undefined, at: number) => {
-    if (inCode(at) || !r.refersTo(t.trim())) return all;
+  let out = '', at = 0, count = 0;
+  for (const l of links(text)) {
+    if (l.from < at || !r.refersTo(l.path)) continue;
+    const next = [lastSegment(l.path, r.destName), r.destPath].find(r.finds);
+    if (next === undefined) continue;
+    out += text.slice(at, l.from) + l.write(next);
+    at = l.to;
     count++;
-    return `${bang}[[${target(t.trim())}${sub ?? ''}${alias ?? ''}]]`;
-  });
-  const code2 = codeRanges(out);
-  const inCode2 = (i: number) => code2.some(([a, b]) => i >= a && i < b);
-  out = out.replace(MD, (all, bang: string, alt: string, raw: string, title: string | undefined, at: number) => {
-    if (inCode2(at)) return all;
-    const angle = raw.startsWith('<');
-    const inner = decodeLink(angle ? raw.slice(1, -1) : raw);
-    const hash = inner.indexOf('#');
-    const path = hash < 0 ? inner : inner.slice(0, hash);
-    if (isUrl(path) || !r.refersTo(path)) return all;
-    count++;
-    const next = target(path) + (hash < 0 ? '' : inner.slice(hash));
-    const written = angle ? `<${next}>` : encodeURI(next).replace(/\(/g, '%28').replace(/\)/g, '%29');
-    return `${bang}[${alt}](${written}${title ?? ''})`;
-  });
-  return {text: out, count};
+  }
+  return {text: out + text.slice(at), count};
 }
 
-export function countLinks(text: string, refersTo: (target: string) => boolean): number {
-  let n = 0;
-  rewriteLinks(text, {refersTo: t => { const hit = refersTo(t); if (hit) n++; return false; }, destName: '', destPath: '', nameIsUnique: true});
-  return n;
+const RUN = /^(?:`\$?=|\s{0,3}(?:`{3,}|~{3,})[ \t]*(?!(?:md|markdown|text|txt|plaintext)?[ \t]*(?:\r?\n|$)))/;
+const READ = /(?:\[\[[^\]|]*|\]\([^)]*|^ {0,3}\[[^\]]*\]:.*|::.*)$/;
+
+export function stillNames(text: string, file: string, refersTo: (target: string) => boolean, everywhere = isDrawing(text)): boolean {
+  let rest = '', last = 0;
+  for (const l of links(text)) {
+    if (refersTo(l.path)) return true;
+    if (l.from < last) continue;
+    rest += text.slice(last, l.from) + ' ';
+    last = l.to;
+  }
+  rest = plain(rest + text.slice(last));
+  const name = plain(file.slice(file.lastIndexOf('/') + 1)), head = propertiesEnd(rest);
+  const code = codeRanges(rest);
+  for (let at = rest.indexOf(name); at >= 0; at = rest.indexOf(name, at + 1)) {
+    const end = at + name.length;
+    if (/\w/.test(rest[end] ?? '')) continue;
+    const inside = code.find(([a, b]) => at >= a && at < b);
+    if (!everywhere && at >= head && !(inside ? RUN.test(rest.slice(inside[0], inside[0] + 200))
+      : /^<[a-z][^>]*$/.test(rest.slice(rest.lastIndexOf('<', at), at)) || READ.test(rest.slice(rest.lastIndexOf('\n', at - 1) + 1, at)))) continue;
+    for (let from = at; from >= 0 && end - from < 1024; from--) {
+      const before = rest[from - 1] ?? '\n';
+      if (/[\s"'()[\]<>|=,:;`]/.test(before) && refersTo(rest.slice(from, end))) return true;
+      if (/[\n"<>|]/.test(before)) break;
+    }
+  }
+  return false;
+}
+
+export function otherNames(content: string, file: string, refersTo: (target: string) => boolean): boolean {
+  let found = false;
+  try {
+    JSON.parse(content, (_key, value: unknown) => { found ||= typeof value === 'string' && (value.replace(/^\/+/, '') === file || stillNames(value, file, refersTo)); return value; });
+    return found;
+  } catch { return stillNames(content, file, refersTo, true); }
 }
 
 export function linkAtOffset(line: string, ch?: number): string | null {

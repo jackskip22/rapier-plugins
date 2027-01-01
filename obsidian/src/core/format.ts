@@ -1,3 +1,5 @@
+import {FORMATS} from '../../jxl/formats.mjs';
+
 export function bytes(n: number): string {
   if (n < 1000) return `${n} B`;
   if (n < 1e6) return `${Math.round(n / 1e3)} KB`;
@@ -5,38 +7,27 @@ export function bytes(n: number): string {
   return `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
 }
 export const pictures = (n: number) => `${n} picture${n === 1 ? '' : 's'}`;
-export const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'heic', 'heif'];
-export const SHOWN_EXTENSIONS = ['jxl', 'heic', 'heif'];
-export const isShown = (target: string): boolean => /\.(?:jxl|hei[cf])(?:[#?]|$)/i.test(target);
-export const isHeicExt = (ext: string): boolean => /^hei[cf]$/i.test(ext);
-export const VIDEO_EXTENSIONS = ['mp4', 'mov', 'webm', 'mkv'];
-export const isVideoExt = (ext: string): boolean => VIDEO_EXTENSIONS.includes(ext.toLowerCase());
-export type FormatKey = 'png' | 'jpeg' | 'webp' | 'gif' | 'heic' | 'mp4' | 'mov' | 'webm' | 'mkv';
+export type FormatKey = 'png' | 'jpeg' | 'webp' | 'gif' | 'heic' | 'raw' | 'mp4' | 'mov' | 'webm' | 'mkv';
 export type FormatSelection = Record<FormatKey, boolean>;
-export const FORMAT_GROUPS: ReadonlyArray<{label: string; items: ReadonlyArray<{key: FormatKey; label: string}>}> = [
-  {label: 'Images', items: [
-    {key: 'png', label: 'PNG'},
-    {key: 'jpeg', label: 'JPEG'},
-    {key: 'webp', label: 'WebP'},
-    {key: 'gif', label: 'GIF'},
-    {key: 'heic', label: 'HEIC'},
-  ]},
-  {label: 'Videos', items: [
-    {key: 'mp4', label: 'MP4'},
-    {key: 'mov', label: 'MOV'},
-    {key: 'webm', label: 'WebM'},
-    {key: 'mkv', label: 'MKV'},
-  ]},
-];
-export const DEFAULT_FORMATS: FormatSelection = {
-  png: true, jpeg: true, webp: true, gif: true, heic: true,
-  mp4: false, mov: false, webm: false, mkv: false,
-};
-const EXT_TO_FORMAT: Readonly<Record<string, FormatKey>> = {
-  png: 'png', jpg: 'jpeg', jpeg: 'jpeg', webp: 'webp', gif: 'gif', heic: 'heic', heif: 'heic',
-  mp4: 'mp4', mov: 'mov', webm: 'webm', mkv: 'mkv',
-};
-export const formatOfExt = (ext: string): FormatKey | null => EXT_TO_FORMAT[ext.toLowerCase()] ?? null;
+const LABELS: Readonly<Record<FormatKey, string>> = {png: 'PNG', jpeg: 'JPEG', webp: 'WebP', gif: 'GIF', heic: 'HEIC', raw: 'RAW', mp4: 'MP4', mov: 'MOV', webm: 'WebM', mkv: 'MKV'};
+const KEYS = Object.keys(LABELS) as FormatKey[];
+const linesOf = (key: FormatKey) => FORMATS.filter(f => (key === 'raw' ? f.kind === 'raw' : f.id === key));
+const endingsOf = (key: FormatKey) => linesOf(key).flatMap(f => f.endings);
+const isVideoKey = (key: FormatKey) => linesOf(key)[0].type.startsWith('video/');
+export const FORMAT_GROUPS = [{label: 'Images', video: false}, {label: 'Videos', video: true}].map(({label, video}) => ({label, items: KEYS.filter(key => isVideoKey(key) === video).map(key => ({key, label: LABELS[key]}))}));
+export const DEFAULT_FORMATS = Object.fromEntries(KEYS.map(key => [key, !isVideoKey(key)])) as FormatSelection;
+export const formatOfExt = (ext: string): FormatKey | null => KEYS.find(key => endingsOf(key).includes(ext.toLowerCase())) ?? null;
+export const IMAGE_EXTENSIONS = KEYS.filter(key => !isVideoKey(key)).flatMap(endingsOf);
+export const VIDEO_EXTENSIONS = KEYS.filter(isVideoKey).flatMap(endingsOf);
+export const mimeOf = (ext: string): string => FORMATS.find(f => f.endings.includes(ext.toLowerCase()))?.type ?? '';
+export const extOfMime = (type: string): string | null => FORMATS.find(f => (KEYS.includes(f.id as FormatKey) || f.id === 'dng') && f.type === type.toLowerCase().replace(/-sequence$/, '').replace(/^image\/heif$/, 'image/heic'))?.endings[0] ?? null;
+export const SHOWN_EXTENSIONS = ['jxl', ...endingsOf('heic')];
+export const isShown = (target: string): boolean => /\.(?:jxl|hei[cf]|hif)(?:[#?]|$)/i.test(target);
+export const isHeicExt = (ext: string): boolean => endingsOf('heic').includes(String(ext).toLowerCase());
+export const isRawExt = (ext: string): boolean => endingsOf('raw').includes(ext.toLowerCase());
+export const jxlEndingOf = (ext: string): string => (isRawExt(ext) ? 'jxl.dng' : 'jxl');
+export const isDone = (path: string): boolean => /\.jxl\.dng$/i.test(path);
+export const isVideoExt = (ext: string): boolean => VIDEO_EXTENSIONS.includes(ext.toLowerCase());
 export function normalizeFormats(raw: unknown): FormatSelection {
   const out: FormatSelection = {...DEFAULT_FORMATS};
   if (!raw || typeof raw !== 'object') return out;

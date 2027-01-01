@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {checkCanvas} from '../images/damaged.mjs';
+import {formatOf} from './formats.mjs';
 
 export const FRAME_PIXELS = 80_000_000, PIXELS = 24_000_000;
 export const FRAMES = 3600, DOCUMENT_BYTES = 16 * 1024 * 1024;
@@ -8,20 +9,17 @@ export const PIXEL_RATE = 16_000_000;
 
 const ascii = (bytes, at, text) => [...text].every((c, i) => bytes[at + i] === c.charCodeAt(0));
 export function mediaKind(bytes, type = '') {
-	if (ascii(bytes, 0, 'GIF8')) return 'image/gif';
-	if (bytes[0] === 0x89 && ascii(bytes, 1, 'PNG')) {
+	const format = formatOf(bytes), is = format?.type ?? type;
+	if (/^video\//.test(is)) return 'video';
+	if (format?.id === 'png') {
 		for (let at = 8; at + 8 <= bytes.length;) {
 			const length = (bytes[at] << 24 | bytes[at + 1] << 16 | bytes[at + 2] << 8 | bytes[at + 3]) >>> 0;
-			if (ascii(bytes, at + 4, 'acTL')) return 'image/png';
+			if (ascii(bytes, at + 4, 'acTL')) return is;
 			if (ascii(bytes, at + 4, 'IDAT')) return '';
 			at += 12 + length;
 		}
-		return '';
 	}
-	if (ascii(bytes, 0, 'RIFF') && ascii(bytes, 8, 'WEBPVP8X')) return bytes[20] & 2 ? 'image/webp' : '';
-	if (bytes[0] === 0x1A && bytes[1] === 0x45 && bytes[2] === 0xDF && bytes[3] === 0xA3) return 'video';
-	if (ascii(bytes, 4, 'ftyp')) { const brand = String.fromCharCode(...bytes.subarray(8, 12)); return brand === 'avis' ? 'image/avif' : /^(avif|hei[cfmsx]|hev[cx]|mif1|msf1|jxl )/.test(brand) ? '' : 'video'; }
-	return /^video\//.test(type) ? 'video' : '';
+	return format?.id === 'gif' || format?.id === 'webp' && ascii(bytes, 12, 'VP8X') && bytes[20] & 2 || ascii(bytes, 4, 'ftypavis') ? is : '';
 }
 
 const stopped = () => new DOMException('Image processing canceled', 'AbortError');
@@ -107,6 +105,7 @@ export function videoPlan(width, height, seconds, {fps = FPS, longSide = LONG_SI
 }
 
 const once = (target, name, signal) => new Promise((resolve, reject) => {
+	if (signal?.aborted) return reject(stopped());
 	const done = event => { target.removeEventListener(name, done); target.removeEventListener('error', failed); signal?.removeEventListener('abort', aborted); resolve(event); };
 	const failed = () => { target.removeEventListener(name, done); signal?.removeEventListener('abort', aborted); reject(playbackFailure('This browser cannot play this video.')); };
 	const aborted = () => { target.removeEventListener(name, done); target.removeEventListener('error', failed); reject(stopped()); };
@@ -141,6 +140,7 @@ export async function readVideo(file, {signal, say = () => {}, progress = () => 
 }
 
 async function readVideoElement(file, {signal, say, progress, start, end, fps, longSide, width = 0, height = 0, box = null, budget}) {
+	if (signal?.aborted) throw stopped();
 	const video = document.createElement('video'), url = URL.createObjectURL(file), bitmaps = [];
 	video.muted = true; video.playsInline = true; video.preload = 'auto'; video.disablePictureInPicture = true;
 	video.setAttribute('aria-hidden', 'true');
@@ -148,7 +148,6 @@ async function readVideoElement(file, {signal, say, progress, start, end, fps, l
 	document.body.append(video);
 	try {
 		say('Opening the video');
-		if (typeof video.requestVideoFrameCallback !== 'function') throw playbackFailure('This browser cannot play this video.');
 		video.src = url;
 		await once(video, 'loadedmetadata', signal);
 		if (!video.videoWidth || !video.videoHeight) throw playbackFailure('This file has no picture.');
@@ -179,6 +178,7 @@ async function readVideoElement(file, {signal, say, progress, start, end, fps, l
 				video.currentTime = from; await once(video, 'seeked', signal);
 			}
 		}
+		if (signal?.aborted) throw stopped();
 		times.push(from); next = from + step; attempts = 0; dropped = droppedNow();
 		await new Promise((resolve, reject) => {
 			const end = () => { if (finished) return; finished = true; video.pause(); signal?.removeEventListener('abort', aborted); video.removeEventListener('ended', ended); video.removeEventListener('error', failed); };

@@ -15,6 +15,7 @@ import {crc32} from 'node:zlib';
 const pngChunk = (name, body) => { const c = Buffer.alloc(12 + body.length); c.writeUInt32BE(body.length); c.write(name, 4, 'latin1'); Buffer.from(body).copy(c, 8); c.writeUInt32BE(crc32(c.subarray(4, -4)), c.length - 4); return c; };
 const wholePng = (...n) => new Uint8Array(Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), pngChunk('tEXt', n), pngChunk('IEND', [])]));
 
+const WHOLE_CLIP = new Uint8Array([0, 0, 0, 12, 109, 111, 111, 118, 1, 1, 1, 1, 0, 0, 0, 12, 109, 100, 97, 116, 1, 2, 3, 4]);
 const here = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 let bundle;
@@ -209,10 +210,10 @@ function host(imageDecoder, customDate) {
         state.vaultText.set(file.path, next);
         const raw = new TextEncoder().encode(next);
         file._bytes = raw;
-        file.stat = {...file.stat, size: raw.byteLength};
+        file.stat = {...file.stat, size: raw.byteLength, mtime: file.stat.mtime + 1};
         return next;
       },
-      adapter: {getResourcePath: p => 'vault:/' + p},
+      adapter: {getResourcePath: p => 'vault:/' + p, exists: async p => state.vaultFiles.has(p) || !!state.begun?.has(p), readBinary: async p => state.begun.get(p).slice().buffer, remove: async p => { state.begun.delete(p); }},
       trash: vaultTrash,
       getResourcePath(file) { state.resourcePaths++; return 'vault:' + file.path; },
       on(name, cb) { ((state.vaultEvents ||= {})[name] ||= []).push(cb); return name; },
@@ -220,6 +221,7 @@ function host(imageDecoder, customDate) {
         state.writes++;
         const clean = normalizePath(path);
         if (state.vaultFiles.has(clean)) throw new Error('File already exists: ' + clean);
+        if (state.room !== undefined) { (state.begun ??= new Map()).set(clean, new Uint8Array(buf).slice(0, state.room)); throw new Error('ENOSPC: no space left on device, write'); }
         if (buf instanceof ArrayBuffer || ArrayBuffer.isView(buf)) {
           const created = putVaultFile(
             clean,
@@ -255,8 +257,8 @@ function host(imageDecoder, customDate) {
   };
   class Plugin {
     constructor() { this.app = app; this.manifest = {version: '1.3.1'}; }
-    loadData() { return state.loadData(); }
-    saveData(d) { return state.saveData(d); }
+    loadData() { return state.wrote ? Promise.resolve(state.savedData) : state.loadData(); }
+    saveData(d) { state.wrote = true; return state.saveData(d); }
     addSettingTab(tab) { state.registered.push('settings'); (state.settingTabs ||= []).push(tab); }
     registerView(type, factory) { state.views.set(type, factory); }
     registerExtensions(exts) { if (state.takenExtensions?.some(e => exts.includes(e))) throw new Error('Attempting to register an existing file extension'); state.registered.push('extensions'); (state.extensions ||= []).push(...exts); }
@@ -281,7 +283,7 @@ function host(imageDecoder, customDate) {
       setDisabled(d) { this.disabled = this.buttonEl.disabled = !!d; return this; }
       onClick(fn) { this.onClickFn = this.buttonEl.onClickFn = this.buttonEl.onclick = fn; return this; }
     },
-    PluginSettingTab: class { constructor(a, p) { this.app = a; this.plugin = p; this.containerEl = new Element(); } }, Platform: {isMobile: false},
+    PluginSettingTab: class { constructor(a, p) { this.app = a; this.plugin = p; this.containerEl = new Element(); } refreshDomState() { this.refreshed = (this.refreshed ?? 0) + 1; } }, Platform: {isMobile: false},
     Setting: class { addButton(callback) { const button = {setButtonText() { return this; }, onClick() { return this; }, setCta() { return this; }, setDisabled() { return this; }}; callback(button); return this; } },
     setIcon(el, name) { el.icon = name; },
     Notice: class { constructor(text) { if (state.noticeError) throw state.noticeError; this.text = text; state.notices.push(this); } hide() { this.hidden = true; } },
@@ -620,7 +622,7 @@ test('a printed page waits for its HEICs', async t => {
 });
 
 test('HEIC files open in a tab, and another plug-in that opens them already goes on doing so', async t => {
-  for (const [taken, ours] of [[[], ['jxl', 'heic', 'heif']], [['heic'], ['jxl', 'heif']]]) {
+  for (const [taken, ours] of [[[], ['jxl', 'heic', 'heif', 'hif']], [['heic'], ['jxl', 'heif', 'hif']]]) {
     const h = host(); t.after(h.unload); h.state.takenExtensions = taken; await h.plugin.onload();
     assert.deepEqual(h.state.extensions, ours); assert.ok(h.state.commands.length > 3, 'the rest is there');
   }
@@ -1004,20 +1006,34 @@ test('JxlSettingTab declares native Obsidian setting groups with no text under c
     'Formats',
     'Name after the note',
     'Remove originals',
-    'Remove videos',
+    'Edited photos',
+    'Portrait photos',
+    'Videos',
     'Quality',
-    'Screenshots and diagrams stay lossless with any quality level selected.',
-    'Largest side',
+    'Keep lossless',
+    'JPEG',
+    'RAW',
+    'Screenshots',
     'Effort',
     'You can test effort level and quality settings on rapier.website/jxl',
-    'Treat pictures as',
+    'Advanced',
   ]);
-  assert.deepEqual(JSON.parse(JSON.stringify(firstItems[6].control)), {
+  const advanced = firstItems.at(-1);
+  assert.equal(advanced.type, 'page');
+  assert.deepEqual([...advanced.items.map(i => i.name)], ['Largest side', 'Treat pictures as']);
+  const keep = firstItems.slice(9, 13), shown = () => [...keep.map(i => i.visible())];
+  assert.deepEqual(shown(), [true, true, true, true]);
+  await tab.setControlValue('quality', '100');
+  assert.deepEqual(shown(), [false, false, false, false]);
+  assert.equal(tab.refreshed, 1);
+  await tab.setControlValue('quality', '90');
+  assert.deepEqual(shown(), [true, true, true, true]);
+  assert.deepEqual(JSON.parse(JSON.stringify(firstItems[8].control)), {
     type: 'dropdown',
     key: 'quality',
-    options: {'90': 'High', '95': 'Very high', '100': 'Lossless'},
+    options: {'85': 'High', '90': 'Very high', '100': 'Lossless'},
   });
-  assert.deepEqual(JSON.parse(JSON.stringify(firstItems[8].control)), {
+  assert.deepEqual(JSON.parse(JSON.stringify(advanced.items[0].control)), {
     type: 'dropdown',
     key: 'largestSide',
     options: {'0': 'Original', '3840': '3840 px', '2560': '2560 px', '1920': '1920 px', '1280': '1280 px'},
@@ -1032,6 +1048,7 @@ test('JxlSettingTab declares native Obsidian setting groups with no text under c
   let toggleVal = null;
   const fakeSetting = {
     settingEl: {addClass(c) { classes.push(c); }},
+    setDesc() { return this; },
     setName(n) { this.renderedName = n; return this; },
     addToggle(cb) {
       const tg = {
@@ -1042,22 +1059,55 @@ test('JxlSettingTab declares native Obsidian setting groups with no text under c
       return this;
     },
   };
-  firstItems[7].render(fakeSetting);
+  firstItems[10].render(fakeSetting);
+  assert.equal(toggleVal, true, 'a JPEG is kept lossless at first');
+  await toggleChange(false);
+  assert.equal(h.plugin.settings.keepJpeg, false);
+  classes.length = 0;
+  firstItems[12].render(fakeSetting);
   assert.deepEqual(classes, ['jxl-sub-setting']);
   assert.equal(toggleVal, false);
   await toggleChange(true);
   assert.equal(h.plugin.settings.exactScreenshots, true);
 
+  const kinds = firstItems.slice(5, 8), there = () => [...kinds.map(i => i.visible())];
+  assert.deepEqual(there(), [false, false, false]);
+  await tab.setControlValue('removeOriginals', true);
+  assert.deepEqual(there(), [true, true, true]);
+  for (const [i, key] of ['removeEdited', 'removePortrait', 'removeVideos'].entries()) {
+    classes.length = 0;
+    kinds[i].render(fakeSetting);
+    assert.deepEqual(classes, ['jxl-sub-setting']);
+    assert.equal(toggleVal, true, key);
+    await toggleChange(false);
+    assert.equal(h.state.savedData[key], false);
+  }
+  assert.deepEqual([...h.plugin.jxlJob().keeps].sort(), ['edited', 'portrait', 'videos']);
+  await tab.setControlValue('removeOriginals', false);
+
   assert.equal(tab.getControlValue('quality'), '90');
-  await tab.setControlValue('quality', '95');
+  await tab.setControlValue('quality', '85');
+  assert.equal(h.plugin.settings.quality, 85);
+  assert.equal(tab.getControlValue('quality'), '85');
+  h.plugin.settings.quality = 95;
+  assert.equal(tab.getControlValue('quality'), '90');
   assert.equal(h.plugin.settings.quality, 95);
-  assert.equal(tab.getControlValue('quality'), '95');
 
   await tab.setControlValue('feedbackKind', 'idea');
   await tab.setControlValue('feedbackText', 'Works well on phone');
   assert.equal(tab.getControlValue('feedbackKind'), 'idea');
   assert.equal(tab.getControlValue('feedbackText'), 'Works well on phone');
   assert.equal('feedbackText' in (h.state.savedData ?? {}), false);
+});
+
+test('what 1.5.6 saved: Remove videos off counts only where Remove originals was on', async t => {
+  for (const [saved, goes] of [[{removeOriginals: false, removeVideos: false}, true], [{removeOriginals: true, removeVideos: false}, false], [{removeOriginals: true, removeVideos: true}, true], [null, true]]) {
+    const h = host(); t.after(h.unload);
+    h.state.loadData = async () => saved;
+    await h.plugin.onload();
+    assert.equal(h.plugin.settings.removeVideos, goes, JSON.stringify(saved));
+    assert.equal(h.plugin.settings.removeOriginals, saved?.removeOriginals ?? false);
+  }
 });
 
 test('a .jxl cover in a base block inside a note is found in reading view and in Live Preview (rapier-plugins#4)', () => {
@@ -1324,9 +1374,9 @@ test('the last notice counts every picture that was not converted, and every ori
   assert.equal(await said([done(false)], false, 2, {removeOriginals: false}), 'Converted 1 picture, 2 KB to 1 KB (50% smaller). 2 left as they were.', 'Remove originals is off: they all stay, as the window said');
   assert.equal(await said([skipped], false, 1, {removeOriginals: true}), 'Nothing was converted. 2 left as they were. Not converted.');
   assert.equal(await said([done(false)], true, 1, {removeOriginals: true}), 'Canceled. Converted 1 picture, 2 KB to 1 KB (50% smaller). 1 original kept.');
-  const film = {...done(false), src: 'a.mp4'};
-  assert.equal(await said([done(true), film], false, 0, {removeOriginals: true, removeVideos: false}), 'Converted 2 pictures, 4 KB to 2 KB (50% smaller)');
-  assert.equal(await said([done(true), film], false, 0, {removeOriginals: true, removeVideos: true}), 'Converted 2 pictures, 4 KB to 2 KB (50% smaller). 1 original kept.');
+  const film = {...done(false), src: 'a.mp4', chosen: true};
+  assert.equal(await said([done(true), film], false, 0, {removeOriginals: true}), 'Converted 2 pictures, 4 KB to 2 KB (50% smaller)');
+  assert.equal(await said([done(true), {...film, chosen: false}], false, 0, {removeOriginals: true}), 'Converted 2 pictures, 4 KB to 2 KB (50% smaller). 1 original kept.');
   assert.equal(await said([], true, 0, {removeOriginals: true}), 'Canceled. No pictures to convert.');
 
   const pic = h.state.putVaultFile('Attachments/photo.png', new Uint8Array(100000)), lossy = h.state.putVaultFile('Attachments/hero.webp', new Uint8Array(4000));
@@ -1450,7 +1500,7 @@ test('pasted unnamed clipboard picture uses local clock timestamp rather than UT
   await h.plugin.onload();
   let written = '';
   h.state.attachmentPath = async name => { written = name; return name; };
-  const clip = {name: 'image.png', type: 'image/png', arrayBuffer: async () => bytes().buffer};
+  const clip = {name: 'image.png', type: 'image/png', arrayBuffer: async () => wholePng(1, 2, 3, 4, 5, 6, 7, 8, 9).buffer};
   const editor = {replaceRange() {}};
   const importing = h.plugin.importAll([clip], editor, {line: 0, ch: 0}, 'Notes/Walk.md');
   while ((h.state.workers.at(-1)?.messages.length ?? 0) === 0) await turn();
@@ -1469,7 +1519,7 @@ test('Name after the note names a pasted picture after its note, keeps a named p
   let written = '';
   h.state.attachmentPath = async name => { written = name; return name; };
   const save = async (name, type, notePath) => {
-    const importing = h.plugin.importAll([{name, type, arrayBuffer: async () => bytes().buffer}], {replaceRange() {}}, {line: 0, ch: 0}, notePath);
+    const importing = h.plugin.importAll([{name, type, arrayBuffer: async () => wholePng(1, 2, 3, 4, 5, 6, 7, 8, 9).buffer}], {replaceRange() {}}, {line: 0, ch: 0}, notePath);
     while ((h.state.workers.at(-1)?.messages.length ?? 0) === 0) await turn();
     h.state.workers.at(-1).reply({bytes: bytes(), kept: 'pixels'});
     while ((h.state.workers.at(-1)?.messages.length ?? 0) === 0) await turn();
@@ -1656,6 +1706,7 @@ test('Formats badge row renders Images (on) and Videos (off) groups as shared su
     ['WebP', 'webp', 'true', true],
     ['GIF', 'gif', 'true', true],
     ['HEIC', 'heic', 'true', true],
+    ['RAW', 'raw', 'true', true],
   ]);
 
   assert.equal(groupInfo[1].label, 'Videos');
@@ -1699,7 +1750,7 @@ test('Formats badge row renders Images (on) and Videos (off) groups as shared su
 });
 
 test('saved settings from older versions and partial format maps load with the new defaults', async t => {
-  const expectedDefaults = {png: true, jpeg: true, webp: true, gif: true, heic: true, mp4: false, mov: false, webm: false, mkv: false};
+  const expectedDefaults = {png: true, jpeg: true, webp: true, gif: true, heic: true, raw: true, mp4: false, mov: false, webm: false, mkv: false};
   for (const [saved, wantImport, wantVault, wantFormats] of [
     [null, false, false, expectedDefaults],
     [{}, false, false, expectedDefaults],
@@ -1728,14 +1779,14 @@ test('paste and drop convert only picked formats, leaving unpicked images alone 
 
   for (const [name, type] of [['IMG_1.heic', 'image/heic'], ['IMG_2.heif', ''], ['photo.jpg', 'image/jpeg'], ['photo.jpeg', ''], ['clip.mp4', 'video/mp4']]) {
     let prevented = false;
-    const f = {name, type, arrayBuffer: async () => bytes().buffer};
+    const f = {name, type, arrayBuffer: async () => wholePng(1, 2, 3, 4, 5, 6, 7, 8, 9).buffer};
     h.state.workspaceEvents['editor-drop']({defaultPrevented: false, preventDefault() { prevented = true; }, dataTransfer: {files: [f]}}, editor, {file: {path: 'Note.md'}});
     assert.equal(prevented, false, `${name} must not be intercepted when its badge is off`);
   }
   assert.equal(h.state.workers.length, 0);
 
   let pngPrevented = false;
-  const pngFile = {name: 'diagram.png', type: 'image/png', arrayBuffer: async () => bytes().buffer};
+  const pngFile = {name: 'diagram.png', type: 'image/png', arrayBuffer: async () => wholePng(1, 2, 3, 4, 5, 6, 7, 8, 9).buffer};
   h.state.workspaceEvents['editor-paste']({defaultPrevented: false, preventDefault() { pngPrevented = true; }, clipboardData: {files: [pngFile]}}, editor, {file: {path: 'Note.md'}});
   assert.equal(pngPrevented, true);
   await nextMsg(h);
@@ -1746,8 +1797,8 @@ test('paste and drop convert only picked formats, leaving unpicked images alone 
   assert.equal(inserted[0], '![[diagram.jxl]]');
 
   let mixedPrevented = false;
-  const mixPng = {name: 'keep-jxl.png', type: 'image/png', arrayBuffer: async () => bytes().buffer};
-  const mixHeic = {name: 'leave-raw.heic', type: 'image/heic', arrayBuffer: async () => bytes().buffer};
+  const mixPng = {name: 'keep-jxl.png', type: 'image/png', arrayBuffer: async () => wholePng(1, 2, 3, 4, 5, 6, 7, 8, 9).buffer};
+  const mixHeic = {name: 'leave-raw.heic', type: 'image/heic', arrayBuffer: async () => wholePng(1, 2, 3, 4, 5, 6, 7, 8, 9).buffer};
   h.state.workspaceEvents['editor-drop']({defaultPrevented: false, preventDefault() { mixedPrevented = true; }, dataTransfer: {files: [mixPng, mixHeic]}}, editor, {file: {path: 'Note.md'}});
   assert.equal(mixedPrevented, true);
   await nextMsg(h);
@@ -1769,7 +1820,7 @@ test('paste and drop convert only picked formats, leaving unpicked images alone 
   h.plugin.settings.nameAfterNote = true;
 
   let vidPrevented = false;
-  const mp4File = {name: 'video.mp4', type: 'video/mp4', lastModified: 1740000000000, arrayBuffer: async () => new Uint8Array([0, 0, 0, 24]).buffer};
+  const mp4File = {name: 'video.mp4', type: 'video/mp4', lastModified: 1740000000000, arrayBuffer: async () => WHOLE_CLIP.buffer};
   h.state.workspaceEvents['editor-drop']({defaultPrevented: false, preventDefault() { vidPrevented = true; }, dataTransfer: {files: [mp4File]}}, editor, {file: {path: 'Notes/Sprint Demo.md'}});
   assert.equal(vidPrevented, true);
   await nextMsg(h);
@@ -2059,4 +2110,77 @@ test('an embed Obsidian draws after the live preview update, as on the cursor li
   instance.destroy();
   assert.equal(observer.observing, false);
   assert.equal(canceled.length, 1);
+});
+
+const drop = async (h, file, note = 'Note.md') => {
+  const said = [];
+  const run = h.plugin.importAll([file], {replaceRange: text => said.push(text)}, {line: 0, ch: 0}, note);
+  return {said, run};
+};
+test('a clip longer than memory holds stays a clip, pasted and in a run that removes videos', async t => {
+  const h = host(); t.after(h.unload);
+  await h.plugin.onload();
+  Object.assign(h.plugin.settings, {convertOnImport: true, removeOriginals: true, removeVideos: true, formats: {...h.plugin.settings.formats, mp4: true}});
+  h.plugin.readVideoFrames = async () => ({width: 32, height: 24, loops: 0, cut: true, frames: [{data: new Uint8Array(32 * 24 * 4), duration: 100}]});
+  h.state.attachmentPath = async name => name;
+  const {said, run} = await drop(h, {name: 'walk.mp4', type: 'video/mp4', arrayBuffer: async () => new Uint8Array(64).fill(9).buffer});
+  await run;
+  assert.deepEqual(said, ['![[walk.mp4]]']);
+  const out = await h.plugin.autoJob().transform(new Uint8Array(64), 'mp4');
+  assert.equal(out.bytes, null); assert.match(out.reason, /Too long/);
+  assert.equal(h.state.workers.length, 0);
+});
+test('what is pasted is saved as it came when it is half a file or the converter stops', async t => {
+  const h = host(); t.after(h.unload);
+  await h.plugin.onload();
+  h.state.attachmentPath = async name => name;
+  const half = await drop(h, {name: 'half.png', type: 'image/png', arrayBuffer: async () => wholePng(1, 2, 3, 4).slice(0, -6).buffer});
+  await nextMsg(h); h.state.workers.at(-1).reply({bytes: bytes(), kept: 'pixels'});
+  await nextMsg(h); h.state.workers.at(-1).reply({ok: true});
+  await half.run;
+  assert.deepEqual(half.said, ['![[half.png]]']);
+  const stopped = await drop(h, {name: 'whole.png', type: 'image/png', arrayBuffer: async () => wholePng(1, 2, 3, 4).buffer});
+  await nextMsg(h); h.state.workers.at(-1).onerror?.({message: 'out of memory', preventDefault() {}});
+  await stopped.run;
+  assert.deepEqual(stopped.said, ['![[whole.png]]']);
+  assert.ok(h.state.vaultFiles.has('whole.png'));
+});
+test('a run that converted nothing leaves the last one to be undone, and a long run can be undone halfway', async t => {
+  const h = host(undefined, class extends Date { static at = 0; static now() { return this.at += 20_000; } }); t.after(h.unload);
+  const last = [{src: 'old.png', dest: 'old.jxl', notes: [], removed: true, srcSize: 1, srcSha: '', destSize: 1, destSha: ''}];
+  h.state.loadData = async () => ({lastRun: last});
+  await h.plugin.onload();
+  await h.plugin.finish([{status: 'skipped', src: 'a.png', reason: 'No smaller.'}], false);
+  assert.deepEqual(h.plugin.settings.lastRun, last);
+  const files = [1, 2].map(n => h.state.putVaultFile(`p.v${n}.x.png`, wholePng(n, 5, 6, 7)));
+  h.state.putVaultFile('n.md', '![[p.v1.x.png]]');
+  h.state.getFirstLinkpathDest = () => null;
+  h.plugin.startRun('jxl', files.map(f => ({src: {path: f.path, size: f.stat.size, mtime: f.stat.mtime}, dest: f.path.replace('png', 'jxl')})));
+  await nextMsg(h); h.state.workers.at(-1).reply({bytes: new Uint8Array([0xff, 0x0a, 1]), kept: 'pixels'});
+  await nextMsg(h); h.state.workers.at(-1).reply({ok: true});
+  await nextMsg(h);
+  assert.equal([...h.state.savedData.lastRun].map(e => e.src).join(), 'p.v1.x.png');
+  assert.equal(h.state.vaultText.get('n.md'), '![[p.v1.x.jxl]]');
+});
+
+test('a full disk: what was begun of a new file goes, one that was there before stays, and the settings are as they were', async t => {
+  const h = host(); t.after(h.unload);
+  await h.plugin.onload();
+  for (const room of [0, 2]) {
+    h.state.room = room;
+    await assert.rejects(h.plugin.port.create('new.jxl', bytes()), /ENOSPC/);
+    assert.equal(h.state.begun.size, 0, `${room} bytes of it`);
+  }
+  h.state.begun.set('new.jxl', bytes().slice(0, 1));
+  await assert.rejects(h.plugin.port.create('new.jxl', bytes()));
+  assert.equal(h.state.begun.size, 1);
+  await h.plugin.saveSettings();
+  const good = h.state.savedData; let full = true;
+  for (const say of [true, false]) {
+    full = true;
+    h.state.saveData = async d => { h.state.savedData = null; if (full) { full = false; if (say) throw new Error('ENOSPC'); return; } h.state.savedData = d; };
+    h.plugin.settings.effort = 3;
+    await assert.rejects(h.plugin.saveSettings());
+    assert.deepEqual(h.state.savedData, good);
+  }
 });

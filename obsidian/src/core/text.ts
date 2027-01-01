@@ -38,7 +38,7 @@ export function embedSizeNow(prev: EmbedAttrs | null, now: EmbedAttrs, last?: Si
   return embedSizeOf(now);
 }
 
-const WIKI_EMBED = /!\[\[([^\]\n|#^]*\.(?:jxl|hei[cf]))(?:[#^][^\]\n|]*)?(?:\|([^\]\n]*))?\]\]/gi;
+const WIKI_EMBED = /!\[\[([^\]\n|#^]*\.(?:jxl|hei[cf]|hif))(?:[#^][^\]\n|]*)?(?:\|([^\]\n]*))?\]\]/gi;
 const MD_EMBED = /!\[([^\]\n]*)\]\((<[^>\n]+>|(?:[^()\s\n]+|\([^()\s\n]*\))+)(?:\s+(?:"[^"\n]*"|'[^'\n]*'))?\)/g;
 
 export function embedsInText(text: string): EmbedMatch[] {
