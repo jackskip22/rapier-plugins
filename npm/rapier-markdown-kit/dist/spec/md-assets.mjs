@@ -50,8 +50,9 @@ export function installMarkdownImages(md) {
       if (token.type === 'image') {
         const close = state.md.helpers.parseLinkLabel(state, start + 1, false);
         let reference = null;
-        if (close >= 0 && state.src[close + 1] !== '(') {
-          const explicit = state.src[close + 1] === '[' ? state.src.slice(close + 2, state.pos - 1) : '';
+        const followed = state.pos > close + 1;
+        if (close >= 0 && !(followed && state.src[close + 1] === '(')) {
+          const explicit = followed && state.src[close + 1] === '[' ? state.src.slice(close + 2, state.pos - 1) : '';
           reference = md.utils.normalizeReference(explicit || state.src.slice(start + 2, close));
         }
         (token.meta ||= {}).mdImage = {source, reference};

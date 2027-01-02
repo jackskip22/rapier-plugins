@@ -316,7 +316,9 @@ export function createFlow({style, page, prepare, model, floorOf, fit}) {
     if (below) { block.push(below); free(); }
   }
   function layJumps(group, {element, words, left, width, insets, em, open}) {
-    const {column, stretches, floor} = group, at = {x: left - column.left, top: topOf(rect(words)) + insets.top - column.top, width, floor};
+    const {column, stretches, floor} = group;
+    if (!group.rows.some(row => row.closed.length && freeRuns(row.closed, column.width, floor).length > 1)) return;
+    const at = {x: left - column.left, top: topOf(rect(words)) + insets.top - column.top, width, floor};
     const asked = () => JSON.stringify([words.textContent, at, group.rows]);
     if (refused.has(words) && refused.get(words) === asked() || !group.rows.some(row => row.y >= at.top - em && row.closed.length && freeRuns(row.closed, column.width, floor).length > 1)) return;
     const look = words.ownerDocument.defaultView.getComputedStyle(words), set = look.textAlign === 'justify' || look.hyphens === 'auto';
@@ -389,5 +391,6 @@ export function createFlow({style, page, prepare, model, floorOf, fit}) {
     layJumps(group, block);
   }
   function fonts() { letters.clear(); pitches.clear(); refused = new WeakMap(); }
-  return {open, add, lay, moveMarks, clear, again, fonts, jumped, groups: () => groups, refusals: () => refusals, groupOf: element => groups.find(group => group.blocks.has(element))};
+  return {open, add, lay, moveMarks, clear, again, fonts, jumped, marked: () => bars.size > 0,
+    divided: () => jumped.size > 0 || fitted.size > 0 || groups.some(group => group.rows.some(row => row.closed.length && freeRuns(row.closed, group.column.width, group.floor).length > 1)), groups: () => groups, refusals: () => refusals, groupOf: element => groups.find(group => group.blocks.has(element))};
 }

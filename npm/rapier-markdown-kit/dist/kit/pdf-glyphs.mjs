@@ -487,7 +487,7 @@ export async function collectPdfGlyphs(main, {width, check, faces = [], prepareF
         markers.set(item, {text, parts, ...Object.fromEntries(['x','y','width','height','page'].map(key => [key, parts[0][key]]))});
         const id = 'm' + markers.size, old = item.getAttribute('data-rapier-pdf-marker'); item.setAttribute('data-rapier-pdf-marker', id);
         restoreSteps.push(() => old == null ? item.removeAttribute('data-rapier-pdf-marker') : item.setAttribute('data-rapier-pdf-marker', old));
-        markerRules.push('[data-rapier-pdf-marker="' + id + '"]::marker{color:transparent!important;-webkit-text-fill-color:transparent!important}');
+        markerRules.push('[data-rapier-pdf-marker="' + id + '"]' + (itemStyle.listStylePosition === 'inside' ? '::marker{color:transparent!important;-webkit-text-fill-color:transparent!important}' : '{list-style-type:none!important}'));
       }
     }
     const pin = (element, property, value) => {

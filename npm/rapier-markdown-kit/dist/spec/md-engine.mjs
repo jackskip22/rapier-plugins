@@ -141,9 +141,18 @@ function lineCanTerminateParagraph(state, nextLine, endLine) {
   return false;
 }
 
-function lheading(state, startLine, endLine) {
+function setextMarker(state, line) {
+  if (state.sCount[line] < state.blkIndent) return 0;
+  const pos = state.bMarks[line] + state.tShift[line];
+  const marker = state.src.charCodeAt(pos);
+  if (marker !== 0x2d && marker !== 0x3d) return 0;
+  return state.skipSpaces(state.skipChars(pos, marker)) >= state.eMarks[line] ? marker : 0;
+}
+
+function lheading(state, startLine, endLine, silent) {
+  if (silent) return setextMarker(state, startLine) !== 0;
   const blkIndent = state.blkIndent;
-  if (state.sCount[startLine] - blkIndent >= 4) return false;
+  if (state.sCount[startLine] - blkIndent >= 4 && !state.afterReference) return false;
   let nextLine = startLine + 1;
   if (nextLine >= endLine || state.isEmpty(nextLine)) {
     state._pLine = startLine;
@@ -154,26 +163,13 @@ function lheading(state, startLine, endLine) {
   const terminatorRules = state.md.block.ruler.getRules('paragraph'), len = terminatorRules.length;
   const oldParentType = state.parentType;
   state.parentType = 'paragraph';
-  const src = state.src, bMarks = state.bMarks, eMarks = state.eMarks, tShift = state.tShift, sCount = state.sCount;
-  let level = 0, marker = 0;
+  const sCount = state.sCount;
+  let marker = 0;
   for (; nextLine < endLine && !state.isEmpty(nextLine); nextLine++) {
     const sc = sCount[nextLine];
     if (sc - blkIndent > 3) continue;
-    if (sc >= blkIndent) {
-      let pos = bMarks[nextLine] + tShift[nextLine];
-      const max = eMarks[nextLine];
-      if (pos < max) {
-        marker = src.charCodeAt(pos);
-        if (marker === 0x2d || marker === 0x3d) {
-          pos = state.skipChars(pos, marker);
-          pos = state.skipSpaces(pos);
-          if (pos >= max) {
-            level = marker === 0x3d ? 1 : 2;
-            break;
-          }
-        }
-      }
-    }
+    marker = setextMarker(state, nextLine);
+    if (marker) break;
     if (sc < 0) continue;
     if (!lineCanTerminateParagraph(state, nextLine, endLine)) continue;
     let terminate = false;
@@ -185,13 +181,14 @@ function lheading(state, startLine, endLine) {
     }
     if (terminate) break;
   }
-  if (!level) {
+  if (!marker) {
     state.parentType = oldParentType;
     state._pLine = startLine;
     state._pEnd = endLine;
     state._pNext = nextLine;
     return false;
   }
+  const level = marker === 0x3d ? 1 : 2;
   const content = asciiTrim(state.getLines(startLine, nextLine, blkIndent, false));
   state.line = nextLine + 1;
   const token_o = state.push('heading_open', `h${level}`, 1);
@@ -357,8 +354,9 @@ function tuneInlineTokenizer(md) {
   inline.skipToken = function skipToken(state) {
     const pos = state.pos;
     const cache = state.cache;
-    if (cache[pos] !== undefined) {
-      state.pos = cache[pos];
+    const cached = cache.get(pos);
+    if (cached !== undefined) {
+      state.pos = cached;
       return;
     }
     const rules = this.ruler.getRules('');
@@ -377,7 +375,7 @@ function tuneInlineTokenizer(md) {
             end++;
           }
           state.pos = end;
-          cache[pos] = end;
+          cache.set(pos, end);
           return;
         }
         const bucket = table[ch], bLen = bucket.length;
@@ -406,79 +404,20 @@ function tuneInlineTokenizer(md) {
       state.pos = state.posMax;
     }
     if (!ok) state.pos++;
-    cache[pos] = state.pos;
+    cache.set(pos, state.pos);
   };
 }
 
-function fastParseLinkLabel(state, start, disableNested) {
-  const max = state.posMax, src = state.src;
-  if (state._labelPos === start && state._labelMax === max) {
-    if (disableNested && state._labelNested) return -1;
-    return state._labelEnd;
-  }
-  let pos = start + 1;
-  let simple = true;
-  while (pos < max) {
-    const ch = src.charCodeAt(pos);
-    if (ch === 0x5d) {
-      state._labelPos = start;
-      state._labelMax = max;
-      state._labelEnd = pos;
-      state._labelNested = false;
-      return pos;
+function fastLinkLabels(parseLinkLabel) {
+  return function fastParseLinkLabel(state, start, disableNested) {
+    const max = state.posMax, src = state.src;
+    for (let pos = start + 1; pos < max; pos++) {
+      const ch = src.charCodeAt(pos);
+      if (ch === 0x5d) return pos;
+      if (ch < 128 && LABEL_SPECIAL[ch] === 1) return parseLinkLabel(state, start, disableNested);
     }
-    if (ch < 128 && LABEL_SPECIAL[ch] === 1) {
-      simple = false;
-      break;
-    }
-    pos++;
-  }
-  if (simple) {
-    state._labelPos = start;
-    state._labelMax = max;
-    state._labelEnd = -1;
-    state._labelNested = false;
     return -1;
-  }
-  const oldPos = state.pos;
-  state.pos = start + 1;
-  let level = 1, found = false, hasNested = false;
-  while (state.pos < max) {
-    const marker = src.charCodeAt(state.pos);
-    if (marker === 0x5d) {
-      level--;
-      if (level === 0) {
-        found = true;
-        break;
-      }
-    }
-    const prevPos = state.pos;
-    state.md.inline.skipToken(state);
-    if (marker === 0x5b) {
-      if (prevPos === state.pos - 1) {
-        level++;
-      } else {
-        hasNested = true;
-        if (disableNested) {
-          state.pos = oldPos;
-          state._labelPos = start;
-          state._labelMax = max;
-          state._labelEnd = -2;
-          state._labelNested = true;
-          return -1;
-        }
-      }
-    }
-  }
-  const labelEnd = found ? state.pos : -1;
-  state.pos = oldPos;
-  if (state._labelPos !== start || state._labelMax !== max || state._labelEnd !== -2) {
-    state._labelPos = start;
-    state._labelMax = max;
-    state._labelEnd = labelEnd;
-    state._labelNested = hasNested;
-  }
-  return disableNested && hasNested ? -1 : labelEnd;
+  };
 }
 
 const DELIM_RESULT = {can_open: false, can_close: false, length: 0};
@@ -671,6 +610,8 @@ function releaseInlineState(state) {
   state.delimiters = [];
   state._prev_delimiters = [];
   state.backticks = {};
+  state.cache = new Map();
+  state.linkLabelEnds = state.imageLabelEnds = undefined;
   return state;
 }
 
@@ -742,6 +683,7 @@ function keepClasses(md) {
     anchors.block = state;
   };
   if (release(md.inline, 'parse')) md.inline.parse = function (str, md, env, outTokens) {
+    if (!str) return;
     const state = new this.State(str, md, env, outTokens);
     this.tokenize(state);
     if (hasAnyDelimiters(state)) {
@@ -751,6 +693,26 @@ function keepClasses(md) {
       fragmentsJoin(state);
     }
     anchors.inline = state;
+  };
+}
+
+const REFERENCE_ROOM = 1 << 26;
+
+function inlineTokens(state) {
+  const env = state.env, capped = !!env?.references;
+  if (capped) env.referenceBudget = Math.max(REFERENCE_ROOM, 4 * state.src.length);
+  const tokens = state.tokens;
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    if (token.type === 'inline') state.md.inline.parse(token.content, state.md, env, token.children);
+  }
+  if (capped) delete env.referenceBudget;
+}
+
+function eachTableItsOwnCells(table) {
+  return function rapierTable(state, startLine, endLine, silent) {
+    if (!silent && state.env) state.env.tableCellBudget = undefined;
+    return table(state, startLine, endLine, silent);
   };
 }
 
@@ -764,14 +726,17 @@ export function tuneMarkdownEngine(md) {
     state.src = src;
   });
   md.core.ruler.at('text_join', textJoin);
+  md.core.ruler.at('inline', inlineTokens);
+  const table = md.block.ruler.__rules__.find(rule => rule.name === 'table');
+  if (table) md.block.ruler.at('table', eachTableItsOwnCells(table.fn), {alt: table.alt});
   const BaseBlock = md.block.State;
   md.block.State = lineScanner(BaseBlock, new BaseBlock('', md, {}, []).Token);
-  md.block.ruler.at('lheading', lheading);
+  md.block.ruler.at('lheading', lheading, {alt: ['reference']});
   md.block.ruler.at('paragraph', paragraph);
   md.inline.ruler.at('text', textRule);
   md.inline.ruler.at('backticks', backticks);
   md.inline.ruler2.at('fragments_join', fragmentsJoin);
-  md.helpers.parseLinkLabel = fastParseLinkLabel;
+  md.helpers.parseLinkLabel = fastLinkLabels(md.helpers.parseLinkLabel);
   tuneScanDelims(md);
   tuneInlineTokenizer(md);
   const normalizeLink = md.normalizeLink;

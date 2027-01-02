@@ -241,16 +241,21 @@ function _rapierApplyMarkdownSpec(instance, root, spec = RAPIER_MARKDOWN_SPEC) {
 	});
 	const render = instance.renderer.render;
 	instance.renderer.rapierTransformHtml = html => html.indexOf('[!') < 0 ? html : html.replace(
-			/<blockquote>\s*(<p(?:\s[^>]*)?>)\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION|DANGER|INFO)\]\s*(?:<br\s*\/?>)?\s*/gi,
-			(_match, paragraph, value, at, whole) => {
+			/<blockquote>\s*(<p(?:\s[^>]*)?>)\s*\[!([a-z][\w-]*)\]([+-]?)(?=[\s<]|$)\s*(?:<br\s*\/?>)?\s*/gi,
+			(_match, paragraph, value, fold, at, whole) => {
 				const type = value.toLowerCase(), icons = spec.callouts;
 				const icon = icons[type === 'info' ? 'note' : type === 'danger' ? 'caution' : type];
-				const own = /^(?!<span class="[^"]*--softbreak)(?:(?!<\/p>)[^])*?--softbreak/.test(whole.slice(at + _match.length));
-				return '<blockquote class="callout callout-' + type + '">' + paragraph + '<span class="callout__label' + (own ? ' callout__label--words' : '') + '">' +
-					'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-					icon + '</svg>' + type[0].toUpperCase() + type.slice(1) + '</span>';
+				const rest = whole.slice(at + _match.length), line = rest.slice(0, rest.indexOf('</p>'));
+				const gap = _match.slice(_match.indexOf('[!') + value.length + fold.length + 3), beside = /^[ \t]+$/.test(gap) && !/^(?:<\/p>|<span class="[^"]*--softbreak)/.test(rest);
+				const own = /^(?!<span class="[^"]*--softbreak)[^]*?--softbreak/.test(line) || beside && !/\n|<br|--softbreak/.test(line);
+				const source = instance.renderer.rapierCalloutSource ? ' data-rapier-callout="' + encodeURIComponent('[!' + value + ']' + fold + (beside ? gap : /<br/i.test(gap) ? '  \n' : '')) + '"' : '';
+				return '<blockquote class="callout callout-' + type + (icon ? '' : ' callout--plain') + (fold ? ' callout--fold' + (fold === '-' ? ' callout--minus callout--shut' : '') : '') + '"' + source + '>' + paragraph + '<span class="callout__label' + (own ? ' callout__label--words' : '') + '">' +
+					(icon ? '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+					icon + '</svg>' : '') + (own ? '<b hidden>' : '') + type[0].toUpperCase() + type.slice(1) + (own ? '</b>' : '') + (fold ? '<button type="button" class="callout__fold" contenteditable="false" aria-expanded="' + (fold === '+') + '" aria-label="' + (fold === '+' ? 'collapse' : 'expand') + ' section: ' + type + '"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button>' : '') + '</span>';
 			}
-		);
+		).replace(/(<span class="callout__label callout__label--words">(?:(?!<\/span>)[^])*<\/span>)((?:(?!<\/p>)[^])*?)(?=<span class="[^"]*--softbreak|<\/p>)/g,
+			(whole, label, words) => { const fold = /<button[^]*<\/button>/.exec(label)?.[0] || ''; return (words.match(/<[a-z]/gi) || []).length - (words.match(/<(?:img|br|input|wbr)\b/gi) || []).length === (words.match(/<\//g) || []).length ? label.replace(fold, '') + '<span class="callout__title">' + words + '</span>' + fold : whole; })
+		.replace(/(<blockquote class="callout [^"]*callout--fold[^"]*"[^>]*>(?:(?!<\/p>)[^])*?)(<span class="[^"]*--softbreak(?:(?!<\/p>)[^])*)/g, '$1<span class="callout__body">$2</span>');
 	instance.renderer.render = function (tokens, options, env) {
 		return this.rapierTransformHtml(render.call(this, tokens, options, env));
 	};
@@ -479,92 +484,14 @@ function _rapierApplyMarkdownSpec(instance, root, spec = RAPIER_MARKDOWN_SPEC) {
 			return match;
 		};
 		const nativeMatch = linkify.match, nativeTest = linkify.test;
-		let MatchCtor = null;
 		linkify.test = function (source) {
 			const flags = _rapierLinkFlags(source, this);
 			if (!flags) return false;
 			return nativeTest.call(this, source);
 		};
 		linkify.match = function (source) {
-			const flags = _rapierLinkFlags(source, this);
-			if (!flags) return null;
-			if (!MatchCtor) {
-				const sample = nativeMatch.call(this, 'http://a.com');
-				if (sample?.[0]) MatchCtor = Object.getPrototypeOf(sample[0]).constructor;
-			}
-			let matches;
-			if (!MatchCtor || flags === 7) {
-				matches = nativeMatch.call(this, source);
-			} else {
-				const list = [];
-				const r = (flags & 1) ? this.re.get_schema_search() : null;
-				const n = (flags & 2) && this.__opts__.fuzzyLink && this.__schemas__['http:'] ? this.re.get_fuzzy_link_search() : null;
-				const s = (flags & 4) && this.__opts__.fuzzyEmail && this.__schemas__['mailto:'] ? this.re.get_fuzzy_mail_host_search() : null;
-				const o = s ? this.re.get_mail_name_validator() : null;
-				if (r) r.lastIndex = 0;
-				if (n) n.lastIndex = 0;
-				if (s) s.lastIndex = 0;
-				let i, a, u, c = !r, l = !n, h = !s, p = 0;
-				for (;;) {
-					const f = Math.max(p - 1, 0);
-					if (s && o && !h && (!a || a.index < p)) {
-						if (s.lastIndex < f) s.lastIndex = f;
-						for (;;) {
-							const t = s.exec(source);
-							if (!t) { h = true; a = undefined; break; }
-							const m = o.exec(source.slice(Math.max(0, t.index - 65), t.index));
-							if (m) {
-								a = {schema: 'mailto:', index: t.index - m[1].length, lastIndex: t.index + t[0].length};
-								if (a.index >= p) break;
-								if (s.lastIndex < f) s.lastIndex = f;
-							}
-						}
-					}
-					if (n && !l && (!i || i.index < p)) {
-						if (n.lastIndex < f) n.lastIndex = f;
-						for (;;) {
-							const t = n.exec(source);
-							if (!t) { l = true; i = undefined; break; }
-							i = {schema: '', index: t.index + t[1].length, lastIndex: t.index + t[0].length};
-							if (i.index >= p) break;
-							if (n.lastIndex < f) n.lastIndex = f;
-						}
-					}
-					let d, g = a;
-					if (!g || (i && (i.index < g.index || (i.index === g.index && i.lastIndex > g.lastIndex)))) g = i;
-					if (!c) {
-						for (;;) {
-							if (!u) {
-								if (r.lastIndex < f) r.lastIndex = f;
-								const t = r.exec(source);
-								if (!t) { c = true; break; }
-								u = {schema: t[2].toLowerCase(), index: t.index + t[1].length, lastIndex: t.index + t[0].length};
-							}
-							if (u.index < p) { u = undefined; continue; }
-							if (g && u.index > g.index) break;
-							const t = u;
-							u = undefined;
-							const len = this.testSchemaAt(source, t.schema, t.lastIndex);
-							if (len) { d = {schema: t.schema, index: t.index, lastIndex: t.lastIndex + len}; break; }
-						}
-					}
-					let m = d;
-					if (!m || (a && (a.index < m.index || (a.index === m.index && a.lastIndex > m.lastIndex)))) m = a;
-					if (!m || (i && (i.index < m.index || (i.index === m.index && i.lastIndex > m.lastIndex)))) m = i;
-					if (!m) break;
-					if (m === a) a = undefined;
-					else if (m === i) i = undefined;
-					const item = new MatchCtor(source, m.schema, m.index, m.lastIndex);
-					let schemaDef = item.schema && Object.hasOwn(this.__compiled__ || {}, item.schema) ? this.__compiled__[item.schema]
-						: item.schema && Object.hasOwn(this.__schemas__ || {}, item.schema) ? this.__schemas__[item.schema] : null;
-					while (typeof schemaDef === 'string' && Object.hasOwn(this.__schemas__ || {}, schemaDef)) schemaDef = this.__schemas__[schemaDef];
-					if (schemaDef && typeof schemaDef === 'object' && typeof schemaDef.normalize === 'function') schemaDef.normalize(item, this);
-					else this.normalize(item);
-					list.push(item);
-					p = m.lastIndex;
-				}
-				matches = list.length ? list : null;
-			}
+			if (!_rapierLinkFlags(source, this)) return null;
+			const matches = nativeMatch.call(this, source);
 			if (!matches) return matches;
 			const result = [];
 			let end = 0;

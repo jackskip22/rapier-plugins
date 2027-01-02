@@ -277,9 +277,9 @@ function pictureBase(value) {
 return {FEATURES, LIMITS, ASSET_TYPES, refusal, coded, normalizeSettings, snapshotSettings, pickDeviceFile, createFilePicker, assetURL, assetBytes, bytesHash, externalImage, createAssetBroker, pictureBase};
 })();
 const BUILDS = Object.freeze({full: 'https://rapier.website/embed/rapier.html', reader: 'https://rapier.website/embed/rapier-reader.html'});
-const PACKAGE_VERSION = '1.3.28';
+const PACKAGE_VERSION = '1.4.2';
 const OPTIONS = ['build', 'src', 'plugins', 'approvePlugins', 'sessionId', 'documentId', 'agent', 'agentName', 'theme', 'save', 'assets', 'openFile', 'load',
-  'onState', 'compare', 'onClose', 'settings', 'style', 'title', 'onError', 'timeout'];
+  'onState', 'keepUnsaved', 'compare', 'onClose', 'settings', 'style', 'title', 'onError', 'timeout'];
 const READER_FEATURES = ['find', 'readAloud', 'share'];
 const DEFAULT_SRC = BUILDS.full;
 const revision = value => Number.isSafeInteger(value) && value >= 0 || typeof value === 'string' && value.length > 0 && value.length <= 256;
@@ -356,13 +356,14 @@ function mount(target, options = {}) {
   const build = options.build === undefined ? 'full' : options.build;
   if (!Object.hasOwn(BUILDS, build)) throw coded('invalid_build', TypeError, 'build must be full or reader');
   const reader = build === 'reader', noun = reader ? 'reader' : 'editor';
-  if (reader && ['save', 'compare', 'onClose', 'agent', 'agentName', 'assets'].some(key => options[key] !== undefined && options[key] !== false))
+  if (reader && ['save', 'keepUnsaved', 'compare', 'onClose', 'agent', 'agentName', 'assets'].some(key => options[key] !== undefined && options[key] !== false))
     throw coded('reader_option_unsupported', TypeError, 'The reader takes load, onState, theme, settings, style and plugins');
   if (!reader && options.style !== undefined) throw coded('style_unavailable', TypeError, 'style restyles the reader build');
   if (options.style !== undefined && options.load === undefined) throw coded('load_required', TypeError, 'Reader styling requires load');
   if (options.plugins !== undefined && (typeof options.plugins !== 'string' || !options.plugins || options.plugins.length > 2048 || /[\u0000-\u001f\u007f]/.test(options.plugins)))
     throw coded('invalid_plugins', TypeError, 'plugins is the address of the directory that holds the plug-in files');
   if (options.approvePlugins !== undefined && typeof options.approvePlugins !== 'boolean') throw coded('invalid_option', TypeError, 'approvePlugins is true or false');
+  if (options.keepUnsaved !== undefined && typeof options.keepUnsaved !== 'boolean') throw coded('invalid_option', TypeError, 'keepUnsaved is true or false');
   let currentStyle = options.style === undefined ? undefined : readerStyle(options.style);
   const host = document.defaultView, iframe = target.tagName === 'IFRAME' ? target : document.createElement('iframe');
   let source;
@@ -418,6 +419,7 @@ function mount(target, options = {}) {
     throw coded('invalid_option', TypeError, 'Agent access needs both load and save');
   const ids = {sessionId, documentId}, answers = new Map(), waiting = new Map(), listeners = new Map();
   let watcher = null, port = null, posted = false, connected = false, ended = false, terminal = false, endError = null, sawLoad = false, seq = 0, activeSave = null, activeClose = null;
+  let unsaved = false;
   let currentTheme = options.theme, lastSaved = null, readOnly = false, connectedWait = deferred(), boot, bootAttempt, bootTimer = 0, loadTimer = 0, timedOut = false, frameFacts = {};
   const initialLoad = record(options.load) ? {...options.load} : options.load;
   let held = null;
@@ -617,7 +619,7 @@ function mount(target, options = {}) {
     if (type === 'document-state' && capabilities.includes('changes')) {
       if (!['loaded', 'dirty', 'saving', 'closing', 'readOnly'].every(key => typeof payload[key] === 'boolean')
         || Object.keys(payload).some(key => !['loaded', 'dirty', 'saving', 'closing', 'readOnly', 'filename', 'docKind'].includes(key))) return;
-      readOnly = payload.readOnly; emit('state', payload); options.onState?.(payload);
+      readOnly = payload.readOnly; unsaved = payload.dirty || payload.saving; emit('state', payload); options.onState?.(payload);
       if (activeSave && !activeSave.acknowledged && activeSave.commandId && message.requestId === activeSave.commandId && payload.loaded && !payload.dirty && !payload.saving && revision(message.baseRevision)) {
         activeSave.resolve({revision: message.baseRevision}); activeSave = null;
         return;
@@ -761,6 +763,7 @@ function mount(target, options = {}) {
   function end(removed, error) {
     if (terminal || ended && removed) return;
     if (connected && (!removed || error)) send('disconnect', undefined, undefined, true).catch(() => {});
+    if (!removed) { host.removeEventListener('beforeunload', askBeforeClose); host.removeEventListener('keydown', saveKey); }
     terminal = !removed; ended = true; connected = false; clearTimeout(bootTimer); clearTimeout(loadTimer); watcher?.disconnect(); watcher = null;
     cancelOpen('open_disconnected'); openAnswers.clear();
     assetAbort.abort(refusal('asset_disconnected')); assetPending = null; assetAnswers.clear();
@@ -844,6 +847,13 @@ function mount(target, options = {}) {
       return () => listeners.get(type)?.delete(fn);
     },
   });
+  const holding = () => unsaved && connected && !ended;
+  function askBeforeClose(event) { if (holding()) { event.preventDefault(); event.returnValue = ''; } }
+  function saveKey(event) {
+    if (event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== 's' || !holding()) return;
+    event.preventDefault(); handle.save().catch(() => {});
+  }
+  if (options.keepUnsaved && options.save) { host.addEventListener('beforeunload', askBeforeClose); host.addEventListener('keydown', saveKey); }
   const live = () => iframe.isConnected && !ended;
   if (!openElsewhere) slotLive.set(pairKey, live);
   prepareBoot();

@@ -76,5 +76,5 @@ The package carries thirteen conformance documents with their runner, and a chec
 - **The document-as-a-web-page carrier.** A Rapier-defined form with two public reference readers and one escaping grammar (`markdown-standard.md`, "The document as a web page"), provable by a 60-line script.
 - **Will markers and anchored comments.** Their metadata travels in HTML comments. Which changes a person has seen stays on their device.
 - **Marks in inline HTML.** Rapier writes underline as `<u>`, a colored highlight as `<mark style="background-color:…">` in the picker's color, and `<sub>`/`<sup>`. Every CommonMark reader that shows HTML keeps them. A plain highlight stays `==x==`. Bear's `==🟢x==`, `++x++` and `^x^` are read, never written. `~x~` is GFM strikethrough (`markdown-profile.md`).
-- **The wrap placements.** Four values, each with a rung-2 rendering in plain CSS.
+- **The wrap placements.** Five values, each with a rung-2 rendering in plain CSS.
 - **Pretext-exact both-sides wrapping and interior wrapping.** Only rung 3 reproduces this. The module supplies it. Exact lines are an implementation quality, not the placement standard.

@@ -269,11 +269,13 @@ export async function writeRasterPdf({pages, textPages, linkPages = [], vectorPa
 		parentTree.push(marked);
 		const held = pages[index], flate = !!held?.rgb;
 		const tiles = held?.tiles || [{...(flate ? held : {jpeg: held}), x: 0, y: 0, width: pixelWidth, height: pixelHeight}];
-		const pictures = tiles.map((tile, at) => '/Im0_' + at + ' ' + stream('/Type /XObject /Subtype /Image /Width ' + tile.width + ' /Height ' + tile.height +
-			' /ColorSpace /DeviceRGB /BitsPerComponent 8' + (tile.alpha ? ' /SMask ' + stream('/Type /XObject /Subtype /Image /Width ' + tile.width + ' /Height ' + tile.height +
-				' /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode', tile.alpha instanceof Uint8Array ? tile.alpha : new Uint8Array(tile.alpha)) + ' 0 R' : '') +
+		const size = ([wide, high]) => '/Type /XObject /Subtype /Image /Width ' + wide + ' /Height ' + high, dense = tile => tile.pixels || [tile.width, tile.height];
+		const pictures = tiles.map((tile, at) => '/Im0_' + at + ' ' + stream(size(tile.plain ? [1, 1] : dense(tile)) +
+			' /ColorSpace /DeviceRGB /BitsPerComponent 8' + (tile.alpha ? ' /SMask ' + stream(size(dense(tile)) +
+				' /ColorSpace /DeviceGray /BitsPerComponent ' + (tile.bits || 8) + ' /Filter /FlateDecode', tile.alpha instanceof Uint8Array ? tile.alpha : new Uint8Array(tile.alpha)) + ' 0 R' : '') +
 			' /Filter /' + (tile.rgb ? 'FlateDecode' : 'DCTDecode'), (tile.rgb || tile.jpeg) instanceof Uint8Array ? (tile.rgb || tile.jpeg) : new Uint8Array(tile.rgb || tile.jpeg)) + ' 0 R'), states = [];
 		pages[index] = null;
+		const opacities = new Map();
 		const emit = (drawing, left, top, clipWidth, clipHeight) => {
 			let out = `q\n.75 0 0 -.75 ${decimal(left)} ${decimal(top)} cm\n0 0 ${clipWidth} ${clipHeight} re W n\n1 0 0 1 ${decimal(drawing.x)} 0 cm\n`;
 			out += [drawing.clip.x, drawing.clip.y, drawing.clip.width, drawing.clip.height].map(decimal).join(' ') + ' re W n\n';
@@ -292,8 +294,9 @@ export async function writeRasterPdf({pages, textPages, linkPages = [], vectorPa
 					if (!pictures.includes(shared.resource)) pictures.push(shared.resource);
 					out += `q\n${[piece.width, 0, 0, -piece.height, piece.x, piece.y + piece.height].map(decimal).join(' ')} cm\n${shared.name} Do\nQ\n`;
 				} else {
-					const state = '/Gs' + states.length;
-					states.push(state + ' ' + add('<< /Type /ExtGState /ca ' + decimal(piece.fillAlpha) + ' /CA ' + decimal(piece.strokeAlpha) + ' >>') + ' 0 R');
+					const held = '/ca ' + decimal(piece.fillAlpha) + ' /CA ' + decimal(piece.strokeAlpha);
+					let state = opacities.get(held);
+					if (!state) { state = '/Gs' + states.length; opacities.set(held, state); states.push(state + ' ' + add('<< /Type /ExtGState ' + held + ' >>') + ' 0 R'); }
 					out += 'q\n' + state + ' gs\n' + piece.commands + 'Q\n';
 				}
 			}
@@ -321,6 +324,7 @@ export async function writeRasterPdf({pages, textPages, linkPages = [], vectorPa
 			}
 			const element = structOf(run.tags || []);
 			if (element) {element.kids.push({page: index, mcid: marked.length}); commands += `/${element.role} << /MCID ${marked.length} >> BDC\n`; marked.push(element);}
+			else if (run.repeats) commands += '/Artifact BMC\n';
 			if (element && /^H[1-6]$/.test(element.role)) {if (!element.at) {element.at = {page: index, y: run.y}; headings.push(element);} element.title = (element.title || '') + run.text + ' ';}
 			commands += 'q\n';
 			const lineBaseline = run.parts?.find(item => item.font && Number.isFinite(item.baseline))?.baseline;
@@ -364,7 +368,7 @@ export async function writeRasterPdf({pages, textPages, linkPages = [], vectorPa
 			}
 				commands += `q\n${text}ET\nEMC\nQ\n`;
 			}
-			commands += 'Q\n' + (element ? 'EMC\n' : '');
+			commands += 'Q\n' + (element || run.repeats ? 'EMC\n' : '');
 		}
 		textPages[index] = null;
 		if (numberFont) commands += `BT\n/F2 9 Tf\n0 Tr\n1 0 0 1 ${decimal(width / 2 - String(index + 1).length * 2.5)} ${decimal(margins.bottom / 2)} Tm\n(${index + 1}) Tj\nET\n`;

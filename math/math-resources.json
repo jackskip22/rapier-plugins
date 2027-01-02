@@ -3,16 +3,16 @@
   "packageBundle": "dist/rapier-math.js",
   "version": "3.1.1",
   "license": "MIT AND LicenseRef-GUST-Font-License",
-  "bytes": 722622,
-  "gzipBytes": 412094,
-  "sha256": "784121601c05868747c7fec5f810593b2877c43436182138a44765f64dce6610",
-  "sha384": "fOZFS2mrkbXkDoFGRNq5McaAqQmHqlpWjmpct5elvxfLhZR5Q0GmstcnRkyCN6Ev",
+  "bytes": 722623,
+  "gzipBytes": 412096,
+  "sha256": "18a490a017eea78c66532d929b0d4dc61201ca2f287c09c20750416ef965c81a",
+  "sha384": "V/UeXdjOdZrv9pLFSvdHLtrPAhEmWsPxhGLznXukmXwos15N+UOYBnazI0iw4mop",
   "sources": [
     {
       "file": "math/font.js",
       "packageFile": "src/math/font.js",
-      "bytes": 446199,
-      "sha256": "590340d98bff0eb77a05485d1f536f07e38e2931043679039b993c64d4a74c87"
+      "bytes": 446200,
+      "sha256": "8192571233651df312a08d14523124a90b882e68b8f7a11d45c012ff95f4751e"
     },
     {
       "file": "math/symbols.js",
@@ -97,14 +97,14 @@
     {
       "file": "math/build-font.py",
       "packageFile": "src/math/build-font.py",
-      "bytes": 31423,
-      "sha256": "c625bb87aea8931457edfe1bae9c0a4d4d387298d3ed1b2987de32ba644e4c2d"
+      "bytes": 31443,
+      "sha256": "3471afc41ce28edc7c30672b7b78f44c914788e53d720f205cc58fc4e4e5915f"
     },
     {
       "file": "math/FONT-SOURCE.md",
       "packageFile": "docs/font-source.md",
-      "bytes": 12596,
-      "sha256": "8eab4d02acc4af36d1c07eed2bd5630374be96f2ae32774280f76cfefca26716"
+      "bytes": 12684,
+      "sha256": "3a2d4efefdfb236fa1802d816d1c38a75bcfe29dea1ee4a241a6102c95c8254f"
     },
     {
       "file": "math/FONT-LICENSE.txt",
@@ -193,8 +193,8 @@
     {
       "file": "packages/add.mjs",
       "packageFile": "dist/add.mjs",
-      "bytes": 11929,
-      "sha256": "4229d8f7841586aa2039103d375c626978399150b03b7cc84abfa1ca7e6c260b"
+      "bytes": 12459,
+      "sha256": "ab5580c0c637c57aa0d38a42b769da27af6fbcc52033019080a5ed60235f7bfa"
     },
     {
       "file": "math/skills/rapier-math/SKILL.md",

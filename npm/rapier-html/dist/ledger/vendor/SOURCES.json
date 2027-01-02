@@ -1,12 +1,12 @@
 {
   "format": "rapier-markdown-readable/1",
-  "description": "The pinned markdown-it 15.0.3 compiled unminified from its published sources, as the page's copy is, with its runtime dependencies and plugins as published, for the installed helpers. Written by tools/markdown-readable-vendor.mjs; licenses in agent/vendor/NOTICE.txt and agent/vendor/markdown-licenses/.",
+  "description": "The pinned markdown-it 15.3.0 compiled unminified from its published sources, as the page's copy is, with its runtime dependencies and plugins as published, for the installed helpers. Written by tools/markdown-readable-vendor.mjs; licenses in agent/vendor/NOTICE.txt and agent/vendor/markdown-licenses/.",
   "packages": [
     {
       "name": "markdown-it",
-      "version": "15.0.3",
-      "tarball": "https://registry.npmjs.org/markdown-it/-/markdown-it-15.0.3.tgz",
-      "integrity": "sha512-+Az7Ojz3iRGu8KYMvJ6xVhvrxP3eE+vEtJX75Ow88XBpcQNV/0lGX5ZynIIBftREo4DC2jsveAMDaeltmm8QvQ=="
+      "version": "15.3.0",
+      "tarball": "https://registry.npmjs.org/markdown-it/-/markdown-it-15.3.0.tgz",
+      "integrity": "sha512-phuQb7yf3trNLSuYOVjh21ELavvwouTD9jFqxvgY4VzYdWbcv0v2icOe4ewmcmTvl4phVxDFJorfIZBa7mMjlQ=="
     },
     {
       "name": "entities",
@@ -16,9 +16,9 @@
     },
     {
       "name": "linkify-it",
-      "version": "6.1.0",
-      "tarball": "https://registry.npmjs.org/linkify-it/-/linkify-it-6.1.0.tgz",
-      "integrity": "sha512-wJ/TwpSDTLepCrQoYWYIExIKg5Zchex2Nn5yk2mFnB+6PtdkHtyLx742md9csRjjOnGkKIS/RrbY7l8D6gT9Vw=="
+      "version": "6.1.2",
+      "tarball": "https://registry.npmjs.org/linkify-it/-/linkify-it-6.1.2.tgz",
+      "integrity": "sha512-cSnsAHdN6l53Dnq8OWZhivjOtShE/c39QDt891RYmA8KLN9Wt8szHE63V8Z7b2tTADnFnp5/i/Y07DHRzEUnTQ=="
     },
     {
       "name": "mdurl",
@@ -46,9 +46,9 @@
     },
     {
       "name": "markdown-it-footnote",
-      "version": "4.0.0",
-      "tarball": "https://registry.npmjs.org/markdown-it-footnote/-/markdown-it-footnote-4.0.0.tgz",
-      "integrity": "sha512-WYJ7urf+khJYl3DqofQpYfEYkZKbmXmwxQV8c8mO/hGIhgZ1wOe7R4HLFNwqx7TjILbnC98fuyeSsin19JdFcQ=="
+      "version": "4.2.0",
+      "tarball": "https://registry.npmjs.org/markdown-it-footnote/-/markdown-it-footnote-4.2.0.tgz",
+      "integrity": "sha512-2Tc0V5GZH8zee/jbSBDYVhGpaLzpU2YEjA6+FnRRV4uSmTphiJxRB7WyTPPqIpSqCVVA52/3XsBx2S7ZdPfEqQ=="
     },
     {
       "name": "markdown-it-mark",
@@ -64,15 +64,15 @@
     },
     {
       "name": "markdown-it-emoji",
-      "version": "3.1.0",
-      "tarball": "https://registry.npmjs.org/markdown-it-emoji/-/markdown-it-emoji-3.1.0.tgz",
-      "integrity": "sha512-NhmMEH2ywduD4Nty1E8uB5NqfLhAT1VR0dyvoJyStKOqCzbZmVdn/+8wj7zpDsb/fLBikpCPsWwxqKlvMmbz4g=="
+      "version": "3.1.1",
+      "tarball": "https://registry.npmjs.org/markdown-it-emoji/-/markdown-it-emoji-3.1.1.tgz",
+      "integrity": "sha512-fPg588JGBFSjpJ/Zxj3byswYymUkV/HiSei/p7jK0z1aVVz4tSEjAo3FV3XtGAHEb7v10cQr4drOjp0by8mzzQ=="
     },
     {
       "name": "markdown-it-abbr",
-      "version": "2.0.0",
-      "tarball": "https://registry.npmjs.org/markdown-it-abbr/-/markdown-it-abbr-2.0.0.tgz",
-      "integrity": "sha512-of7C8pXSjXjDojW4neNP+jD7inUYH/DO0Ca+K/4FUEccg0oHAEX/nfscw0jfz66PJbYWOAT9U8mjO21X5p6aAw=="
+      "version": "2.0.2",
+      "tarball": "https://registry.npmjs.org/markdown-it-abbr/-/markdown-it-abbr-2.0.2.tgz",
+      "integrity": "sha512-Bc3bzS6oUNJdA6fiNyX4m5hZFUOaC50UWZSbNbsbUJFu6Re56WLjgWm9JmskfGqMVb8IOLKihN5psAQfY/7gNA=="
     },
     {
       "name": "markdown-it-ins",
@@ -82,9 +82,9 @@
     },
     {
       "name": "markdown-it-deflist",
-      "version": "4.0.0",
-      "tarball": "https://registry.npmjs.org/markdown-it-deflist/-/markdown-it-deflist-4.0.0.tgz",
-      "integrity": "sha512-06186ZWDwNLg638THD70MxBeFrDMF0+nL7IWU/qwCGHGOcUIm4MTYXbfjpv0ooWnVjkSnAjW8msKaOQmNRfY6Q=="
+      "version": "4.0.1",
+      "tarball": "https://registry.npmjs.org/markdown-it-deflist/-/markdown-it-deflist-4.0.1.tgz",
+      "integrity": "sha512-Dn+ckqPdv8lIw54pBJwQ2HS2SlSTzBfVEc3mFXwwvfS+zpO0Arz7sqjNefQFWNfD+QHtKNmxVNgGtgew75excg=="
     }
   ],
   "build": {
@@ -187,7 +187,7 @@
     {
       "path": "entities.mjs",
       "bytes": 50594,
-      "sha256": "7914d95849325717065db7db37b8fcd6f8ffaaa3aa481f1bde687209f844da38"
+      "sha256": "f880abf6e262be857017e88d7a010472c7158b249b686549950587d9282f184c"
     },
     {
       "path": "entities/decode-codepoint.mjs",
@@ -196,18 +196,18 @@
     },
     {
       "path": "linkify-it.mjs",
-      "bytes": 16516,
-      "sha256": "9e2b21808450980d055f1cc159293c32eb0eecc205fe19b67ded4d7fee08aca6"
+      "bytes": 18921,
+      "sha256": "70822e58ff00a6d66ee9084d5d42af048878b301e44a6ba337ff2eb7e96dfd7e"
     },
     {
       "path": "markdown-it.mjs",
-      "bytes": 111298,
-      "sha256": "73c4a1041d82dddb670375e9889bc91492c0c1c150c2c8f33267cfb3790c5d05"
+      "bytes": 117165,
+      "sha256": "78299fa82e5fecd759725a38de66958d5aec9a26d3a9f25bad733597dd7d5291"
     },
     {
       "path": "markdown-plugins.mjs",
-      "bytes": 45734,
-      "sha256": "0a935c55fb20f684271d32f37819d0811ca0772c2e9cd4b1822aab2507525555"
+      "bytes": 48247,
+      "sha256": "6f333fa9e54e5e028b5bc288c870b129ee6206d23f270236fb2e049b7b087c50"
     },
     {
       "path": "markdown-runtime.mjs",

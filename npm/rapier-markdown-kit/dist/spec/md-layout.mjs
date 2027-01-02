@@ -183,7 +183,7 @@ export function objectHeight(width, naturalHeight, attrs, line) {
 }
 
 export function wrapTextBlock(element) {
-  return element && /^(P|H[1-6]|UL|OL|BLOCKQUOTE|DETAILS|DL)$/.test(element.tagName) &&
+  return element && !element.hasAttribute('data-md-box') && /^(P|H[1-6]|UL|OL|BLOCKQUOTE|DETAILS|DL)$/.test(element.tagName) &&
     element.textContent.trim() && !element.querySelector('img,table,pre,figure,math,.math-rendered:not(:has([data-rapier-math="inline"]))') ? element : null;
 }
 

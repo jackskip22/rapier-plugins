@@ -506,18 +506,31 @@ function canonicalDrawingObject(recipe, resources) {
 const shapeTexts = new WeakMap(), RASTER_KEYS = new Set(['raster', 'beforeRaster', 'afterRaster', 'baseRaster']);
 const lastingData = (value, depth = 0) => value === null || typeof value !== 'object' || depth < 60 && Object.isFrozen(value) && !ArrayBuffer.isView(value) &&
   !(value instanceof ArrayBuffer) && Reflect.ownKeys(value).every(key => Object.hasOwn(Object.getOwnPropertyDescriptor(value, key), 'value') && !RASTER_KEYS.has(key) && lastingData(value[key], depth + 1));
-function shapeText(shape, resources) {
+function shapeText(shape, resources, depth = 2) {
   const held = shape && typeof shape === 'object' ? shapeTexts.get(shape) : undefined;
   if (held !== undefined) return held;
-  const cleaned = cleanLedgerScalar(shape, resources), text = canonicalJSON(cleaned === undefined ? null : cleaned, 2);
+  const cleaned = cleanLedgerScalar(shape, resources), text = canonicalJSON(cleaned === undefined ? null : cleaned, depth);
   if (shape && typeof shape === 'object' && lastingData(shape)) shapeTexts.set(shape, text);
   return text;
 }
+const plainArray = value => Array.isArray(value) && Object.isFrozen(value) && Object.getPrototypeOf(value) === Array.prototype && Reflect.ownKeys(value).length === value.length + 1;
+const plainNumber = value => typeof value === 'number' && Number.isFinite(value) && !Object.is(value, -0);
+const everyOwn = (list, test) => { for (let i = 0; i < list.length; i++) if (!test(Object.getOwnPropertyDescriptor(list, i)?.value)) return false; return true; };
+function pointsText(points, resources) {
+  const held = shapeTexts.get(points);
+  if (held !== undefined) return held;
+  if (!plainArray(points) || !everyOwn(points, row => plainArray(row) && everyOwn(row, plainNumber))) return shapeText(points, resources, 3);
+  const text = JSON.stringify(points);
+  shapeTexts.set(points, text);
+  return text;
+}
+const strokeText = (stroke, resources) => stroke && Object.keys(stroke).length === 1 && Array.isArray(stroke.pts) ?
+  '{"pts":' + pointsText(stroke.pts, resources) + '}' : shapeText(stroke, resources);
 function canonicalDrawingText(recipe, resources) {
-  const shapes = Array.isArray(recipe?.shapes) ? recipe.shapes : [], strokes = cleanLedgerScalar(Array.isArray(recipe?.strokes) ? recipe.strokes : [], resources) || [];
-  const texts = []; for (let i = 0; i < shapes.length; i++) texts.push(shapeText(shapes[i], resources));
+  const listed = (list, textOf) => { const texts = []; if (Array.isArray(list)) for (let i = 0; i < list.length; i++) texts.push(textOf(list[i], resources)); return '[' + texts.join(',') + ']'; };
+  const lists = {strokes: listed(recipe?.strokes, strokeText), shapes: listed(recipe?.shapes, shapeText)};
   const rest = canonicalDrawingObject({...recipe, strokes: [], shapes: []}, resources), out = [];
-  for (const key of Object.keys(rest).sort()) out.push(JSON.stringify(key) + ':' + (key === 'shapes' ? '[' + texts.join(',') + ']' : canonicalJSON(key === 'strokes' ? strokes : rest[key], 1)));
+  for (const key of Object.keys(rest).sort()) out.push(JSON.stringify(key) + ':' + (Object.hasOwn(lists, key) ? lists[key] : canonicalJSON(rest[key], 1)));
   return '{' + out.join(',') + '}';
 }
 function sameData(a, b) {
@@ -527,7 +540,7 @@ function sameData(a, b) {
   return keys.length === Object.keys(b).length && keys.every(key => Object.hasOwn(b, key) && sameData(a[key], b[key]));
 }
 
-function fastStringSplice(before, after) {
+function fastStringSplice(before, after, lists = LISTS_BEGIN) {
   if (before === after) return [];
   let start = 0;
   const minLen = Math.min(before.length, after.length);
@@ -542,8 +555,14 @@ function fastStringSplice(before, after) {
     endBefore++;
     endAfter++;
   }
-  return [{pos: start, removed: before.slice(start, endBefore), inserted: after.slice(start, endAfter)}];
+  const removed = before.slice(start, endBefore), inserted = after.slice(start, endAfter);
+  const cut = lists.find(list => removed.includes(list) && inserted.includes(list)), rest = lists.slice(lists.indexOf(cut) + 1);
+  if (!cut) return [{pos: start, removed, inserted}];
+  const cutRemoved = removed.lastIndexOf(cut), cutInserted = inserted.lastIndexOf(cut), grown = cutInserted - cutRemoved;
+  return [...fastStringSplice(removed.slice(0, cutRemoved), inserted.slice(0, cutInserted), rest).map(row => ({...row, pos: start + row.pos})),
+    ...fastStringSplice(removed.slice(cutRemoved), inserted.slice(cutInserted), rest).map(row => ({...row, pos: start + cutRemoved + grown + row.pos}))];
 }
+const LISTS_BEGIN = ['"strokes":[', '"shapes":['];
 
 export function drawingPayloadFromDelta(entry, options = {}) {
   const resources = options.resources || makeResources();
@@ -985,9 +1004,11 @@ function rebuildLedgerFromBranch(state, rt, branchEntries, cursorIndex, afterRec
     if (!entry.act) entry.act = {id, actor: {kind: 'human', id: 'local'}, createdAt: stateNow(state), operation: 'drawing.change'};
     const cp = rt.checkpointsById.get(id);
     const afterT = i + 1 === activeCount && activeCount === branchEntries.length ? currentText : (cp?.afterText ?? currentText);
-    const splices = fastStringSplice(text, afterT);
+    const same = cp?.splices && cp.beforeText === text && cp.afterText === afterT;
+    const splices = same ? cp.splices : fastStringSplice(text, afterT);
     const beforeHash = root;
-    for (const sp of splices) root = rootAfter(root, sp);
+    if (same && cp.beforeHash === root && typeof cp.afterHash === 'string') root = cp.afterHash;
+    else for (const sp of splices) root = rootAfter(root, sp);
     rev += 1;
     const drawing = drawingPayloadFromDelta(entry, {resources});
     const tx = {
@@ -1443,7 +1464,7 @@ export function drawingReplaceHead(state, entry, afterRecipe) {
   if (id && rt.checkpointsById.has(id)) {
     const cp = rt.checkpointsById.get(id);
     const afterText = canonicalDrawingText(afterRecipe, rt.resources);
-    rt.checkpointsById.set(id, {...cp, afterText, splices: fastStringSplice(cp.beforeText, afterText)});
+    rt.checkpointsById.set(id, {...cp, afterText, afterHash: undefined, splices: fastStringSplice(cp.beforeText, afterText)});
   }
   const updated = active.slice(0, -1).concat(entry);
   rebuildLedgerFromBranch(state, rt, updated, updated.length, afterRecipe, state.ledger.complete);
@@ -1468,7 +1489,6 @@ export function drawingCoalesceFrom(state, topEntry, entry, afterRecipe) {
       beforeText: firstCp.beforeText,
       afterText,
       beforeHash: firstCp.beforeHash,
-      afterHash: firstCp.afterHash,
       splices: fastStringSplice(firstCp.beforeText, afterText),
     });
   }
@@ -1510,6 +1530,7 @@ export function drawingAmendEntry(state, entry, shapes, afterRecipe, copyShapeFn
           }
         }
         cp.afterText = canonicalJSON(afterObj);
+        cp.afterHash = undefined;
         cp.splices = fastStringSplice(cp.beforeText, cp.afterText);
       }
     }

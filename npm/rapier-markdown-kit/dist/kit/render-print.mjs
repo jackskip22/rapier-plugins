@@ -4,6 +4,7 @@ import {pdfFontSources, waitForFonts} from './export-fonts.mjs';
 import {printTypography} from './artifact-modules.mjs';
 import {documentLanguage, pageSizeOf, paperForLanguage} from '../spec/document-settings.mjs';
 import {applyPrintCapitals} from './print-capitals.mjs';
+import {keepWords, shareTables} from './print-tables.mjs';
 import {stripOneTerminator as _rapierWillStripOneTerminator} from '../agent/will.mjs';
 import {quotedWillSpan} from '../spec/md-marks.mjs';
 import {sourceForOthers} from '../spec/source-for-others.mjs';
@@ -101,6 +102,39 @@ function _rapierPrintWillPageCss() {
 }
 
 const CAPTURE_EDGE = 4096, CAPTURE_PIXELS = 4 * 1024 * 1024, FILM_PAGES = 8;
+const INK_SCALE = 3;
+
+function inkPicture({rgb, alpha, width, height}) {
+	const pixels = [width, height], colors = [], full = new Map();
+	let top = 0, clear = false, flat = 0, last = null, plain = true;
+	for (let p = 0, at = 0; p < alpha.length; p++, at += 3) {
+		if (alpha[p] > alpha[top]) top = p;
+		if (alpha[p] === 255 && full.size < 256) { const key = rgb[at] << 16 | rgb[at + 1] << 8 | rgb[at + 2]; full.set(key, (full.get(key) || 0) + 1); }
+	}
+	if (!alpha[top]) return null;
+	if (full.size < 256) for (const [key] of [...full].sort((a, b) => b[1] - a[1]).slice(0, 8)) colors.push([key >> 16, key >> 8 & 255, key & 255]);
+	if (!colors.length) colors.push([...rgb.subarray(top * 3, top * 3 + 3)]);
+	const [color] = colors;
+	for (let p = 0, at = 0; p < alpha.length; p++, at += 3) {
+		const a = alpha[p];
+		if (a !== 255) clear = true;
+		if (!a) {
+			if (p) { rgb[at] = rgb[at - 3]; rgb[at + 1] = rgb[at - 2]; rgb[at + 2] = rgb[at - 1]; }
+			continue;
+		}
+		if (a !== 255 && a === alpha[p - 1] && a === alpha[p - width] && Math.abs(a - Math.round(a / 17) * 17) > 2) flat++;
+		const slack = 2 + 383 / a, is = one => one && Math.abs(rgb[at] - one[0]) <= slack && Math.abs(rgb[at + 1] - one[1]) <= slack && Math.abs(rgb[at + 2] - one[2]) <= slack;
+		last = is(color) ? color : is(last) ? last : colors.find(is) || null;
+		if (last !== color) plain = false;
+		if (last) { rgb[at] = last[0]; rgb[at + 1] = last[1]; rgb[at + 2] = last[2]; }
+	}
+	if (!clear) return {rgb, alpha: null, pixels};
+	if (plain) rgb = new Uint8Array(color);
+	if (flat > alpha.length / 200 || full.size > 8) return {rgb, alpha, pixels, plain};
+	const row = Math.ceil(width / 2), packed = new Uint8Array(row * height);
+	for (let y = 0, p = 0; y < height; y++) for (let x = 0; x < width; x++, p++) packed[y * row + (x >> 1)] |= Math.round(alpha[p] / 17) << (x & 1 ? 0 : 4);
+	return {rgb, alpha: packed, pixels, plain, bits: 4};
+}
 
 function wrapMasks(main) {
 	const doc = main.ownerDocument;
@@ -159,12 +193,12 @@ function sliceTallDrawings(main, pageHeight) {
 }
 
 async function _rapierPrintInkPages(root, main, width, count, pause) {
-	const origin = main.getBoundingClientRect(), pages = new Uint8Array(count);
+	const origin = main.getBoundingClientRect(), pages = new Uint8Array(count), bands = [];
 	let blocks = new Map();
 	const view = root.ownerDocument.defaultView, clear = color => /^(?:transparent|rgba\(.*, 0\))$/.test(color);
 	const drawn = /^(?:img|picture|video|audio|canvas|iframe|object|embed|input|button|select|textarea|progress|meter|hr|fieldset|legend|summary)$/;
 	const boxed = style => !clear(style.backgroundColor) || style.backgroundImage !== 'none' || style.boxShadow !== 'none' || style.outlineStyle !== 'none' ||
-		['Top', 'Right', 'Bottom', 'Left'].some(side => style['border' + side + 'Style'] !== 'none' && Number.parseFloat(style['border' + side + 'Width']) > 0);
+		['Top', 'Right', 'Bottom', 'Left'].some(side => style['border' + side + 'Style'] !== 'none' && Number.parseFloat(style['border' + side + 'Width']) > 0 && !clear(style['border' + side + 'Color']));
 	const inked = (element, style) => {
 		if (element.namespaceURI !== 'http://www.w3.org/1999/xhtml' || drawn.test(element.localName)) return true;
 		if (boxed(style) || style.textDecorationLine !== 'none' || style.filter !== 'none' || style.maskImage !== 'none' || style.columnRuleStyle !== 'none') return true;
@@ -183,7 +217,7 @@ async function _rapierPrintInkPages(root, main, width, count, pause) {
 		if (pause && needFrameYield(2.5)) await pause();
 		const style = view.getComputedStyle(element);
 		if (style.visibility !== 'visible' || style.display === 'none' || !inked(element, style)) continue;
-		if (style.display === 'contents') return {pages: pages.fill(1), blocks: null};
+		if (style.display === 'contents') return {pages: pages.fill(1), blocks: null, bands: []};
 		let block = element;
 		while (block && block.parentElement !== main) block = block.parentElement;
 		if (!block || ['::before', '::after'].some(name => /\bcounters?\((?!list-item\))/.test(view.getComputedStyle(element, name).content))) blocks = null;
@@ -192,12 +226,17 @@ async function _rapierPrintInkPages(root, main, width, count, pause) {
 		const reach = (far ? width : 8) + Math.max(0, element.scrollWidth - element.clientWidth);
 		for (const box of element.getClientRects()) {
 			const first = Math.max(0, Math.floor((box.left - origin.left - reach) / width)), last = Math.min(count - 1, Math.floor((box.right - origin.left + reach) / width));
-			for (let page = first; page <= last; page++) pages[page] = 1;
+			const over = far || element.scrollHeight > element.clientHeight && element.clientHeight ? Infinity : 8 + 2 * (Number.parseFloat(style.fontSize) || 16);
+			for (let page = first; page <= last; page++) {
+				pages[page] = 1;
+				const band = bands[page] ||= [Infinity, -Infinity];
+				band[0] = Math.min(band[0], box.top - origin.top - over); band[1] = Math.max(band[1], box.bottom - origin.top + over);
+			}
 			const span = blocks?.get(block);
 			if (span) { span[0] = Math.min(span[0], first); span[1] = Math.max(span[1], last); } else blocks?.set(block, [first, last]);
 		}
 	}
-	return {pages, blocks};
+	return {pages, blocks, bands};
 }
 
 async function _rapierWritePrintPdf({root, css, fontCss = '', canonical, docKind = 'markdown', bom = false, filename, title, settings, templatePage = null}, {capture, signal, current, maxBytes = 8 * 1024 * 1024, film, ink, work = null} = {}) {
@@ -331,7 +370,8 @@ async function _rapierWritePrintPdf({root, css, fontCss = '', canonical, docKind
 				globalThis.RapierExportFonts.preparePdfFont(bytes, text, style, face, {subset: globalThis.RapierFontSubsetPlugin?.subset, work})),
 			systemFonts: globalThis.RapierExportFonts?.systemPdfFonts,
 			maskFont: globalThis.RapierExportFonts?.maskPdfFont,
-			faces: [...customFonts, ...(globalThis.RapierDocxFonts?.DOCX_FONTS || []).filter(face => !customFamilies.has(face.family.toLowerCase())),
+			faces: [...customFonts, ...(globalThis.RapierDocxFonts?.DOCX_FONTS || []).filter(face => !customFamilies.has(face.family.toLowerCase()))
+				.map(face => face.weight === 400 ? face : Object.defineProperties({}, {...Object.getOwnPropertyDescriptors(face), weight: {value: face.weight + ' 1000', enumerable: true}})),
 				...pdfFontSources(css).filter(face => !customFamilies.has(face.family.toLowerCase()))]};
 		const collectPdfGlyphs = runtime.collectPdfGlyphs || globalThis.RapierExportFonts.collectPdfGlyphs;
 		let imageBytes = 0;
@@ -354,12 +394,14 @@ async function _rapierWritePrintPdf({root, css, fontCss = '', canonical, docKind
 			}
 			return out;
 		};
-		const packPair = async (targetPages, rgb, alpha = null) => {
-			const packed = await deflateBatch(alpha ? [rgb, alpha] : [rgb]);
-			targetPages.push({rgb: packed[0], ...(alpha && {alpha: packed[1]})});
-		};
 		const prepareDomConstraints = async () => {
 			let n = 0;
+			const gauge = into.createElement('div'); gauge.style.cssText = 'position:absolute;visibility:hidden;padding:0;border:0;font:16px/20.9999px serif'; gauge.textContent = 'x';
+			surface.append(gauge); const floors = gauge.getBoundingClientRect().height < 20.5; gauge.remove();
+			if (floors) {
+				const lines = [main, ...main.querySelectorAll('*')].map(node => [node, into.defaultView.getComputedStyle(node).lineHeight]), set = new Set();
+				for (const [node, line] of lines) if (/px$/.test(line) && (/^\d+px$/.test(line) || set.has(node.parentElement))) { set.add(node); node.style.setProperty('line-height', line, 'important'); }
+			}
 			for (const node of [main, ...main.querySelectorAll('*')]) {
 				if (work && (++n & 7) === 0 && needFrameYield(2.5)) await pause(work);
 				const style = into.defaultView.getComputedStyle(node);
@@ -385,12 +427,11 @@ async function _rapierWritePrintPdf({root, css, fontCss = '', canonical, docKind
 				if (wrap.parentElement !== main) break;
 			}
 		};
-		const captureStripPages = async (winCount, underlay, targetPages) => {
+		const captureStripPages = async (winCount, targetPages) => {
 			strip.style.width = winCount * bodyWidth + 'px';
 			strip.style.transform = 'none';
 			const along = done => .82 + .03 * done / winCount;
-			if (underlay) surface.style.setProperty('background', 'transparent');
-			else surface.style.setProperty('background', '#fff');
+			surface.style.setProperty('background', 'transparent');
 			const ink = tiled ? null : await _rapierPrintInkPages(root, main, bodyWidth, winCount, work && (() => pause(work))), inked = ink?.pages;
 			if (inked && !inked.includes(1)) { for (let page = 0; page < winCount; page++) targetPages.push({tiles: []}); return; }
 			const places = list => { const origin = main.getBoundingClientRect(); return list.map(block => { const boxes = block.getClientRects();
@@ -407,6 +448,11 @@ async function _rapierWritePrintPdf({root, css, fontCss = '', canonical, docKind
 					const kept = blocks.slice(start, held.at(-1) + 1), top = at[start][0].y, space = into.createElement('div');
 					from = pageOf(at[start][0]);
 					space.style.cssText = `display:block!important;margin:0;padding:0;border:0;height:${top}px`;
+					kept[0].style.setProperty('break-before', 'auto', 'important');
+					for (let n = start + 1, last = at[start][1]; n < start + kept.length; n++) if (at[n]) {
+						if (at[n][0].y < 1 && pageOf(at[n][0]) > pageOf(last)) { blocks[n].style.setProperty('break-before', 'column', 'important'); blocks[n].style.setProperty('margin-top', '0', 'important'); }
+						last = at[n][1];
+					}
 					main.replaceChildren(space, ...kept);
 					space.style.marginBottom = top - places([kept[0]])[0][0].y + 'px';
 					if (places(kept).some((now, n) => now?.some((place, end) => { const was = at[start + n][end];
@@ -422,60 +468,71 @@ async function _rapierWritePrintPdf({root, css, fontCss = '', canonical, docKind
 				pendingFilm = null;
 			};
 			try {
-				if (tiled) await openFilm(0);
-				let share = Math.max(1, Math.min(Math.floor(CAPTURE_EDGE / bodyWidth), Math.floor(CAPTURE_PIXELS / (bodyWidth * bodyHeight))));
-				const tileWidth = Math.min(bodyWidth, CAPTURE_EDGE), tileHeight = Math.min(bodyHeight, CAPTURE_EDGE, Math.floor(CAPTURE_PIXELS / tileWidth));
-				for (let index = 0; tiled && index < winCount; index++) {
-					const tiles = [];
-					for (let y = 0; y < bodyHeight; y += tileHeight) for (let x = 0; x < bodyWidth; x += tileWidth) {
+				const origin = main.getBoundingClientRect(), photos = [];
+				for (const photo of main.querySelectorAll('img,canvas')) for (const box of photo.getClientRects()) {
+					if (!(box.width > 0 && box.height > 0) || into.defaultView.getComputedStyle(photo).visibility !== 'visible') continue;
+					const left = Math.floor(box.left - origin.left + .01), right = Math.ceil(box.right - origin.left - .01);
+					for (let page = Math.floor(left / bodyWidth); page * bodyWidth < right; page++) (photos[page] ||= []).push([Math.max(0, left - page * bodyWidth),
+						Math.max(0, Math.floor(box.top - origin.top + .01)), Math.min(bodyWidth, right - page * bodyWidth), Math.min(bodyHeight, Math.ceil(box.bottom - origin.top - .01))]);
+				}
+				const shoot = async (index, place, how) => {
+					const {scale} = how, shot = await step(localFilm.raster({...place, x: (index - from) * bodyWidth + place.x}, {transparent: true, ...how}));
+					if (!(shot?.rgb instanceof Uint8Array) || ![scale, 1].some(own => shot.width === place.width * own && shot.height === place.height * own)) refuse('pdf_render_unavailable');
+					if (!(shot.alpha instanceof Uint8Array)) { shot.alpha = new Uint8Array(shot.width * shot.height); for (let p = 0; p < shot.alpha.length; p++) if (shot.rgb[p * 3] + shot.rgb[p * 3 + 1] + shot.rgb[p * 3 + 2] < 765) shot.alpha[p] = 255; }
+					return shot;
+				};
+				let packing = null;
+				const keep = async (tiles, shot, place, photo = false) => {
+					const picture = photo ? shot.alpha.some(a => a) ? {rgb: shot.rgb, alpha: shot.alpha.every(a => a === 255) ? null : shot.alpha, pixels: [shot.width, shot.height]} : null : inkPicture(shot); if (!picture) return;
+					await packing;
+					const tile = {...(picture.plain && {plain: true}), bits: picture.bits || 8, pixels: picture.pixels, ...place};
+					tiles.push(tile);
+					packing = deflateBatch(picture.alpha ? [picture.rgb, picture.alpha] : [picture.rgb]).then(([rgb, alpha]) => { tile.rgb = rgb; if (alpha) tile.alpha = alpha; });
+					packing.catch(() => {});
+				};
+				const areas = function* ({x, y, width, height}, scale) {
+					const edge = Math.floor(CAPTURE_EDGE / scale), wide = Math.min(width, edge), high = Math.min(height, edge, Math.floor(CAPTURE_PIXELS / scale / scale / wide));
+					for (let down = 0; down < height; down += high) for (let over = 0; over < width; over += wide) yield {x: x + over, y: y + down, width: Math.min(wide, width - over), height: Math.min(high, height - down)};
+				};
+				const apart = held => { const out = []; for (let one of held) { for (let n; (n = out.findIndex(other => other[0] < one[2] && other[2] > one[0] && other[1] < one[3] && other[3] > one[1])) >= 0;) {
+					const [other] = out.splice(n, 1); one = [Math.min(one[0], other[0]), Math.min(one[1], other[1]), Math.max(one[2], other[2]), Math.max(one[3], other[3])]; } out.push(one); } return out; };
+				for (let index = 0; index < winCount; index++) {
+					check();
+					if (work && needFrameYield(2.5)) await pause(work, along(index));
+					if (inked && !inked[index]) { targetPages.push({tiles: []}); continue; }
+					if (!localFilm || index >= until) await openFilm(index);
+					const share = imageBytes / (maxBytes * .75 * (index + 1) / winCount), dense = tiled || share > 1.15 ? 1 : share > 1 ? 2 : INK_SCALE;
+					const tiles = [], held = apart((photos[index] || []).filter(([left, top, right, bottom]) => right > left && bottom > top)), band = ink?.bands[index] || [0, bodyHeight];
+					const cut = (shot, place, scale, [left, top, right, bottom], take) => {
+						const x0 = Math.max(left, place.x), y0 = Math.max(top, place.y), x1 = Math.min(right, place.x + place.width), y1 = Math.min(bottom, place.y + place.height);
+						if (x1 <= x0 || y1 <= y0) return null;
+						const width = (x1 - x0) * scale, height = (y1 - y0) * scale, rgb = take && new Uint8Array(width * height * 3), alpha = take && new Uint8Array(width * height);
+						for (let y = 0; y < height; y++) {
+							const at = ((y0 - place.y) * scale + y) * shot.width + (x0 - place.x) * scale;
+							if (take) { rgb.set(shot.rgb.subarray(at * 3, (at + width) * 3), y * width * 3); alpha.set(shot.alpha.subarray(at, at + width), y * width); } else shot.alpha.fill(0, at, at + width);
+						}
+						return take && {shot: {rgb, alpha, width, height}, place: {x: x0, y: y0, width: x1 - x0, height: y1 - y0}};
+					};
+					if (held.length) {
+						const [left, top, right, bottom] = held.reduce((all, one) => [Math.min(all[0], one[0]), Math.min(all[1], one[1]), Math.max(all[2], one[2]), Math.max(all[3], one[3])]);
+						for (const place of areas({x: left, y: top, width: right - left, height: bottom - top}, 1)) {
+							check();
+							if (work && needFrameYield(2.5)) await pause(work, along(index));
+							const shot = await shoot(index, place, {scale: 1});
+							for (const box of held) { const piece = cut(shot, place, 1, box, true); if (piece) await keep(tiles, piece.shot, piece.place, true); }
+						}
+					}
+					const top = Math.max(0, Math.floor(band[0])), bottom = Math.min(bodyHeight, Math.ceil(band[1]));
+					for (const place of areas({x: 0, y: top, width: bodyWidth, height: bottom - top}, dense)) {
 						check();
 						if (work && needFrameYield(2.5)) await pause(work, along(index));
-						const w = Math.min(tileWidth, bodyWidth - x), h = Math.min(tileHeight, bodyHeight - y);
-						const shot = await step(localFilm.raster({x: index * bodyWidth + x, y, width: w, height: h}, {transparent: underlay}));
-						if (shot?.width !== w || shot?.height !== h || !(shot.rgb instanceof Uint8Array) || underlay && !(shot.alpha instanceof Uint8Array)) refuse('pdf_render_unavailable');
-						await packPair(targetPages, shot.rgb, shot.alpha);
-						shot.rgb = shot.alpha = null;
-						tiles.push({...targetPages.pop(), x, y, width: w, height: h});
+						const shot = await shoot(index, place, {scale: dense, photos: false});
+						for (const box of held) cut(shot, place, shot.width / place.width, box, false);
+						await keep(tiles, shot, place);
 					}
 					targetPages.push({tiles});
 				}
-				for (let first = 0; !tiled && first < winCount;) {
-					check();
-					if (work && needFrameYield(2.5)) await pause(work, along(first));
-					if (!inked[first]) { targetPages.push({tiles: []}); first++; continue; }
-					if (first >= until) await openFilm(first);
-					let span = Math.min(share, until - first);
-					while (!inked[first + span - 1]) span--;
-					try {
-						const shot = await step(localFilm.raster({x: (first - from) * bodyWidth, y: 0, width: span * bodyWidth, height: bodyHeight}, {transparent: underlay}));
-						if (shot?.width !== span * bodyWidth || shot?.height !== bodyHeight || !(shot.rgb instanceof Uint8Array) || underlay && !(shot.alpha instanceof Uint8Array)) refuse('pdf_render_unavailable');
-						if (span === 1) await packPair(targetPages, shot.rgb, shot.alpha);
-						else {
-							const row = bodyWidth * 3, batchBuffers = [], hasAlpha = !!shot.alpha;
-							for (let offset = 0; offset < span; offset++) {
-								if (work && needFrameYield(2.5)) await pause(work);
-								const rgb = new Uint8Array(bodyWidth * bodyHeight * 3), alpha = hasAlpha ? new Uint8Array(bodyWidth * bodyHeight) : null;
-								for (let y = 0; y < bodyHeight; y++) {
-									const from = (y * shot.width + offset * bodyWidth) * 3;
-									rgb.set(shot.rgb.subarray(from, from + row), y * row);
-									if (alpha) alpha.set(shot.alpha.subarray(y * shot.width + offset * bodyWidth, y * shot.width + (offset + 1) * bodyWidth), y * bodyWidth);
-								}
-								batchBuffers.push(rgb);
-								if (alpha) batchBuffers.push(alpha);
-							}
-							const deflated = await deflateBatch(batchBuffers);
-							for (let offset = 0, bi = 0; offset < span; offset++) {
-								const rgb = deflated[bi++], alpha = hasAlpha ? deflated[bi++] : null;
-								targetPages.push({rgb, ...(alpha && {alpha})});
-							}
-						}
-						shot.rgb = shot.alpha = null;
-					} catch (error) {
-						if (error?.code === 'visual_too_large' && span > 1) { share = Math.ceil(span / 2); continue; }
-						throw error;
-					}
-					first += span;
-				}
+				await packing;
 			} catch (error) {
 				abandonFilm = true;
 				pendingFilm?.close?.();
@@ -494,13 +551,41 @@ async function _rapierWritePrintPdf({root, css, fontCss = '', canonical, docKind
 		check();
 		await prepareDomConstraints();
 		await fitMath();
+		keepWords(main);
 		if (work && needFrameYield(4)) await pause(work);
 		applyPrintCapitals(main);
 		typography = printTypography(main, globalThis.RapierArtifactLayoutDependencies);
 		typography?.apply(main, {all: true});
 		ink?.(main);
+		main.lastElementChild?.style.setProperty('margin-bottom', '0', 'important');
+		const share = shareTables(main, surface);
 		count = Math.max(1, Math.ceil((main.scrollWidth - 1) / bodyWidth));
 		if (!Number.isSafeInteger(count)) refuse('pdf_page_geometry_invalid');
+		const captioned = node => !!node.nextElementSibling?.matches('p[data-md-caption],.rapier-figure-caption') && !node.matches('table') && !node.querySelector('table') && node.getClientRects().length < 2;
+		const leads = node => captioned(node) || /^H[1-6]$/.test(node.tagName) || /^avoid/.test(into.defaultView.getComputedStyle(node).breakAfter);
+		const span = node => { const boxes = node?.getClientRects(); return boxes?.length ? [boxes[0].left, boxes[boxes.length - 1].left, boxes[0].top] : null; };
+		const close = block => {
+			for (const node of [block, ...block.querySelectorAll('pre,blockquote,div')].reverse()) {
+				const boxes = node.getClientRects(), last = boxes[boxes.length - 1]; if (boxes.length < 2 || last.left - boxes[boxes.length - 2].left < bodyWidth / 2) continue;
+				const style = into.defaultView.getComputedStyle(node), under = Number.parseFloat(style.paddingBottom) || 0;
+				if (last.height <= under + (Number.parseFloat(style.borderBottomWidth) || 0) + .5) {
+					const over = Number.parseFloat(style.paddingTop) || 0, less = last.height + .5, above = Math.min(over, Math.max(less / 2, less - under));
+					node.style.setProperty('padding-top', over - above + 'px', 'important'); node.style.setProperty('padding-bottom', Math.max(0, under - less + above) + 'px', 'important');
+				}
+			}
+		};
+		for (const block of [...main.children]) {
+			if (!leads(block)) { share(block); close(block); continue; }
+			let next = block.nextElementSibling; while (next && !span(next)) next = next.nextElementSibling;
+			if (next) share(next);
+			const own = span(block), then = span(next); if (!own || !then || then[0] - own[1] < bodyWidth / 2) continue;
+			let first = block; while (first.previousElementSibling && span(first.previousElementSibling)?.[1] === own[0] && leads(first.previousElementSibling)) first = first.previousElementSibling;
+			const rest = into.createElement('div'); rest.style.cssText = 'display:block!important;margin:0;padding:0;border:0;height:0';
+			first.before(rest);
+			rest.style.height = Math.max(0, main.getBoundingClientRect().top + main.clientHeight - rest.getBoundingClientRect().top - .5) + 'px';
+			const moved = span(block), after = span(next); if (after[0] - moved[1] > bodyWidth / 2 || moved[0] <= own[0]) rest.remove();
+		}
+		count = Math.max(1, Math.ceil((main.scrollWidth - 1) / bodyWidth));
 		for (const item of main.querySelectorAll('ol>li:not(:last-child)')) {
 			const own = item.getClientRects(), next = item.nextElementSibling.getClientRects();
 			if (own.length && next.length && Math.round((next[0].left - own[own.length - 1].left) / bodyWidth) > 0) item.setAttribute('data-rapier-print-ends', '');
@@ -521,8 +606,7 @@ async function _rapierWritePrintPdf({root, css, fontCss = '', canonical, docKind
 		}
 		const vectorPages = vectors.pages, painted = nativeGlyphs.painted;
 		nativeGlyphs.nodes.clear(); nativeGlyphs.markers.clear(); vectors.textRoots.length = 0;
-		const underlay = vectors.pages.some(items => items.some(drawing => drawing.under));
-		await captureStripPages(count, underlay, pages);
+		await captureStripPages(count, pages);
 		check();
 		if (templatePage) {
 			const sheetWidth = Math.round(width * 4 / 3), sheetHeight = Math.round(height * 4 / 3);
@@ -644,6 +728,16 @@ async function _rapierPrintTextPages(main, pageWidth, count, check, origin = mai
 				const size = parseFloat(style.fontSize) || 16, width = Math.min(size, box.width), height = Math.min(size, box.height);
 				const text = node.checked ? '[x] ' : '[ ] ', part = {text, x: box.left - origin.left - page * pageWidth + (box.width - width) / 2,
 					y: box.top - origin.top + (box.height - height) / 2, width, height};
+				const words = into.createTreeWalker(taskParent, 4);
+				words.currentNode = node;
+				let word = words.nextNode();
+				while (word && !word.data.trim()) word = words.nextNode();
+				if (word) {
+					const at = word.data.search(/\S/);
+					range.setStart(word, at); range.setEnd(word, at + 1);
+					const line = range.getClientRects()[0];
+					if (line?.height > 0 && line.top < box.bottom && line.bottom > box.top) { part.baseline = nativeNodes?.get(word)?.find(glyph => Number.isFinite(glyph.baseline))?.baseline ?? line.top - origin.top + line.height * .8; }
+				}
 				pages[page].push({...part, parts: [part], block: taskItem, carrier: null, marker: true});
 			}
 		}
@@ -754,7 +848,7 @@ async function _rapierPrintTextPages(main, pageWidth, count, check, origin = mai
 	const tags = (block, marker) => {
 		const chain = [];
 		for (let node = block; node && node !== main; node = node.parentElement)
-			if (ROLES[node.tagName] || node === block && node.matches('.math-display-wrap,.rapier-will-carrier')) chain.unshift({node, role: node.tagName === 'P' && (node.classList.contains('rapier-table-caption') || node.classList.contains('rapier-figure-caption')) ? 'Caption' : ROLES[node.tagName] || 'P'});
+			if (ROLES[node.tagName] || node === block && node.matches('.math-display-wrap,.rapier-will-carrier')) chain.unshift({node: node._rapierWhole || node, role: node.hasAttribute('data-md-caption') ? 'Caption' : ROLES[node.tagName] || 'P'});
 		const out = [];
 		chain.forEach((entry, at) => {
 			const note = entry.node.localName === 'li' && entry.node.classList.contains('footnote-item');
@@ -775,7 +869,7 @@ async function _rapierPrintTextPages(main, pageWidth, count, check, origin = mai
 	const nodeIds = new WeakMap();
 	let nextId = 1;
 	const idOf = n => { let id = nodeIds.get(n); if (!id) nodeIds.set(n, id = nextId++); return id; };
-	return pages.map(page => page.map(({block, carrier, ...run}) => ({...run, carrier: !!carrier, tags: tags(block, run.marker).map(t => ({node: idOf(t.node), role: t.role}))})));
+	return pages.map(page => page.map(({block, carrier, ...run}) => ({...run, carrier: !!carrier, ...(block?.closest?.('[data-rapier-repeats]') ? {repeats: true, tags: []} : {tags: tags(block, run.marker).map(t => ({node: idOf(t.node), role: t.role}))})})));
 }
 
 function _rapierPrintLinkPages(main, width, height, count) {

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MIT
 import {createHash, randomBytes} from 'node:crypto';
-import {constants, readFileSync} from 'node:fs';
+import {constants, existsSync, readFileSync} from 'node:fs';
 import {mkdir, lstat, open, realpath, rename, rm} from 'node:fs/promises';
-import {dirname, join, resolve} from 'node:path';
+import {dirname, join, relative, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {library} from './add.mjs';
 
@@ -188,6 +188,7 @@ export function RapierEditor({
       ...(src ? {src} : {}),
       ...(plugins ? {plugins} : {}),
       theme,
+      keepUnsaved: true,
       load: {content: kept?.content ?? content, filename, revision: rev},
       ${SAVE.replaceAll('ONSAVE', 'saveRef.current')}
     });
@@ -236,6 +237,7 @@ onMounted(() => {
     ...(props.src ? {src: props.src} : {}),
     ...(props.plugins ? {plugins: props.plugins} : {}),
     theme: props.theme,
+    keepUnsaved: true,
     load: {content: kept?.content ?? props.content, filename: props.filename, revision: rev},
     ${SAVE.replaceAll('ONSAVE', 'props.onSave').replaceAll('\n  ', '\n')}
   });
@@ -272,6 +274,7 @@ ${decl}
       ...(src ? {src} : {}),
       ...(plugins ? {plugins} : {}),
       theme,
+      keepUnsaved: true,
       load: {content: kept?.content ?? content, filename, revision: rev},
       ${SAVE.replaceAll('ONSAVE', 'onSave')}
     });
@@ -307,6 +310,7 @@ const {content = '# Notes\\n', filename = 'notes.md', src, plugins, theme = 'sys
       ...(el.dataset.src ? {src: el.dataset.src} : {}),
       ...(el.dataset.plugins ? {plugins: el.dataset.plugins} : {}),
       theme: el.dataset.theme || 'system',
+      keepUnsaved: true,
       load: {content: stored?.content ?? el.dataset.content ?? '# Notes\\n', filename, revision},
       async save({content}) {
         revision = typeof revision === 'number' ? revision + 1 : 1;
@@ -333,6 +337,7 @@ export function mountEditor(target${type(': HTMLElement')}, {
   const kept = options.save ? null : JSON.parse(localStorage.getItem(key) || 'null');
   let rev${type(': number | string')} = kept?.revision ?? revision;
   return Rapier.mount(target, {
+    keepUnsaved: true,
     load: {content: kept?.content ?? content, filename, revision: rev},
     async save(request) {
       rev = typeof rev === 'number' ? rev + 1 : String(Date.now());
@@ -350,8 +355,11 @@ const HTML_TEMPLATE = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Notes</title>
-<style>html,body,#editor{margin:0;height:100%}</style>
+<style>html,body,#editor{margin:0;height:100%;font:16px system-ui,sans-serif}</style>
 <div id="editor"></div>
+<script>
+if (location.protocol === 'file:') document.querySelector('#editor').textContent = 'The editor cannot be framed by a file: page: it needs an https page, or http on localhost. Serve your app over one of those.';
+</script>
 <script type="module">
 import {Rapier} from './rapier-embed.mjs';
 
@@ -359,6 +367,7 @@ const key = 'rapier:notes.md';
 const saved = JSON.parse(localStorage.getItem(key) || 'null');
 let revision = saved?.revision ?? 1;
 Rapier.mount(document.querySelector('#editor'), {
+  keepUnsaved: true,
   load: {content: saved?.content ?? '# Notes\\n', filename: 'notes.md', revision},
   async save({content}) {
     localStorage.setItem(key, JSON.stringify({content, revision: ++revision}));
@@ -369,9 +378,29 @@ Rapier.mount(document.querySelector('#editor'), {
 </html>
 `;
 
+const BUNDLERS = ['vite', 'webpack', 'esbuild', 'rollup', 'rolldown', 'parcel', '@rspack/core', '@rsbuild/core', 'tsup'];
+function bundled(directory) {
+  const pkg = JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8'));
+  return BUNDLERS.some(name => pkg.dependencies?.[name] || pkg.devDependencies?.[name]);
+}
+
+function use(place, file, directory) {
+  if (place === 'html') {
+    const folder = relative(process.cwd(), directory);
+    return 'npx serve' + (folder ? ' "' + folder + '"' : '') + (file === 'index.html' ? '' : '\nhttp://localhost:3000/' + file);
+  }
+  const local = file.replace(/^src\//, ''), bare = local.replace(/\.(tsx|jsx|ts)$/, '');
+  if (place === 'npm') return (bundled(directory) ? '' : 'needs a bundler: vite, webpack or esbuild\n') + `import {mountEditor} from './${bare}';\nmountEditor(document.querySelector('#editor'));`;
+  if (place === 'react') return `import {RapierEditor} from './${bare}';`;
+  if (place === 'next') return `import {RapierEditor} from '../${bare}';`;
+  if (place === 'astro') return `import RapierEditor from '../${local}';`;
+  const kit = place === 'svelte' && existsSync(join(directory, 'src/routes'));
+  return `import RapierEditor from '${kit ? '../' : './'}${local}';`;
+}
+
 const root = fileURLToPath(new URL('.', import.meta.url));
 const version = () => JSON.parse(readFileSync(root + 'package.json', 'utf8')).version;
-const {main, fault, help, destinationPath} = library({name: 'rapier-embed', version, root, component: 'RapierEditor', starter: 'rapier-editor',
+const {main, fault, help, destinationPath} = library({name: 'rapier-embed', version, root, component: 'RapierEditor', starter: 'rapier-editor', use,
   page: () => ({'rapier-embed.mjs': readFileSync(root + 'embed.mjs')}),
   starters: {html: HTML_TEMPLATE, npm: npmTemplate, react: reactTemplate, vue: vueTemplate, svelte: svelteTemplate, astro: ASTRO_TEMPLATE},
   usage: '\n       rapier-embed plugins <directory> [--build reader|full] [--with ocr] [--only name,name] [--from <address>] [--manifest <file or address>] [--check]',

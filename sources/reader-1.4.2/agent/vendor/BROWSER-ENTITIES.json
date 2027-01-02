@@ -1,0 +1,36 @@
+{
+  "description": "The page and Node use the same native ES2022 build of unchanged markdown-it 15.3.0 release source (MARKDOWNIT.json). tools/entities-vendor.mjs re-encodes its 2,125 HTML entity names as a compact list with the strict decoder its callers require, then minifies with the pinned options. The normal Rapier core rule in agent/markdown-spec.mjs owns auto-link token expansion; the vendor has no parser rule changes. Each vendor pins upstream and derived bytes; a changed source or derivation requires grammar and entity equivalence before repinning.",
+  "vendors": [
+    {
+      "id": "lib-markdownit",
+      "upstream": {
+        "name": "markdown-it-15.3.0.es2022.umd.js",
+        "bytes": 150552,
+        "sha256": "8c22f59ee6a07e874be7c0778b1d3e851628cfd96433f663c457a7bd2b029268"
+      },
+      "entities": {
+        "names": 2125,
+        "legacy": 106
+      },
+      "derived": {
+        "name": "markdown-it-15.3.0.es2022.umd.rapier.min.js",
+        "bytes": 98993,
+        "sha256": "7eba1efa989d98668ae3b38a86f65f111f7ab62faf9b727f9f3f3b11913b6848"
+      }
+    }
+  ],
+  "tool": {
+    "name": "terser",
+    "version": "5.51.2",
+    "options": {
+      "ecma": 2022,
+      "compress": {
+        "passes": 2
+      },
+      "mangle": true,
+      "format": {
+        "comments": "/^!|@license|copyright/i"
+      }
+    }
+  }
+}

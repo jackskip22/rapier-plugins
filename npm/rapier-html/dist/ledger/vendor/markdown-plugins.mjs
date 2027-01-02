@@ -118,14 +118,24 @@ function startsWithTodoMarkdown(token) {
 
 },{}]},{},[1])(1)
 });
-/*! markdown-it-footnote 4.0.0 https://github.com/markdown-it/markdown-it-footnote @license MIT */
+/*! markdown-it-footnote 4.2.0 https://github.com/markdown-it/markdown-it-footnote @license MIT */
 (function(global, factory) {
   typeof exports === "object" && typeof module !== "undefined" ? module.exports = factory() : typeof define === "function" && define.amd ? define(factory) : (global = typeof globalThis !== "undefined" ? globalThis : global || self, 
   global.markdownitFootnote = factory());
-})(this, (function() {
+})(this, function() {
   "use strict";
   
-    function render_footnote_anchor_name(tokens, idx, options, env ) {
+    function render_attrs(token, className, slf) {
+    if (!token.attrs) return ` class="${className}"`;
+        const attrs = [ [ "class", className ] ];
+    for (const attr of token.attrs) {
+      if (attr[0] === "class") attrs[0][1] += ` ${attr[1]}`; else attrs.push(attr);
+    }
+    return slf.renderAttrs({
+      attrs: attrs
+    });
+  }
+  function render_footnote_anchor_name(tokens, idx, options, env ) {
     const n = Number(tokens[idx].meta.id + 1).toString();
     let prefix = "";
     if (typeof env.docId === "string") prefix = "-" + env.docId + "-";
@@ -141,7 +151,8 @@ function startsWithTodoMarkdown(token) {
     const caption = slf.rules.footnote_caption(tokens, idx, options, env, slf);
     let refid = id;
     if (tokens[idx].meta.subId > 0) refid += `:${tokens[idx].meta.subId}`;
-    return `<sup class="footnote-ref"><a href="#fn${id}" id="fnref${refid}">${caption}</a></sup>`;
+    const attrs = render_attrs(tokens[idx], "footnote-ref", slf);
+    return `<sup${attrs}><a href="#fn${id}" id="fnref${refid}">${caption}</a></sup>`;
   }
   function render_footnote_block_open(tokens, idx, options) {
     return (options.xhtmlOut ? '<hr class="footnotes-sep" />\n' : '<hr class="footnotes-sep">\n') + '<section class="footnotes">\n' + '<ol class="footnotes-list">\n';
@@ -152,16 +163,29 @@ function startsWithTodoMarkdown(token) {
   function render_footnote_open(tokens, idx, options, env, slf) {
     let id = slf.rules.footnote_anchor_name(tokens, idx, options, env, slf);
     if (tokens[idx].meta.subId > 0) id += `:${tokens[idx].meta.subId}`;
-    return `<li id="fn${id}" class="footnote-item">`;
+    const attrs = render_attrs(tokens[idx], "footnote-item", slf);
+    return `<li id="fn${id}"${attrs}>`;
   }
   function render_footnote_close() {
     return "</li>\n";
   }
   function render_footnote_anchor(tokens, idx, options, env, slf) {
     let id = slf.rules.footnote_anchor_name(tokens, idx, options, env, slf);
-    if (tokens[idx].meta.subId > 0) id += `:${tokens[idx].meta.subId}`
-    ;
-    return ` <a href="#fnref${id}" class="footnote-backref">\u21a9\ufe0e</a>`;
+    if (tokens[idx].meta.subId > 0) id += `:${tokens[idx].meta.subId}`;
+    const attrs = render_attrs(tokens[idx], "footnote-backref", slf);
+        return ` <a href="#fnref${id}"${attrs}>\u21a9\ufe0e</a>`;
+  }
+    function find_footnote_label_end(src, start, max) {
+    if (start + 4 > max) return -1;
+    if (src.charCodeAt(start) !== 91 ) return -1;
+    if (src.charCodeAt(start + 1) !== 94 ) return -1;
+    for (let pos = start + 2; pos < max; pos++) {
+      const ch = src.charCodeAt(pos);
+      if (ch === 93 ) return pos === start + 2 ? -1 : pos;
+            if (ch === 91  || ch === 94 ) return -1;
+      if (ch === 32 || ch === 9 || ch === 10 || ch === 13) return -1;
+    }
+    return -1;
   }
   function footnote_plugin(md) {
     const parseLinkLabel = md.helpers.parseLinkLabel;
@@ -177,23 +201,13 @@ function startsWithTodoMarkdown(token) {
         function footnote_def(state, startLine, endLine, silent) {
       const start = state.bMarks[startLine] + state.tShift[startLine];
       const max = state.eMarks[startLine];
-            if (start + 4 > max) return false;
-      if (state.src.charCodeAt(start) !== 91 ) return false;
-      if (state.src.charCodeAt(start + 1) !== 94 ) return false;
-      let pos;
-      for (pos = start + 2; pos < max; pos++) {
-        if (state.src.charCodeAt(pos) === 32) return false;
-        if (state.src.charCodeAt(pos) === 93 ) {
-          break;
-        }
-      }
-      if (pos === start + 2) return false;
-            if (pos + 1 >= max || state.src.charCodeAt(++pos) !== 58 ) return false;
+      const labelEnd = find_footnote_label_end(state.src, start, max);
+      if (labelEnd < 0 || labelEnd + 1 >= max) return false;
+      if (state.src.charCodeAt(labelEnd + 1) !== 58 ) return false;
       if (silent) return true;
-      pos++;
       if (!state.env.footnotes) state.env.footnotes = {};
       if (!state.env.footnotes.refs) state.env.footnotes.refs = {};
-      const label = state.src.slice(start + 2, pos - 2);
+      const label = state.src.slice(start + 2, labelEnd);
       state.env.footnotes.refs[`:${label}`] = -1;
       const token_fref_o = new state.Token("footnote_reference_open", "", 1);
       token_fref_o.meta = {
@@ -205,9 +219,10 @@ function startsWithTodoMarkdown(token) {
       const oldTShift = state.tShift[startLine];
       const oldSCount = state.sCount[startLine];
       const oldParentType = state.parentType;
-      const posAfterColon = pos;
-      const initial = state.sCount[startLine] + pos - (state.bMarks[startLine] + state.tShift[startLine]);
+      const posAfterColon = labelEnd + 2;
+      const initial = state.sCount[startLine] + posAfterColon - start;
       let offset = initial;
+      let pos = posAfterColon;
       while (pos < max) {
         const ch = state.src.charCodeAt(pos);
         if (isSpace(ch)) {
@@ -249,45 +264,52 @@ function startsWithTodoMarkdown(token) {
       const labelStart = start + 2;
       const labelEnd = parseLinkLabel(state, start + 1);
             if (labelEnd < 0) return false;
-      
-            if (!silent) {
+      if (!silent) {
         if (!state.env.footnotes) state.env.footnotes = {};
         if (!state.env.footnotes.list) state.env.footnotes.list = [];
-        const footnoteId = state.env.footnotes.list.length;
-        const tokens = [];
-        state.md.inline.parse(state.src.slice(labelStart, labelEnd), state.md, state.env, tokens);
+                const list = state.env.footnotes.list;
+        const note = {
+          content: state.src.slice(labelStart, labelEnd),
+          tokens: []
+        };
         const token = state.push("footnote_ref", "", 0);
         token.meta = {
-          id: footnoteId
+          id: list.length
         };
-        state.env.footnotes.list[footnoteId] = {
-          content: state.src.slice(labelStart, labelEnd),
-          tokens: tokens
-        };
+        list.push(note);
+        if (labelStart < labelEnd) {
+          const {tokens: tokens, tokens_meta: tokens_meta, delimiters: delimiters, _prev_delimiters: _prev_delimiters, level: level, linkLevel: linkLevel} = state;
+          state.pos = labelStart;
+          state.posMax = labelEnd;
+          state.tokens = note.tokens;
+          state.tokens_meta = [];
+          state.delimiters = [];
+          state._prev_delimiters = [];
+          state.level = state.pendingLevel = 0;
+          state.linkLevel = 0;
+          state.md.inline.tokenize(state);
+          for (const rule of state.md.inline.ruler2.getRules("")) {
+            rule(state);
+          }
+          state.tokens = tokens;
+          state.tokens_meta = tokens_meta;
+          state.delimiters = delimiters;
+          state._prev_delimiters = _prev_delimiters;
+          state.level = state.pendingLevel = level;
+          state.linkLevel = linkLevel;
+        }
       }
       state.pos = labelEnd + 1;
       state.posMax = max;
       return true;
     }
         function footnote_ref(state, silent) {
+      if (!state.env.footnotes || !state.env.footnotes.refs) return false;
       const max = state.posMax;
       const start = state.pos;
-            if (start + 3 > max) return false;
-      if (!state.env.footnotes || !state.env.footnotes.refs) return false;
-      if (state.src.charCodeAt(start) !== 91 ) return false;
-      if (state.src.charCodeAt(start + 1) !== 94 ) return false;
-      let pos;
-      for (pos = start + 2; pos < max; pos++) {
-        if (state.src.charCodeAt(pos) === 32) return false;
-        if (state.src.charCodeAt(pos) === 10) return false;
-        if (state.src.charCodeAt(pos) === 93 ) {
-          break;
-        }
-      }
-      if (pos === start + 2) return false;
-            if (pos >= max) return false;
-      pos++;
-      const label = state.src.slice(start + 2, pos - 1);
+      const labelEnd = find_footnote_label_end(state.src, start, max);
+      if (labelEnd < 0) return false;
+      const label = state.src.slice(start + 2, labelEnd);
       if (typeof state.env.footnotes.refs[`:${label}`] === "undefined") return false;
       if (!silent) {
         if (!state.env.footnotes.list) state.env.footnotes.list = [];
@@ -311,36 +333,30 @@ function startsWithTodoMarkdown(token) {
           label: label
         };
       }
-      state.pos = pos;
+      state.pos = labelEnd + 1;
       state.posMax = max;
       return true;
     }
         function footnote_tail(state) {
-      let tokens;
-      let current;
-      let currentLabel;
-      let insideRef = false;
-      const refTokens = {};
       if (!state.env.footnotes) {
         return;
       }
-      state.tokens = state.tokens.filter((function(tok) {
+      const refTokens = {};
+      const body = [];
+      const parents = [];
+      let current = body;
+            for (const tok of state.tokens) {
         if (tok.type === "footnote_reference_open") {
-          insideRef = true;
+          parents.push(current);
           current = [];
-          currentLabel = tok.meta.label;
-          return false;
-        }
-        if (tok.type === "footnote_reference_close") {
-          insideRef = false;
-                    refTokens[":" + currentLabel] = current;
-          return false;
-        }
-        if (insideRef) {
+                    refTokens[`:${tok.meta.label}`] = current;
+        } else if (tok.type === "footnote_reference_close") {
+          current = parents.pop();
+        } else {
           current.push(tok);
         }
-        return !insideRef;
-      }));
+      }
+      state.tokens = body;
       if (!state.env.footnotes.list) {
         return;
       }
@@ -354,21 +370,20 @@ function startsWithTodoMarkdown(token) {
         };
         state.tokens.push(token_fo);
         if (list[i].tokens) {
-          tokens = [];
           const token_po = new state.Token("paragraph_open", "p", 1);
           token_po.block = true;
-          tokens.push(token_po);
           const token_i = new state.Token("inline", "", 0);
           token_i.children = list[i].tokens;
           token_i.content = list[i].content;
-          tokens.push(token_i);
           const token_pc = new state.Token("paragraph_close", "p", -1);
           token_pc.block = true;
-          tokens.push(token_pc);
+          state.tokens.push(token_po, token_i, token_pc);
         } else if (list[i].label) {
-          tokens = refTokens[`:${list[i].label}`];
+          const tokens = refTokens[`:${list[i].label}`];
+          if (tokens) {
+            for (const token of tokens) state.tokens.push(token);
+          }
         }
-        if (tokens) state.tokens = state.tokens.concat(tokens);
         let lastParagraph;
         if (state.tokens[state.tokens.length - 1].type === "paragraph_close") {
           lastParagraph = state.tokens.pop();
@@ -400,7 +415,7 @@ function startsWithTodoMarkdown(token) {
     md.core.ruler.after("inline", "footnote_tail", footnote_tail);
   }
   return footnote_plugin;
-}));
+});
 /*! markdown-it-mark 4.0.0 https://github.com/markdown-it/markdown-it-mark @license MIT */
 (function(global, factory) {
   typeof exports === "object" && typeof module !== "undefined" ? module.exports = factory() : typeof define === "function" && define.amd ? define(factory) : (global = typeof globalThis !== "undefined" ? globalThis : global || self, 
@@ -561,7 +576,7 @@ function startsWithTodoMarkdown(token) {
   }
   return sup_plugin;
 }));
-/*! markdown-it-emoji 3.1.0 https://github.com/[object Object] @license MIT */
+/*! markdown-it-emoji 3.1.1 https://github.com/[object Object] @license MIT */
 (function (global, factory) {
   typeof exports === 'object' && typeof module !== 'undefined' ? module.exports = factory() :
   typeof define === 'function' && define.amd ? define(factory) :
@@ -722,7 +737,7 @@ function startsWithTodoMarkdown(token) {
   };
 
 
-  /* eslint-disable key-spacing */
+  /* eslint-disable @stylistic/key-spacing */
 
   var emojies_shortcuts = {
     angry:            ['>:(', '>:-('],
@@ -757,7 +772,6 @@ function startsWithTodoMarkdown(token) {
   }
 
   function create_rule (md, emojies, shortcuts, scanRE, replaceRE) {
-    const arrayReplaceAt = md.utils.arrayReplaceAt;
     const ucm = md.utils.lib.ucmicro;
     const ZPCc = new RegExp([ucm.Z.source, ucm.P.source, ucm.Cc.source].join('|'));
 
@@ -803,27 +817,47 @@ function startsWithTodoMarkdown(token) {
     }
 
     return function emoji_replace (state) {
-      let token;
       const blockTokens = state.tokens;
       let autolinkLevel = 0;
 
       for (let j = 0, l = blockTokens.length; j < l; j++) {
         if (blockTokens[j].type !== 'inline') { continue }
-        let tokens = blockTokens[j].children;
+        const tokens = blockTokens[j].children;
+        const replacements = [];
+        let newTokensLength = tokens.length;
 
         for (let i = tokens.length - 1; i >= 0; i--) {
-          token = tokens[i];
+          const token = tokens[i];
 
           if (token.type === 'link_open' || token.type === 'link_close') {
             if (token.info === 'auto') { autolinkLevel -= token.nesting; }
           }
 
           if (token.type === 'text' && autolinkLevel === 0 && scanRE.test(token.content)) {
-            blockTokens[j].children = tokens = arrayReplaceAt(
-              tokens, i, splitTextToken(token.content, token.level, state.Token)
-            );
+            const nodes = splitTextToken(token.content, token.level, state.Token);
+            replacements.push({ index: i, nodes });
+            newTokensLength += nodes.length - 1;
           }
         }
+
+        if (replacements.length === 0) { continue }
+
+        const newTokens = new Array(newTokensLength);
+        let newTokenIndex = 0;
+        let replacement = replacements.pop();
+
+        for (let i = 0; i < tokens.length; i++) {
+          if (replacement && replacement.index === i) {
+            for (const node of replacement.nodes) {
+              newTokens[newTokenIndex++] = node;
+            }
+            replacement = replacements.pop();
+          } else {
+            newTokens[newTokenIndex++] = tokens[i];
+          }
+        }
+
+        blockTokens[j].children = newTokens;
       }
     }
   }
@@ -913,21 +947,22 @@ function startsWithTodoMarkdown(token) {
   return emoji_plugin;
 
 }));
-/*! markdown-it-abbr 2.0.0 https://github.com/markdown-it/markdown-it-abbr @license MIT */
+/*! markdown-it-abbr 2.0.2 https://github.com/markdown-it/markdown-it-abbr @license MIT */
 (function(global, factory) {
   typeof exports === "object" && typeof module !== "undefined" ? module.exports = factory() : typeof define === "function" && define.amd ? define(factory) : (global = typeof globalThis !== "undefined" ? globalThis : global || self, 
   global.markdownitAbbr = factory());
-})(this, (function() {
+})(this, function() {
   "use strict";
   
     function abbr_plugin(md) {
     const escapeRE = md.utils.escapeRE;
-    const arrayReplaceAt = md.utils.arrayReplaceAt;
         const OTHER_CHARS = " \r\n$+<=>^`|~";
     const UNICODE_PUNCT_RE = md.utils.lib.ucmicro.P.source;
     const UNICODE_SPACE_RE = md.utils.lib.ucmicro.Z.source;
+        const MAX_LABEL_LENGTH = 200;
+    const MAX_ABBREVIATIONS = 1e3;
     function abbr_def(state, startLine, endLine, silent) {
-      let labelEnd;
+      let labelEnd = -1;
       let pos = state.bMarks[startLine] + state.tShift[startLine];
       const max = state.eMarks[startLine];
       if (pos + 2 >= max) {
@@ -941,6 +976,9 @@ function startsWithTodoMarkdown(token) {
       }
       const labelStart = pos;
       for (;pos < max; pos++) {
+        if (pos - labelStart > MAX_LABEL_LENGTH) {
+          return false;
+        }
         const ch = state.src.charCodeAt(pos);
         if (ch === 91 ) {
           return false;
@@ -954,9 +992,6 @@ function startsWithTodoMarkdown(token) {
       if (labelEnd < 0 || state.src.charCodeAt(labelEnd + 1) !== 58 ) {
         return false;
       }
-      if (silent) {
-        return true;
-      }
       const label = state.src.slice(labelStart, labelEnd).replace(/\\(.)/g, "$1");
       const title = state.src.slice(labelEnd + 2, max).trim();
       if (label.length === 0) {
@@ -964,6 +999,9 @@ function startsWithTodoMarkdown(token) {
       }
       if (title.length === 0) {
         return false;
+      }
+      if (silent) {
+        return true;
       }
       if (!state.env.abbreviations) {
         state.env.abbreviations = {};
@@ -979,23 +1017,26 @@ function startsWithTodoMarkdown(token) {
       if (!state.env.abbreviations) {
         return;
       }
-      const regSimple = new RegExp("(?:" + Object.keys(state.env.abbreviations).map((function(x) {
-        return x.substr(1);
-      })).sort((function(a, b) {
+            let titleBudget = Math.max(1e5, state.src.length);
+            const keys = Object.keys(state.env.abbreviations).slice(0, MAX_ABBREVIATIONS);
+      if (keys.length === 0) {
+        return;
+      }
+      const regSimple = new RegExp("(?:" + keys.map(function(x) {
+        return x.slice(1);
+      }).sort(function(a, b) {
         return b.length - a.length;
-      })).map(escapeRE).join("|") + ")");
-      const regText = "(^|" + UNICODE_PUNCT_RE + "|" + UNICODE_SPACE_RE + "|[" + OTHER_CHARS.split("").map(escapeRE).join("") + "])" + "(" + Object.keys(state.env.abbreviations).map((function(x) {
-        return x.substr(1);
-      })).sort((function(a, b) {
-        return b.length - a.length;
-      })).map(escapeRE).join("|") + ")" + "($|" + UNICODE_PUNCT_RE + "|" + UNICODE_SPACE_RE + "|[" + OTHER_CHARS.split("").map(escapeRE).join("") + "])";
+      }).map(escapeRE).join("|") + ")");
+      const regText = "(^|" + UNICODE_PUNCT_RE + "|" + UNICODE_SPACE_RE + "|[" + OTHER_CHARS.split("").map(escapeRE).join("") + "])" + "(" + regSimple.source + ")" + "($|" + UNICODE_PUNCT_RE + "|" + UNICODE_SPACE_RE + "|[" + OTHER_CHARS.split("").map(escapeRE).join("") + "])";
       const reg = new RegExp(regText, "g");
       for (let j = 0, l = blockTokens.length; j < l; j++) {
         if (blockTokens[j].type !== "inline") {
           continue;
         }
-        let tokens = blockTokens[j].children;
-                for (let i = tokens.length - 1; i >= 0; i--) {
+        const tokens = blockTokens[j].children;
+        const replacements = [];
+        let newTokensLength = tokens.length;
+                for (let i = 0; i < tokens.length; i++) {
           const currentToken = tokens[i];
           if (currentToken.type !== "text") {
             continue;
@@ -1009,20 +1050,25 @@ function startsWithTodoMarkdown(token) {
           }
           let m;
           while (m = reg.exec(text)) {
+            reg.lastIndex -= m[3].length;
+            const title = state.env.abbreviations[":" + m[2]];
+            if (title.length > titleBudget) {
+              continue;
+            }
+            titleBudget -= title.length;
             if (m.index > 0 || m[1].length > 0) {
               const token = new state.Token("text", "", 0);
               token.content = text.slice(pos, m.index + m[1].length);
               nodes.push(token);
             }
             const token_o = new state.Token("abbr_open", "abbr", 1);
-            token_o.attrs = [ [ "title", state.env.abbreviations[":" + m[2]] ] ];
+            token_o.attrs = [ [ "title", title ] ];
             nodes.push(token_o);
             const token_t = new state.Token("text", "", 0);
             token_t.content = m[2];
             nodes.push(token_t);
             const token_c = new state.Token("abbr_close", "abbr", -1);
             nodes.push(token_c);
-            reg.lastIndex -= m[3].length;
             pos = reg.lastIndex;
           }
           if (!nodes.length) {
@@ -1033,8 +1079,30 @@ function startsWithTodoMarkdown(token) {
             token.content = text.slice(pos);
             nodes.push(token);
           }
-                    blockTokens[j].children = tokens = arrayReplaceAt(tokens, i, nodes);
+          replacements.push({
+            index: i,
+            nodes: nodes
+          });
+          newTokensLength += nodes.length - 1;
         }
+        if (replacements.length === 0) {
+          continue;
+        }
+                const newTokens = new Array(newTokensLength);
+        let newTokenIndex = 0;
+        let replacementIndex = 0;
+        for (let i = 0; i < tokens.length; i++) {
+          const replacement = replacements[replacementIndex];
+          if (replacement && replacement.index === i) {
+            for (const node of replacement.nodes) {
+              newTokens[newTokenIndex++] = node;
+            }
+            replacementIndex++;
+          } else {
+            newTokens[newTokenIndex++] = tokens[i];
+          }
+        }
+        blockTokens[j].children = newTokens;
       }
     }
     md.block.ruler.before("reference", "abbr_def", abbr_def, {
@@ -1043,7 +1111,7 @@ function startsWithTodoMarkdown(token) {
     md.core.ruler.after("linkify", "abbr_replace", abbr_replace);
   }
   return abbr_plugin;
-}));
+});
 /*! markdown-it-ins 4.0.0 https://github.com/markdown-it/markdown-it-ins @license MIT */
 (function(global, factory) {
   typeof exports === "object" && typeof module !== "undefined" ? module.exports = factory() : typeof define === "function" && define.amd ? define(factory) : (global = typeof globalThis !== "undefined" ? globalThis : global || self, 
@@ -1150,7 +1218,7 @@ function startsWithTodoMarkdown(token) {
   }
   return ins_plugin;
 }));
-/*! markdown-it-deflist 4.0.0 https://github.com/markdown-it/markdown-it-deflist.git @license MIT */
+/*! markdown-it-deflist 4.0.1 https://github.com/markdown-it/markdown-it-deflist @license MIT */
 (function(global, factory) {
   typeof exports === "object" && typeof module !== "undefined" ? module.exports = factory() : typeof define === "function" && define.amd ? define(factory) : (global = typeof globalThis !== "undefined" ? globalThis : global || self, 
   global.markdownitDeflist = factory());
@@ -1233,7 +1301,7 @@ function startsWithTodoMarkdown(token) {
       let ddLine = nextLine;
       
       
-      /* eslint no-labels:0,block-scoped-var:0 */      OUTER: for (;;) {
+            OUTER: for (;;) {
         const token_dt_o = state.push("dt_open", "dt", 1);
         token_dt_o.map = [ dtLine, dtLine ];
         const token_i = state.push("inline", "", 0);

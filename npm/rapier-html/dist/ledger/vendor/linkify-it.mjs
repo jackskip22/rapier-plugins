@@ -45,7 +45,7 @@ var REBuilder = class {
 		return this.cache.text_separators ??= /[><\uff5c]/;
 	}
 	get_pseudo_letter() {
-		return this.cache.src_pseudo_letter ??= new RegExp(`(?:(?!${this.get_text_separators().source}|${this.src_ZPCc})${this.src_Any})`);
+		return this.cache.src_pseudo_letter ??= new RegExp(`(?:(?!${this.get_text_separators().source}|${this.src_ZPCc})(?:${this.src_Any}))`);
 	}
 	get_ipv4_addr() {
 		return this.cache.src_ip4 ??= /* @__PURE__ */ new RegExp("(?:(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9][0-9]|[0-9])[.]){3}(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9][0-9]|[0-9])");
@@ -74,7 +74,7 @@ var REBuilder = class {
 		return this.cache.src_path_terminator ??= new RegExp(`${this.src_ZPCc}|${this.get_text_separators().source}`);
 	}
 	get_path() {
-		return this.cache.src_path ??= new RegExp(`(?:[/?#](?:${this.nestedPairRE("[", "]")}|${this.nestedPairRE("(", ")")}|${this.nestedPairRE("{", "}")}|\\"(?:(?!${this.src_ZCc}|["]).){1,100}\\"|\\'(?:(?!${this.src_ZCc}|[']).){1,100}\\'|\\'(?=${this.get_pseudo_letter().source}|[-])|\\.{2,20}[:]?[a-zA-Z0-9%/&]|\\.(?!${this.src_ZCc}|[.]|$)|` + (this.opts["---"] ? "\\-(?!--(?:[^-]|$))(?:-{0,19})|" : "\\-{1,20}|") + `,(?!${this.src_ZCc}|$)|;(?!${this.src_ZCc}|$)|\\!{1,20}(?!${this.src_ZCc}|[!]|$)|\\?(?!${this.src_ZCc}|[?]|$)|` + this.get_path_extra().source + `[\\\\/:%@#&=_~*]|(?!${this.get_path_terminator().source}).){1,${this.opts.maxLength}}|\\/)?`);
+		return this.cache.src_path ??= new RegExp(`(?:[/?#](?:${this.nestedPairRE("[", "]")}|${this.nestedPairRE("(", ")")}|${this.nestedPairRE("{", "}")}|\\"(?:(?!${this.src_ZCc}|["]).){1,100}\\"|\\'(?:(?!${this.src_ZCc}|[']).){1,100}\\'|\\'(?=${this.get_pseudo_letter().source}|[-]|:[a-zA-Z0-9])|\\.{2,20}[:]?[a-zA-Z0-9%/&]|\\.(?!${this.src_ZCc}|[.)]|$)|` + (this.opts["---"] ? "\\-(?!--(?:[^-]|$))(?:-{0,19})|" : "\\-{1,20}|") + `,(?!${this.src_ZCc}|$)|;(?!${this.src_ZCc}|$)|\\!{1,20}(?!${this.src_ZCc}|[!]|$)|\\?(?!${this.src_ZCc}|[?]|$)|` + this.get_path_extra().source + `[\\\\/:%@#&=_~*]|(?!${this.get_path_terminator().source}).){1,${this.opts.maxLength}}|\\/)?`);
 	}
 	get_mail_name() {
 		return this.cache.src_mail_name ??= /* @__PURE__ */ new RegExp("[-!#$%&'*+/=?^_`{|}~a-zA-Z0-9](?:[-!#$%&'*+/=?^_`{|}~a-zA-Z0-9]|[.](?=[-!#$%&'*+/=?^_`{|}~a-zA-Z0-9])){0,63}");
@@ -92,13 +92,13 @@ var REBuilder = class {
 		return this.cache.src_domain_root ??= new RegExp("(?:" + this.get_xn().source + `|${this.get_pseudo_letter().source}{1,63})`);
 	}
 	get_domain() {
-		return this.cache.src_domain ??= new RegExp("(?:" + this.get_xn().source + `|(?:${this.get_pseudo_letter().source})|(?:${this.get_pseudo_letter().source}(?:-|${this.get_pseudo_letter().source}){0,61}${this.get_pseudo_letter().source}))`);
+		return this.cache.src_domain ??= new RegExp(`(?:(?:${this.get_pseudo_letter().source})|(?:${this.get_pseudo_letter().source}(?:-|${this.get_pseudo_letter().source}){0,61}${this.get_pseudo_letter().source}))`);
 	}
 	get_url_host_port() {
 		return this.cache.url_host_port ??= new RegExp("(?:" + this.get_ipv6_url_host().source + `|(?:(?:(?:${this.get_domain().source})\\.){0,10}${this.get_domain().source}))` + this.get_port().source + this.get_host_terminator().source);
 	}
-	get_fuzzy_url_host_port() {
-		return this.cache.fuzzy_url_host_port ??= new RegExp("(?:" + (this.opts.fuzzyIP ? this.get_ipv4_addr().source + "|" : "") + `(?:(?:(?:${this.get_domain().source})\\.){1,10}(?:${this.get_tld().source})))` + this.get_host_terminator().source);
+	get_fuzzy_url_host() {
+		return this.cache.fuzzy_url_host ??= new RegExp(`(?:(?:${this.get_domain().source})\\.){1,10}(?:${this.get_tld().source})` + this.get_host_terminator().source, "i");
 	}
 	get_mail_host() {
 		return this.cache.src_mail_host ??= new RegExp("(?:" + this.get_ipv6_mail_host().source + `|(?:(?:(?:${this.get_domain().source})\\.){0,4}${this.get_domain().source}))` + this.get_host_terminator().source);
@@ -112,8 +112,20 @@ var REBuilder = class {
 	get_fuzzy_mail_host_search() {
 		return this.cache.mail_fuzzy_host_search ??= new RegExp(`@${this.get_fuzzy_mail_host().source}`, "ig");
 	}
-	get_fuzzy_link_search() {
-		return this.cache.link_fuzzy_search ??= new RegExp(`(^|(?![.:/\\-_@])(?:[$+<=>^\`|\uff5c]|${this.src_ZPCc}))(?:(?![$+<=>^\`|\uff5c])${this.get_fuzzy_url_host_port().source}${this.get_path().source})`, "ig");
+	get_tld_search() {
+		return this.cache.tld_search ??= new RegExp(`\\.(?:${this.get_tld().source})` + this.get_host_terminator().source, "ig");
+	}
+	get_fuzzy_ipv4_search() {
+		return this.cache.fuzzy_ipv4_search ??= new RegExp(`(?:^|(?![.:/\\-_@])(?:[$+<=>^\`|\uff5c]|${this.src_ZPCc}))(${this.get_ipv4_addr().source})` + this.get_host_terminator().source, "ig");
+	}
+	get_fuzzy_link_host_validator() {
+		return this.cache.fuzzy_link_host_validator ??= new RegExp(`(?![.:/\\-_@])(?:[$+<=>^\`|\uff5c]|${this.src_ZPCc})((?![$+<=>^\`|\uff5c])${this.get_fuzzy_url_host().source})$`, "i");
+	}
+	get_fuzzy_link_host_at_start_validator() {
+		return this.cache.fuzzy_link_host_at_start_validator ??= new RegExp(`(?:^|(?![.:/\\-_@])(?:[$+<=>^\`|\uff5c]|${this.src_ZPCc}))((?![$+<=>^\`|\uff5c])${this.get_fuzzy_url_host().source})$`, "i");
+	}
+	get_path_validator() {
+		return this.cache.path_validator ??= new RegExp(this.get_path().source, "iy");
 	}
 	get_http_validator() {
 		return this.cache.http_validator ??= new RegExp("\\/\\/" + (this.opts.urlAuth ? this.get_auth().source : "") + this.get_url_host_port().source + this.get_path().source, "iy");
@@ -152,15 +164,11 @@ var defaultSchemas = {
 	"ftp:": web_schema,
 	"//": {
 		validate: function(text, pos, self) {
+			if (pos >= 3 && (text[pos - 3] === ":" || text[pos - 3] === "/")) return 0;
 			const re = self.re.get_relative_proto_validator();
 			re.lastIndex = pos;
 			const m = re.exec(text);
-			if (m) {
-				if (pos >= 3 && text[pos - 3] === ":") return 0;
-				if (pos >= 3 && text[pos - 3] === "/") return 0;
-				return m[0].length;
-			}
-			return 0;
+			return m ? m[0].length : 0;
 		},
 		normalize: (match, self) => self.normalize(match)
 	},
@@ -261,9 +269,12 @@ var LinkifyIt = class {
 		re.lastIndex = 0;
 		while ((m = re.exec(text)) !== null) if (this.testSchemaAt(text, m[2], re.lastIndex)) return true;
 		if (this.__opts__.fuzzyLink && this.__schemas__["http:"]) {
-			re = this.re.get_fuzzy_link_search();
-			re.lastIndex = 0;
-			if (re.exec(text) !== null) return true;
+			if (this.__opts__.fuzzyIP) {
+				re = this.re.get_fuzzy_ipv4_search();
+				re.lastIndex = 0;
+				if (re.test(text)) return true;
+			}
+			if (this.findFuzzyLinkHost(text, 0)) return true;
 		}
 		if (this.__opts__.fuzzyEmail && this.__schemas__["mailto:"]) {
 			if (text.indexOf("@") >= 0) {
@@ -278,6 +289,28 @@ var LinkifyIt = class {
 		}
 		return false;
 	}
+	findFuzzyLinkHost(text, pos) {
+		const re = this.re.get_tld_search();
+		re.lastIndex = pos;
+		let m;
+		while ((m = re.exec(text)) !== null) {
+			let start = Math.max(0, pos - 2, m.index - 64);
+			if (start > 0 && text.charCodeAt(start) >= 56320 && text.charCodeAt(start) <= 57343 && text.charCodeAt(start - 1) >= 55296 && text.charCodeAt(start - 1) <= 56319) start--;
+			const host = (start === 0 ? this.re.get_fuzzy_link_host_at_start_validator() : this.re.get_fuzzy_link_host_validator()).exec(text.slice(start, re.lastIndex));
+			if (!host) continue;
+			const index = re.lastIndex - host[1].length;
+			if (index < pos) continue;
+			if (this.__opts__["---"] && text[re.lastIndex] === "-") {
+				const fullHost = this.re.get_fuzzy_url_host().exec(text.slice(index));
+				if (fullHost && fullHost[0].length > host[1].length) continue;
+			}
+			return {
+				schema: "",
+				index,
+				lastIndex: re.lastIndex
+			};
+		}
+	}
 	testSchemaAt(text, schema, pos) {
 		if (!this.__schemas__[schema.toLowerCase()]) return 0;
 		return this.__schemas__[schema.toLowerCase()].validate(text.slice(0, pos + this.__opts__.maxLength), pos, this);
@@ -285,21 +318,24 @@ var LinkifyIt = class {
 	match(text) {
 		const result = [];
 		const schemaRe = this.re.get_schema_search();
-		let fuzzyLinkRe;
+		let fuzzyIPRe;
 		let mailHostRe;
 		let mailNameRe;
+		let fuzzyDomainCandidate;
+		let fuzzyIPCandidate;
 		let fuzzyLinkCandidate;
 		let fuzzyEmailCandidate;
 		let schemaPrefix;
 		let schemaDone = false;
-		let fuzzyLinkDone = false;
+		let fuzzyDomainDone = !this.__opts__.fuzzyLink || !this.__schemas__["http:"];
+		let fuzzyIPDone = fuzzyDomainDone || !this.__opts__.fuzzyIP;
 		let fuzzyEmailDone = false;
 		let pos = 0;
 		if (!text.length) return null;
 		schemaRe.lastIndex = 0;
-		if (this.__opts__.fuzzyLink && this.__schemas__["http:"]) {
-			fuzzyLinkRe = this.re.get_fuzzy_link_search();
-			fuzzyLinkRe.lastIndex = 0;
+		if (!fuzzyIPDone) {
+			fuzzyIPRe = this.re.get_fuzzy_ipv4_search();
+			fuzzyIPRe.lastIndex = 0;
 		}
 		if (this.__opts__.fuzzyEmail && this.__schemas__["mailto:"]) {
 			mailHostRe = this.re.get_fuzzy_mail_host_search();
@@ -328,26 +364,33 @@ var LinkifyIt = class {
 					if (mailHostRe.lastIndex < scanFrom) mailHostRe.lastIndex = scanFrom;
 				}
 			}
-			if (fuzzyLinkRe && !fuzzyLinkDone && (!fuzzyLinkCandidate || fuzzyLinkCandidate.index < pos)) {
-				if (fuzzyLinkRe.lastIndex < scanFrom) fuzzyLinkRe.lastIndex = scanFrom;
-				for (;;) {
-					const m = fuzzyLinkRe.exec(text);
-					if (!m) {
-						fuzzyLinkDone = true;
-						fuzzyLinkCandidate = void 0;
-						break;
-					}
-					fuzzyLinkCandidate = {
-						schema: "",
-						index: m.index + m[1].length,
-						lastIndex: m.index + m[0].length
-					};
-					if (fuzzyLinkCandidate.index >= pos) break;
-					if (fuzzyLinkRe.lastIndex < scanFrom) fuzzyLinkRe.lastIndex = scanFrom;
+			if ((!fuzzyDomainDone || !fuzzyIPDone) && (!fuzzyLinkCandidate || fuzzyLinkCandidate.index < pos)) {
+				if (!fuzzyDomainDone && (!fuzzyDomainCandidate || fuzzyDomainCandidate.index < pos)) {
+					fuzzyDomainCandidate = this.findFuzzyLinkHost(text, pos);
+					if (!fuzzyDomainCandidate) fuzzyDomainDone = true;
 				}
+				if (fuzzyIPRe && !fuzzyIPDone && (!fuzzyIPCandidate || fuzzyIPCandidate.index < pos)) {
+					if (fuzzyIPRe.lastIndex < pos - 2) fuzzyIPRe.lastIndex = pos - 2;
+					for (;;) {
+						const m = fuzzyIPRe.exec(text);
+						if (!m) {
+							fuzzyIPDone = true;
+							fuzzyIPCandidate = void 0;
+							break;
+						}
+						fuzzyIPCandidate = {
+							schema: "",
+							index: fuzzyIPRe.lastIndex - m[1].length,
+							lastIndex: fuzzyIPRe.lastIndex
+						};
+						if (fuzzyIPCandidate.index >= pos) break;
+					}
+				}
+				fuzzyLinkCandidate = fuzzyDomainCandidate;
+				if (fuzzyIPCandidate && (!fuzzyLinkCandidate || fuzzyIPCandidate.index <= fuzzyLinkCandidate.index)) fuzzyLinkCandidate = fuzzyIPCandidate;
 			}
 			let fuzzyCandidate = fuzzyEmailCandidate;
-			if (!fuzzyCandidate || fuzzyLinkCandidate && (fuzzyLinkCandidate.index < fuzzyCandidate.index || fuzzyLinkCandidate.index === fuzzyCandidate.index && fuzzyLinkCandidate.lastIndex > fuzzyCandidate.lastIndex)) fuzzyCandidate = fuzzyLinkCandidate;
+			if (!fuzzyCandidate || fuzzyLinkCandidate && fuzzyLinkCandidate.index < fuzzyCandidate.index) fuzzyCandidate = fuzzyLinkCandidate;
 			let schemaCandidate;
 			if (!schemaDone) for (;;) {
 				if (!schemaPrefix) {
@@ -382,6 +425,16 @@ var LinkifyIt = class {
 			}
 			let candidate = schemaCandidate;
 			if (!candidate || fuzzyEmailCandidate && (fuzzyEmailCandidate.index < candidate.index || fuzzyEmailCandidate.index === candidate.index && fuzzyEmailCandidate.lastIndex > candidate.lastIndex)) candidate = fuzzyEmailCandidate;
+			if (fuzzyLinkCandidate && (!candidate || fuzzyLinkCandidate.index <= candidate.index)) {
+				const pathRe = this.re.get_path_validator();
+				pathRe.lastIndex = fuzzyLinkCandidate.lastIndex;
+				const path = pathRe.exec(text);
+				fuzzyLinkCandidate = {
+					schema: "",
+					index: fuzzyLinkCandidate.index,
+					lastIndex: path ? pathRe.lastIndex : fuzzyLinkCandidate.lastIndex
+				};
+			}
 			if (!candidate || fuzzyLinkCandidate && (fuzzyLinkCandidate.index < candidate.index || fuzzyLinkCandidate.index === candidate.index && fuzzyLinkCandidate.lastIndex > candidate.lastIndex)) candidate = fuzzyLinkCandidate;
 			if (!candidate) break;
 			if (candidate === fuzzyEmailCandidate) fuzzyEmailCandidate = void 0;

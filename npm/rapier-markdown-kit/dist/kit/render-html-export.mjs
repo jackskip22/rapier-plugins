@@ -254,6 +254,7 @@ function _rapierProjectArtifactLayout(root, metadata, geometry, preparation, typ
   const imageOnly = geometry.imageOnly;
 
   function neighbourKind(element) {
+    if (element.hasAttribute('data-md-box')) return 'picture';
     if (metadata.wrapTextBlock(element)) return 'prose';
     const image = element.tagName === 'P' ? element.querySelector('img') : null;
     if (image && imageOnly(element, image)) return 'picture';
@@ -275,18 +276,17 @@ function _rapierProjectArtifactLayout(root, metadata, geometry, preparation, typ
       const outOfFlow = value => value?.wrap === 'behind' || value?.wrap === 'front';
       const origin = box(root).top, obstacles = [], anchors = new Map(), wrapped = new Set(), placed = [], positionedImages = new Set();
       for (const element of children) {
-        const layout = metadata.parseLayoutAttribute(element.getAttribute('data-md-layout'));
-        const image = !!layout?.wrap && element.tagName === 'P'
-          ? element.querySelector('img[data-rapier-image-layout]') : null;
-        if (!image?.complete || !image.naturalWidth || !image.naturalHeight || !imageOnly(element, image)) continue;
+        const boxed = element.hasAttribute('data-md-box'), layout = metadata.parseLayoutAttribute(element.getAttribute(boxed ? 'data-md-box' : 'data-md-layout'));
+        const image = boxed ? element : !!layout?.wrap && element.tagName === 'P' ? element.querySelector('img[data-rapier-image-layout]') : null;
+        if (!image || !boxed && (!image.complete || !image.naturalWidth || !image.naturalHeight || !imageOnly(element, image))) continue;
 
         const owner = metadata.wrapNeighbour(element, neighbourKind);
         const computed = owner && css(owner);
         if (!owner || computed.writingMode !== 'horizontal-tb' || computed.transform !== 'none') continue;
         if (wrapped.size === 1024) { restore(); return; }
         const records = anchors.get(owner) || [];
-        records.push({element, image, layout, width: box(image).width}); anchors.set(owner, records); wrapped.add(element); positionedImages.add(image);
-        style(element, {position: 'relative', height: '0', 'min-height': '0', 'margin-top': '0', 'margin-bottom': '0', 'padding-top': '0', 'padding-bottom': '0', 'line-height': '0'});
+        records.push({element, image, boxed, layout, width: box(image).width}); anchors.set(owner, records); wrapped.add(element); positionedImages.add(image);
+        if (!boxed) style(element, {position: 'relative', height: '0', 'min-height': '0', 'margin-top': '0', 'margin-bottom': '0', 'padding-top': '0', 'padding-bottom': '0', 'line-height': '0'});
         style(image, {position: 'absolute', margin: '0'});
       }
       syncInlineRotatedPictures(positionedImages);
@@ -300,13 +300,14 @@ function _rapierProjectArtifactLayout(root, metadata, geometry, preparation, typ
         const computed = css(element), side = name => (parseFloat(computed['padding' + name]) || 0) + (parseFloat(computed['border' + name + 'Width']) || 0);
         const insets = {left: side('Left'), top: side('Top'), right: side('Right')}, inset = insets.left, width = bounds.width - inset - insets.right;
 
-        for (const {element: source, image, layout, width: imageWidth} of anchors.get(element) || []) {
+        for (const {element: source, image, boxed, layout, width: imageWidth} of anchors.get(element) || []) {
           const lines = layout.lines != null ? geometry.lineMetrics(element) : null;
-          const unrotated = geometry.imageBox(width, image.naturalWidth, image.naturalHeight, layout, layout.wrap === 'inside' ? image.naturalWidth : imageWidth, lines);
+          const unrotated = boxed ? geometry.textBox(width, layout, wide => { style(image, {width: pixels(wide), 'max-width': 'none', height: 'auto'}); return box(image).height; })
+            : geometry.imageBox(width, image.naturalWidth, image.naturalHeight, layout, layout.wrap === 'inside' ? image.naturalWidth : imageWidth, lines);
           if (!unrotated) { restore(); return; }
           if (image.hasAttribute('data-rapier-html')) {
             const attrs = JSON.parse(decodeURIComponent(image.getAttribute('data-rapier-html'))).attrs;
-            const line = parseFloat(computed.lineHeight) || (parseFloat(computed.fontSize) || 16) * 1.6;
+            const line = parseFloat(css(image.parentElement).lineHeight) || (parseFloat(computed.fontSize) || 16) * 1.6;
             unrotated.height = metadata.objectHeight(unrotated.width, Number(image.dataset.rapierNaturalHeight) || box(image).height, attrs, line);
           }
           const rasterRad = (layout.rotate || 0) * Math.PI / 180;
@@ -318,19 +319,19 @@ function _rapierProjectArtifactLayout(root, metadata, geometry, preparation, typ
           const topInset = (parseFloat(computed.paddingTop) || 0) + (parseFloat(computed.borderTopWidth) || 0);
           const height = Math.max(0, bounds.height - topInset - (parseFloat(computed.paddingBottom) || 0) - (parseFloat(computed.borderBottomWidth) || 0));
           let y = bounds.top - origin + topInset + geometry.linesTop(layout, lines) + Math.min(layout.y || 0, height / em) * em;
-          const scale = geometry.frameScale(image), room = 10 * scale;
+          const scale = geometry.frameScale(image), room = geometry.roomOf(image);
           if (!outOfFlow(layout)) {
             for (const obstacle of [...obstacles].sort((left, right) => left.y - right.y)) {
               if (obstacle.x < left + rectangle.width + room && obstacle.x + obstacle.width > left - room &&
                   obstacle.y + obstacle.height > y - room && obstacle.y < y + rectangle.height + room)
                 y = obstacle.y + obstacle.height + room;
             }
-            let slices = geometry.pictureSlices(profile(image, layout), left, y, rectangle.width, rectangle.height, scale);
+            let slices = geometry.pictureSlices(boxed ? null : profile(image, layout), left, y, rectangle.width, rectangle.height, scale);
             if (layout.wrap === 'beside') slices = geometry.besideSlices(slices, bounds.left + inset, bounds.left + inset + width, left, rectangle.width);
             if (layout.wrap === 'inside') slices = geometry.insideSlices(slices, bounds.left + inset, bounds.left + inset + width, left, y, rectangle.width, rectangle.height, scale, em * 5);
             obstacles.push(...geometry.linesSlices(slices, layout, lines, y, rectangle.height));
           }
-          placed.push({source, image, rectangle, left, y, wrap: layout.wrap,
+          placed.push({source, image, boxed, rectangle, left, y, wrap: layout.wrap,
             visualLeft: left + visualDeltaX, visualTop: y + visualDeltaY, visualWidth: fit.fit.width, visualHeight: fit.fit.height,
             rotateDeg: layout.rotate || 0});
         }
@@ -348,10 +349,11 @@ function _rapierProjectArtifactLayout(root, metadata, geometry, preparation, typ
         flow.lay(group, {element, box: element, words, top, left: bounds.left + inset, width, insets, em, holds: anchors.has(element), drawn: () => [box(element)], push: below => clearTo(element, below, origin)});
       }
       for (const [element, starts] of lines) if (flow.groupOf(element)) flow.moveMarks(element, starts);
-      for (const {source, image, rectangle, left, y, wrap, visualLeft, visualTop, visualWidth, visualHeight, rotateDeg} of placed) {
+      for (const {source, image, boxed, rectangle, left, y, wrap, visualLeft, visualTop, visualWidth, visualHeight, rotateDeg} of placed) {
+        if (boxed) style(image, {left: '0', top: '0'});
         const anchor = box(source);
         style(image, {position: 'absolute', left: pixels((visualLeft ?? left) - anchor.left), top: pixels((visualTop ?? y) - (anchor.top - origin)),
-          width: pixels(visualWidth ?? rectangle.width), height: pixels(visualHeight ?? rectangle.height), 'max-width': 'none', margin: '0',
+          width: pixels(visualWidth ?? rectangle.width), height: boxed ? 'auto' : pixels(visualHeight ?? rectangle.height), 'max-width': 'none', margin: '0',
           transform: rotateDeg ? `rotate(${rotateDeg}deg)` : 'none', 'transform-origin': '50% 50%',
           ...(wrap === 'behind' || wrap === 'inside' ? {'z-index': '-1'} : {})});
       }

@@ -519,8 +519,8 @@ export function mountHtmlBlocks(doc, options = {}) {
     const stopped = row.paused || !row.visible || doc.hidden;
     if (!row.visible || doc.hidden) {message(row, 'suspend'); row.player?.suspend();}
     else if (stopped) {message(row, 'pause'); row.player?.pause();} else {message(row, 'play'); row.player?.play();}
-    if (row.button) {
-      row.button.setAttribute('aria-label', row.paused ? 'Play animation' : 'Pause animation');
+    if (row.button && row.drawn !== row.paused) {
+      row.drawn = row.paused; row.button.setAttribute('aria-label', row.paused ? 'Play animation' : 'Pause animation');
       row.button.innerHTML = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:.5">' +
         (row.paused ? '<polygon points="5 3 19 12 5 21 5 3"/>' : '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>') + '</svg>';
     }
@@ -564,9 +564,8 @@ export function mountHtmlBlocks(doc, options = {}) {
       const left = box.left + box.width / 2 - width / 2 - origin.left + parent.scrollLeft - parent.clientLeft;
       const top = box.top + box.height / 2 - height / 2 - origin.top + parent.scrollTop - parent.clientTop;
       Object.assign(row.surface.style, {left: left + 'px', top: top + 'px', width: width + 'px', height: height + 'px',
-        transform: css.transform, transformOrigin: '50% 50%', opacity: css.opacity, zIndex: String((parseInt(css.zIndex) || 0) + 1)});
+        transform: css.transform, transformOrigin: '50% 50%', opacity: row.frame && !row.snapshot ? '0' : css.opacity, zIndex: String((parseInt(css.zIndex) || 0) + 1)});
       row.surface.hidden = !width || !height || row.player && row.player.state.status !== 'ready';
-      row.surface.style.opacity = row.frame && !row.snapshot ? '0' : css.opacity;
       if (row.frame) {
         const scheme = schemeOf(image);
         if (row.scheme !== scheme) {row.scheme = scheme; row.generation++; message(row, 'scheme', scheme);}
@@ -751,8 +750,8 @@ export function mountHtmlBlocks(doc, options = {}) {
       if (turn >= 0 || !(row.turns > 4)) {row.measured = value.height; schedule();}
     }
     if (typeof value.animated === 'boolean') {row.animated = value.animated; control(row); applyPlayback(row);}
-    if (typeof value.mediaStatus === 'string') row.image.dataset.rapierPlayback = value.mediaStatus.slice(0, 48);
-    if (typeof value.snapshotStatus === 'string') row.image.dataset.rapierSnapshot = value.snapshotStatus.slice(0, 48);
+    const say = (name, words) => {if (typeof words === 'string' && row.image.dataset[name] !== words.slice(0, 48)) row.image.dataset[name] = words.slice(0, 48);};
+    say('rapierPlayback', value.mediaStatus); say('rapierSnapshot', value.snapshotStatus);
     if (value.snapshotStatus === 'unavailable') row.image.dataset.rapierContour = 'unavailable-box';
     if (typeof value.markup !== 'string' || value.markup.length > 2097152 || !Number.isFinite(value.width) || !Number.isFinite(value.viewportHeight) ||
         value.width < 1 || value.viewportHeight < 1 || value.width > 4096 || value.viewportHeight > 4096) return;

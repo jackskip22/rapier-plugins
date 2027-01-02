@@ -147,6 +147,7 @@ export interface RenderSanitizerHost {
   _rapierDropRemoteDeclarations(style: CSSStyleDeclaration): boolean;
   _rapierRemoteContent: RemoteContentPolicy;
   _rapierRuleDescriptorIsRemote(rule: CSSRule): boolean;
+  chromeClasses?: Set<string>;
   _rapierSanitizeRuntime: SanitizeRuntime;
   document: Document;
   globalThis: SanitizerRealm;
@@ -160,6 +161,7 @@ export interface RenderSanitizer {
   sanitizeRapierFragment: ((value: unknown, context?: SanitizeContext) => DocumentFragment) | undefined;
   diagramLabelStyle(property: string, value: string): boolean;
   escapeRapierHtmlText(value: unknown): string;
+  _rapierChromeOwnsClass(name: string): boolean;
   _rapierChromeOwnsId(id: string): boolean;
   _rapierLinkDestinationToConfirm(href: string, text?: string): string;
   _rapierSafeRasterDataUrl(value: string): boolean;
@@ -360,7 +362,6 @@ export interface MarkdownRenderer {
   _rapierDisambiguateRenderedAnchors(root: Element): void;
   _rapierDecodeHash(hash: string | null): string;
   _rapierDecorateJumpLists(root: Element, carry?: SemanticCarry | null): void;
-  _rapierMarkFigureCaptions(root: Element): void;
   _rapierMarkListContinuations(blocks: Iterable<Element>, mark?: (element: Element, name: string) => void): void;
   _rapierMarkTableCaptions(root: Element, carry?: SemanticCarry | null): void;
   _rapierNormalizeCodeElement(code: Element): void;
@@ -374,6 +375,7 @@ export interface MarkdownRendererCommonHost {
   Node: Pick<typeof Node, 'ELEMENT_NODE' | 'TEXT_NODE'>;
   _rapierPrefixPortableAnchors: Renderer['_rapierPrefixPortableAnchors'];
   RAPIER_RENDERED_HEADING_SELECTOR: string;
+  _rapierChromeOwnsClass(name: string): boolean;
   _rapierChromeOwnsId(id: string): boolean;
   _rapierDormantHeadings(root: ParentNode, selector: string, includeRoot?: boolean): Element[];
   _rapierEmbedAssetSource?(source: string): boolean;

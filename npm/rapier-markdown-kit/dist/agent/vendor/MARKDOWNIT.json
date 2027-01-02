@@ -1,15 +1,15 @@
 {
   "description": "Unchanged markdown-it release source compiled to native ES2022, bundled with the exact runtime dependencies in its release lockfile. No parser rule or token changes. Ordinary page builds use the pinned generated vendor offline; explicit regeneration is tools/markdown-it-vendor.mjs. tools/entities-vendor.mjs retains the existing compact HTML entity representation.",
   "package": "markdown-it",
-  "version": "15.0.3",
+  "version": "15.3.0",
   "license": "MIT",
   "source": {
-    "commit": "a8c00d474ec9b304fad9b71c16d6fa8b4909279e",
-    "url": "https://codeload.github.com/markdown-it/markdown-it/tar.gz/a8c00d474ec9b304fad9b71c16d6fa8b4909279e",
-    "archiveSha256": "308907184020e1bc7d8e3f7608376165ba1cf42a7c2ca795ec7a5465071fdc76",
+    "commit": "23d698deac00cb7d5e69c1ba052d72450b2d9467",
+    "url": "https://codeload.github.com/markdown-it/markdown-it/tar.gz/23d698deac00cb7d5e69c1ba052d72450b2d9467",
+    "archiveSha256": "229e5335ac19c98db74514b47c27031ec71b6c06a014b9b93ed08514d2047a74",
     "published": {
-      "tarball": "https://registry.npmjs.org/markdown-it/-/markdown-it-15.0.3.tgz",
-      "integrity": "sha512-+Az7Ojz3iRGu8KYMvJ6xVhvrxP3eE+vEtJX75Ow88XBpcQNV/0lGX5ZynIIBftREo4DC2jsveAMDaeltmm8QvQ=="
+      "tarball": "https://registry.npmjs.org/markdown-it/-/markdown-it-15.3.0.tgz",
+      "integrity": "sha512-phuQb7yf3trNLSuYOVjh21ELavvwouTD9jFqxvgY4VzYdWbcv0v2icOe4ewmcmTvl4phVxDFJorfIZBa7mMjlQ=="
     }
   },
   "dependencies": [
@@ -21,9 +21,9 @@
     },
     {
       "name": "linkify-it",
-      "version": "6.1.0",
-      "tarball": "https://registry.npmjs.org/linkify-it/-/linkify-it-6.1.0.tgz",
-      "integrity": "sha512-wJ/TwpSDTLepCrQoYWYIExIKg5Zchex2Nn5yk2mFnB+6PtdkHtyLx742md9csRjjOnGkKIS/RrbY7l8D6gT9Vw=="
+      "version": "6.1.2",
+      "tarball": "https://registry.npmjs.org/linkify-it/-/linkify-it-6.1.2.tgz",
+      "integrity": "sha512-cSnsAHdN6l53Dnq8OWZhivjOtShE/c39QDt891RYmA8KLN9Wt8szHE63V8Z7b2tTADnFnp5/i/Y07DHRzEUnTQ=="
     },
     {
       "name": "mdurl",
@@ -124,8 +124,8 @@
     {
       "scope": "dependencies",
       "path": "linkify-it/build/index.mjs",
-      "bytes": 19931,
-      "sha256": "8b8112c2d772da15ebfff2506ac7a281bfa061f695ac7743c083ac54815385ac"
+      "bytes": 22336,
+      "sha256": "5087c4818c6e87ae452ec07eba6ac56cbacac33a5432631cef7a3a89cba6c06c"
     },
     {
       "scope": "dependencies",
@@ -178,14 +178,14 @@
     {
       "scope": "source",
       "path": "src/common/html_re.ts",
-      "bytes": 929,
-      "sha256": "8d9b25595441ed5e833f46f29cc8da5b5884df4e9b4b5d1a1ed84a4abb18c5ea"
+      "bytes": 1008,
+      "sha256": "e71cda92f754e045db400985a2243d8eb35cafd9c1424de5ae0b0cb0371b2acb"
     },
     {
       "scope": "source",
       "path": "src/common/utils.ts",
-      "bytes": 9197,
-      "sha256": "4bb332d3efdd019695640d641051357178466a97163184c92d8dc2d1862f7bab"
+      "bytes": 9255,
+      "sha256": "f694ff48154f5cb42db19f9cc87dc5239b8314c95bef5e316139f76c82082eb5"
     },
     {
       "scope": "source",
@@ -196,14 +196,14 @@
     {
       "scope": "source",
       "path": "src/helpers/parse_link_destination.ts",
-      "bytes": 1611,
-      "sha256": "0bc772e5f4c705177a859363bdc4d46c8f1f317d94f3aeeb9ae07f964f4dfd78"
+      "bytes": 1649,
+      "sha256": "21fee041c335376a3c6f4ec43beedf59b0fc40f617ea249fb9bfda8c2d7a062f"
     },
     {
       "scope": "source",
       "path": "src/helpers/parse_link_label.ts",
-      "bytes": 1019,
-      "sha256": "2ec0c78e7d3d7881286ccda2f32eecf35590c7d341d257b58accc7c0afaf16c7"
+      "bytes": 1544,
+      "sha256": "9cee23acc8b3449748185c4d5b830d75a3d57f03926929346ab2838819ee71a5"
     },
     {
       "scope": "source",
@@ -226,8 +226,8 @@
     {
       "scope": "source",
       "path": "src/parser_block.ts",
-      "bytes": 4196,
-      "sha256": "8e3896aea6a734a5d3e965c9b84778286e61804371306405b5669f967049c1e0"
+      "bytes": 5324,
+      "sha256": "22b46e1ac516b6c057ef327aae297914c2de71be6c25961f84b32877b004b107"
     },
     {
       "scope": "source",
@@ -238,8 +238,8 @@
     {
       "scope": "source",
       "path": "src/parser_inline.ts",
-      "bytes": 5607,
-      "sha256": "82b68bf9612bb44bddecaa4e00b291e2be0dfbfd9929888e54da578a5f40b138"
+      "bytes": 5712,
+      "sha256": "1024632a83f12efb18417485a4c81038fc23afaa8c278e3bdb1b81f47e819953"
     },
     {
       "scope": "source",
@@ -274,50 +274,50 @@
     {
       "scope": "source",
       "path": "src/rules_block/blockquote.ts",
-      "bytes": 6158,
-      "sha256": "093ca982d862aecc4b3ee3b824760f86d67aaa24d99f9561bfd527f319603e16"
+      "bytes": 6302,
+      "sha256": "53b6753060c82447c4d51a9affb3374b6a6f1cf1b8220a0c932033479d378419"
     },
     {
       "scope": "source",
       "path": "src/rules_block/code.ts",
-      "bytes": 765,
-      "sha256": "c8532a31209253150e349fcd41af2345827a7fbe107521204718dc6551474c61"
+      "bytes": 826,
+      "sha256": "859da0aa8b258390f18a9a23f160c716a1edfa63134ff70d5151e50ef5086614"
     },
     {
       "scope": "source",
       "path": "src/rules_block/fence.ts",
-      "bytes": 2496,
-      "sha256": "2517f6a88ac90e6e31661a54410d38b31d51496ebf9b16fa5e3a97d20b1a612c"
+      "bytes": 2553,
+      "sha256": "3b30f5cc383bd112c4ca92b850a450e8150cacb5ed5627a10c471ba90d4eb4d3"
     },
     {
       "scope": "source",
       "path": "src/rules_block/heading.ts",
-      "bytes": 1573,
-      "sha256": "29289c64c7d453565deb382624dde24c702ddc13bb72699c298047b3ab9f7c00"
+      "bytes": 1630,
+      "sha256": "f7279de52951114e29d83c1e26572c48e23d607f517877bf4aa456ebda675ec3"
     },
     {
       "scope": "source",
       "path": "src/rules_block/hr.ts",
-      "bytes": 1158,
-      "sha256": "313c5f75b04da9b7dbb08f6e8b2048ae28773895c15c707abfc6aadf159c4703"
+      "bytes": 1215,
+      "sha256": "6e4c719df181a82b7f0fa27e92862d95a18c01f51df5489e2c12f0d4d2086e19"
     },
     {
       "scope": "source",
       "path": "src/rules_block/html_block.ts",
-      "bytes": 2984,
-      "sha256": "9f35204127449ab01afe8e7577d3d596840bd46e6b9ddd7241f00c185afa3fef"
+      "bytes": 3050,
+      "sha256": "dc1a4eea381051711b56fe541dd7dd1ccfd2056b976909b9e62951c9ad396bde"
     },
     {
       "scope": "source",
       "path": "src/rules_block/lheading.ts",
-      "bytes": 2622,
-      "sha256": "0895bde6405c06ebc17a0b3f019d140ef9689e0fa52df6f823bbe3ff6f053b80"
+      "bytes": 2725,
+      "sha256": "0bb9cace47ebd19cde12166dcdf05c025ea9ed101429dcbe1d995e727c110286"
     },
     {
       "scope": "source",
       "path": "src/rules_block/list.ts",
-      "bytes": 9254,
-      "sha256": "ab669ef793b0f7e8cb0e00a6cfef0aef625dd9e33339ccabcc1ee2a13025cbf3"
+      "bytes": 9427,
+      "sha256": "38c811eaca8208e5373084a194b6d19b433bd2aa4fcedb6e78e92e09d58892ab"
     },
     {
       "scope": "source",
@@ -328,20 +328,20 @@
     {
       "scope": "source",
       "path": "src/rules_block/reference.ts",
-      "bytes": 6955,
-      "sha256": "17e4d1b17df4bd43ff3622713ec92b1f0624e422c87c1f35f4c8a07cd9ca9206"
+      "bytes": 7304,
+      "sha256": "e73558aebf0c5a1857e19f8a3411f32b4d760832b2a0de40286c5466d3bab511"
     },
     {
       "scope": "source",
       "path": "src/rules_block/state_block.ts",
-      "bytes": 6198,
-      "sha256": "cb4ea45b1f77900b1be544010ca0691a83107c66b4c6ce5f3ab4ae697144c39d"
+      "bytes": 6588,
+      "sha256": "de916750ac06b83abd82fcae26fc9388773a9475498e34b45ec32078126eb482"
     },
     {
       "scope": "source",
       "path": "src/rules_block/table.ts",
-      "bytes": 7251,
-      "sha256": "14abf7febcfbe8a6e1d6659725f6f6eb65510cea11e2ed1c284c11900afd822e"
+      "bytes": 6936,
+      "sha256": "1b7b2ef181aae18e5653cd0f78103a4719dcdfbf36d61106a72e9129c1627ae9"
     },
     {
       "scope": "source",
@@ -352,8 +352,8 @@
     {
       "scope": "source",
       "path": "src/rules_core/inline.ts",
-      "bytes": 353,
-      "sha256": "587827ec1b94a9c4f971a6ae91634cdfec62e8440610703d82380fac50c54494"
+      "bytes": 611,
+      "sha256": "3c89f9aff0e3a9116bbcc7d03a428aef7b0c362fd858fea3efb5c18e50fe51ed"
     },
     {
       "scope": "source",
@@ -364,8 +364,8 @@
     {
       "scope": "source",
       "path": "src/rules_core/normalize.ts",
-      "bytes": 429,
-      "sha256": "62e7c5234cd81aaf2f8a5d83bdb64d92bdeffd4238a7daa6e8827ec87f6574b6"
+      "bytes": 491,
+      "sha256": "451836e494cff7292cbc071d2fdfb63795eab48b460076f3f5c272ba3e713786"
     },
     {
       "scope": "source",
@@ -376,8 +376,8 @@
     {
       "scope": "source",
       "path": "src/rules_core/smartquotes.ts",
-      "bytes": 7271,
-      "sha256": "c0840e47b21877772a4c2c6602def758f7ffb38aa7141c68e2f4092a615b7226"
+      "bytes": 7304,
+      "sha256": "b36d51ffbd97e2caef744d9393ca456fe598f1841ced1988541dba94cc87fa25"
     },
     {
       "scope": "source",
@@ -442,26 +442,26 @@
     {
       "scope": "source",
       "path": "src/rules_inline/html_inline.ts",
-      "bytes": 2503,
-      "sha256": "386e6c3630b7bba37fd76ea71c6d42fec6355ae8cadbd873a8c0985243eb4546"
+      "bytes": 2935,
+      "sha256": "2b4f3b9389d2c2511473ca6e3d8b15645bd0422b882c1c88efb12d35d374c701"
     },
     {
       "scope": "source",
       "path": "src/rules_inline/image.ts",
-      "bytes": 3942,
-      "sha256": "35816b07e2b319957f21fa8d1d1dac290f4d4d7817928587c5742a2f959d10aa"
+      "bytes": 5808,
+      "sha256": "594a9a7530acf2f7201cbf84b0c22a7a9367b29811d1c609362bf764bc5bc237"
     },
     {
       "scope": "source",
       "path": "src/rules_inline/link.ts",
-      "bytes": 3983,
-      "sha256": "4ca6a6a5662480c291ff7d36564ba04d77d3ede9cf84e0cce8bd3ccc1f296543"
+      "bytes": 4919,
+      "sha256": "fb93f3677a7c5704be9fef8c2c315e8ac831115d9a3139b5b5930d2c396aebdb"
     },
     {
       "scope": "source",
       "path": "src/rules_inline/linkify.ts",
-      "bytes": 2755,
-      "sha256": "05a3f10730d3788e8948c8bbdf918d44d7f7907e10fd6ac66fc8bc636da93df6"
+      "bytes": 3008,
+      "sha256": "2c4b49fa580ad4052c9e2265abbfb8309e2bbfb96057c6c39004a34d1b6b650b"
     },
     {
       "scope": "source",
@@ -472,8 +472,8 @@
     {
       "scope": "source",
       "path": "src/rules_inline/state_inline.ts",
-      "bytes": 5579,
-      "sha256": "d0879fa1d0cb3a7afb1192f4033f7426049201a12e54db513f4db4fa389fd62f"
+      "bytes": 6180,
+      "sha256": "b29297c3ef523af130a8771b65ab8a3fee099a7cdd34a189999e53cae193eef0"
     },
     {
       "scope": "source",
@@ -490,27 +490,27 @@
     {
       "scope": "source",
       "path": "src/token.ts",
-      "bytes": 3601,
-      "sha256": "7ec1967e14759e56cc736a00d33d14b8dac010000ef6ade082783d9dba6f686c"
+      "bytes": 3943,
+      "sha256": "23601c5e5d1961013cc1739f4e27c585205d48d111248b3e0b34bea8ab9c8bf0"
     }
   ],
   "output": {
-    "path": "shell/vendor/markdown-it-15.0.3.es2022.umd.js",
-    "bytes": 144327,
-    "sha256": "ab352b33693b8a4c88c0c0a977f12b30df9aa42bc163f73e59397939e397182a"
+    "path": "shell/vendor/markdown-it-15.3.0.es2022.umd.js",
+    "bytes": 150552,
+    "sha256": "8c22f59ee6a07e874be7c0778b1d3e851628cfd96433f663c457a7bd2b029268"
   },
   "manifests": [
     {
       "scope": "source",
       "path": "package.json",
-      "bytes": 3867,
-      "sha256": "43e11fe9c0cf180ceb0f6d62ddbb528caa11021af03df7e0d29049f3c628be5a"
+      "bytes": 3694,
+      "sha256": "0abfd014f94bba780be8820258b1ab14fac8d0ddc4cdc114f60f0f39ff585f36"
     },
     {
       "scope": "source",
       "path": "package-lock.json",
-      "bytes": 152527,
-      "sha256": "6a552117ab9789bb9c628baf53d865293b6c54900dee7190d8d4ea69683ff0a8"
+      "bytes": 160460,
+      "sha256": "ad08ce9ff9d268ee0d803be4cbef88f67c9e5b8d6fe8161fc36500babf68f5da"
     },
     {
       "scope": "source",
@@ -534,7 +534,7 @@
       "scope": "dependencies",
       "path": "linkify-it/package.json",
       "bytes": 1693,
-      "sha256": "5dc14a32eb18ce1de17e257c9059162683d939cf74bcfdbbf7526ece1742f821"
+      "sha256": "c79ddc831e8a377fc397a2c9a3f06ef6c78aba86efc8be95c892f6c08c25a97c"
     },
     {
       "scope": "dependencies",

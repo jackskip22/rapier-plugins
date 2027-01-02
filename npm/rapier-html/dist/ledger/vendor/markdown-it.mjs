@@ -1,4 +1,4 @@
-/*! markdown-it 15.0.3 https://github.com/markdown-it/markdown-it @license MIT */
+/*! markdown-it 15.3.0 https://github.com/markdown-it/markdown-it @license MIT */
 var __defProp = Object.defineProperty;
 var __export = (target, all) => {
   for (var name in all)
@@ -164,6 +164,7 @@ function isPunctChar(ch) {
   return ucmicro.P.test(ch) || ucmicro.S.test(ch);
 }
 function isPunctCharCode(code2) {
+  if (code2 < 128) return isMdAsciiPunct(code2);
   return isPunctChar(fromCodePoint(code2));
 }
 function isMdAsciiPunct(ch) {
@@ -206,7 +207,7 @@ function isMdAsciiPunct(ch) {
   }
 }
 function normalizeReference(str) {
-  str = str.trim().replace(/\s+/g, " ");
+  str = asciiTrim(str).replace(/[ \t\n\r]+/g, " ");
   return str.toLowerCase().toUpperCase();
 }
 function isAsciiTrimmable(c) {
@@ -237,36 +238,38 @@ __export(helpers_exports, {
 });
 
 function parseLinkLabel(state, start, disableNested) {
-  let level, found, marker, prevPos;
+  const cache = disableNested ? state.linkLabelEnds ??= /* @__PURE__ */ new Map() : state.imageLabelEnds ??= /* @__PURE__ */ new Map();
   const max = state.posMax;
+  const cached = cache.get(start);
+  if (cached !== void 0) return cached < max ? cached : -1;
   const oldPos = state.pos;
+  let labelEnd = -1;
+  let level = 1;
   state.pos = start + 1;
-  level = 1;
   while (state.pos < max) {
-    marker = state.src.charCodeAt(state.pos);
+    const marker = state.src.charCodeAt(state.pos);
     if (marker === 93) {
       level--;
       if (level === 0) {
-        found = true;
+        labelEnd = state.pos;
         break;
       }
     }
-    prevPos = state.pos;
+    const prevPos = state.pos;
     state.md.inline.skipToken(state);
-    if (marker === 91) {
-      if (prevPos === state.pos - 1) {
-        level++;
-      } else if (disableNested) {
-        state.pos = oldPos;
-        return -1;
-      }
+    if (marker !== 91) continue;
+    if (state.pos !== prevPos + 1) {
+      if (disableNested) break;
+      continue;
     }
-  }
-  let labelEnd = -1;
-  if (found) {
-    labelEnd = state.pos;
+    const nestedEnd = cache.get(prevPos);
+    if (nestedEnd === -1) break;
+    const end = nestedEnd ?? state.linkLabelEnds?.get(prevPos);
+    if (end !== void 0 && end >= 0) state.pos = end;
+    level++;
   }
   state.pos = oldPos;
+  if (labelEnd >= 0 || max === state.src.length) cache.set(start, labelEnd);
   return labelEnd;
 }
 
@@ -294,7 +297,7 @@ function parseLinkDestination(str, start, max) {
         result.ok = true;
         return result;
       }
-      if (code2 === 92 && pos + 1 < max) {
+      if (code2 === 92 && pos + 1 < max && isMdAsciiPunct(str.charCodeAt(pos + 1))) {
         pos += 2;
         continue;
       }
@@ -311,11 +314,7 @@ function parseLinkDestination(str, start, max) {
     if (code2 < 32 || code2 === 127) {
       break;
     }
-    if (code2 === 92 && pos + 1 < max) {
-      if (str.charCodeAt(pos + 1) === 32) {
-        pos++;
-        continue;
-      }
+    if (code2 === 92 && pos + 1 < max && isMdAsciiPunct(str.charCodeAt(pos + 1))) {
       pos += 2;
       continue;
     }
@@ -393,15 +392,15 @@ function parseLinkTitle(str, start, max, prev_state) {
 }
 
 var Token = class {
-  map = null;
-  level = 0;
-  children = null;
-  content = "";
-  markup = "";
-  info = "";
-  block = false;
-  hidden = false;
   constructor(type, tag, nesting) {
+    this.map = null;
+    this.level = 0;
+    this.children = null;
+    this.content = "";
+    this.markup = "";
+    this.info = "";
+    this.block = false;
+    this.hidden = false;
     this.type = type;
     this.tag = tag;
     this.attrs = null;
@@ -775,9 +774,9 @@ var state_core_default = StateCore;
 var UNNORMALIZED_NEWLINE_RE = /\r\n?/g;
 var NULL_RE = /\0/g;
 function normalize(state) {
-  let str;
-  str = state.src.replace(UNNORMALIZED_NEWLINE_RE, "\n");
-  str = str.replace(NULL_RE, "\uFFFD");
+  let str = state.src;
+  if (str.indexOf("\r") >= 0) str = str.replace(UNNORMALIZED_NEWLINE_RE, "\n");
+  if (str.indexOf("\0") >= 0) str = str.replace(NULL_RE, "\uFFFD");
   state.src = str;
 }
 
@@ -811,6 +810,9 @@ function strip_references(state) {
 
 function inline(state) {
   const tokens = state.tokens;
+  if (state.env?.references) {
+    state.env.referenceBudget = Math.max(1e5, state.src.length);
+  }
   for (let i = 0, l = tokens.length; i < l; i++) {
     const tok = tokens[i];
     if (tok.type === "inline") {
@@ -1014,10 +1016,12 @@ function truncateStack(stack, heads, length) {
   }
 }
 function addReplacement(replacements, tokenIdx, pos, ch) {
-  if (!replacements[tokenIdx]) {
-    replacements[tokenIdx] = [];
+  const list2 = replacements.get(tokenIdx);
+  if (list2) {
+    list2.push({ pos, ch });
+  } else {
+    replacements.set(tokenIdx, [{ pos, ch }]);
   }
-  replacements[tokenIdx].push({ pos, ch });
 }
 function applyReplacements(str, replacements) {
   let result = "";
@@ -1034,7 +1038,7 @@ function process_inlines(tokens, state) {
   let j;
   const stack = [];
   const heads = { single: -1, double: -1 };
-  const replacements = {};
+  const replacements = /* @__PURE__ */ new Map();
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];
     const thisLevel = tokens[i].level;
@@ -1083,8 +1087,8 @@ function process_inlines(tokens, state) {
             break;
           }
         }
-        const isLastPunctChar = isMdAsciiPunct(lastChar) || isPunctCharCode(lastChar);
-        const isNextPunctChar = isMdAsciiPunct(nextChar) || isPunctCharCode(nextChar);
+        const isLastPunctChar = isPunctCharCode(lastChar);
+        const isNextPunctChar = isPunctCharCode(nextChar);
         const isLastWhiteSpace = isWhiteSpace(lastChar);
         const isNextWhiteSpace = isWhiteSpace(nextChar);
         if (isNextWhiteSpace) {
@@ -1156,9 +1160,8 @@ function process_inlines(tokens, state) {
         }
       }
   }
-  Object.keys(replacements).forEach(function(tokenIdx) {
-    const idx = Number(tokenIdx);
-    tokens[idx].content = applyReplacements(tokens[idx].content, replacements[tokenIdx]);
+  replacements.forEach(function(list2, tokenIdx) {
+    tokens[tokenIdx].content = applyReplacements(tokens[tokenIdx].content, list2);
   });
 }
 function smartquotes(state) {
@@ -1255,6 +1258,7 @@ var StateBlock = class {
   lineMax = 0;
   tight = false;
   listIndent = -1;
+  afterReference = false;
   parentType = "root";
   level = 0;
   Token = token_default;
@@ -1401,7 +1405,6 @@ var StateBlock = class {
 };
 var state_block_default = StateBlock;
 
-var MAX_AUTOCOMPLETED_CELLS = 65536;
 function getLine(state, line) {
   const pos = state.bMarks[line] + state.tShift[line];
   const max = state.eMarks[line];
@@ -1434,6 +1437,9 @@ function escapedSplit(str) {
   return result;
 }
 function table(state, startLine, endLine, silent) {
+  if (state.afterReference && !silent) {
+    return false;
+  }
   if (startLine + 2 > endLine) {
     return false;
   }
@@ -1509,6 +1515,8 @@ function table(state, startLine, endLine, silent) {
   if (silent) {
     return true;
   }
+  state.env ??= {};
+  state.env.tableCellBudget ??= 1e5;
   const oldParentType = state.parentType;
   state.parentType = "table";
   const terminatorRules = state.md.block.ruler.getRules("blockquote");
@@ -1532,7 +1540,6 @@ function table(state, startLine, endLine, silent) {
   state.push("tr_close", "tr", -1);
   state.push("thead_close", "thead", -1);
   let tbodyLines;
-  let autocompletedCells = 0;
   for (nextLine = startLine + 2; nextLine < endLine; nextLine++) {
     if (state.sCount[nextLine] < state.blkIndent) {
       break;
@@ -1557,10 +1564,11 @@ function table(state, startLine, endLine, silent) {
     columns = escapedSplit(lineText);
     if (columns.length && columns[0] === "") columns.shift();
     if (columns.length && columns[columns.length - 1] === "") columns.pop();
-    autocompletedCells += columnCount - columns.length;
-    if (autocompletedCells > MAX_AUTOCOMPLETED_CELLS) {
+    const missingCells = Math.max(0, columnCount - columns.length);
+    if (missingCells > state.env.tableCellBudget) {
       break;
     }
+    state.env.tableCellBudget -= missingCells;
     if (nextLine === startLine + 2) {
       const token_tbo = state.push("tbody_open", "tbody", 1);
       token_tbo.map = tbodyLines = [startLine + 2, 0];
@@ -1590,7 +1598,10 @@ function table(state, startLine, endLine, silent) {
   return true;
 }
 
-function code(state, startLine, endLine) {
+function code(state, startLine, endLine, silent) {
+  if (state.afterReference && !silent) {
+    return false;
+  }
   if (state.sCount[startLine] - state.blkIndent < 4) {
     return false;
   }
@@ -1616,6 +1627,9 @@ function code(state, startLine, endLine) {
 }
 
 function fence(state, startLine, endLine, silent) {
+  if (state.afterReference && !silent) {
+    return false;
+  }
   let pos = state.bMarks[startLine] + state.tShift[startLine];
   let max = state.eMarks[startLine];
   if (state.sCount[startLine] - state.blkIndent >= 4) {
@@ -1687,6 +1701,9 @@ function blockquote(state, startLine, endLine, silent) {
   let pos = state.bMarks[startLine] + state.tShift[startLine];
   let max = state.eMarks[startLine];
   const oldLineMax = state.lineMax;
+  if (state.sCount[startLine] < 0) {
+    return false;
+  }
   if (state.sCount[startLine] - state.blkIndent >= 4) {
     return false;
   }
@@ -1706,13 +1723,13 @@ function blockquote(state, startLine, endLine, silent) {
   let lastLineEmpty = false;
   let nextLine;
   for (nextLine = startLine; nextLine < endLine; nextLine++) {
-    const isOutdented = state.sCount[nextLine] < state.blkIndent;
+    const indent = state.sCount[nextLine] - state.blkIndent;
     pos = state.bMarks[nextLine] + state.tShift[nextLine];
     max = state.eMarks[nextLine];
     if (pos >= max) {
       break;
     }
-    if (state.src.charCodeAt(pos++) === 62 && !isOutdented) {
+    if (state.src.charCodeAt(pos++) === 62 && indent >= 0 && indent < 4) {
       let initial = state.sCount[nextLine] + 1;
       let spaceAfterMarker;
       let adjustTab;
@@ -1808,6 +1825,9 @@ function blockquote(state, startLine, endLine, silent) {
 }
 
 function hr(state, startLine, endLine, silent) {
+  if (state.afterReference && !silent) {
+    return false;
+  }
   const max = state.eMarks[startLine];
   if (state.sCount[startLine] - state.blkIndent >= 4) {
     return false;
@@ -1901,6 +1921,9 @@ function markTightParagraphs(state, idx) {
   }
 }
 function list(state, startLine, endLine, silent) {
+  if (state.afterReference && !silent) {
+    return false;
+  }
   let max, pos, start, token;
   let nextLine = startLine;
   let tight = true;
@@ -1911,7 +1934,7 @@ function list(state, startLine, endLine, silent) {
     return false;
   }
   let isTerminatingParagraph = false;
-  if (silent && state.parentType === "paragraph") {
+  if (silent && (state.parentType === "paragraph" || state.parentType === "reference")) {
     if (state.sCount[nextLine] >= state.blkIndent) {
       isTerminatingParagraph = true;
     }
@@ -1995,8 +2018,10 @@ function list(state, startLine, endLine, silent) {
     state.tight = true;
     state.tShift[nextLine] = contentStart - state.bMarks[nextLine];
     state.sCount[nextLine] = offset;
-    if (contentStart >= max && state.isEmpty(nextLine + 1)) {
-      state.line = Math.min(state.line + 2, endLine);
+    const followingLine = nextLine + 1;
+    if (contentStart >= max && (followingLine >= endLine || state.isEmpty(followingLine))) {
+      state.line = followingLine;
+      while (state.line < endLine && state.isEmpty(state.line)) state.line++;
     } else {
       state.md.block.tokenize(state, nextLine, endLine);
     }
@@ -2116,7 +2141,7 @@ function reference(state, startLine, _endLine, silent) {
   const src = state.src;
   let pos = state.bMarks[startLine] + state.tShift[startLine];
   let nextLine = startLine + 1;
-  if (state.sCount[startLine] - state.blkIndent >= 4) {
+  if (state.sCount[startLine] - state.blkIndent >= 4 && (silent || !state.afterReference)) {
     return false;
   }
   if (src.charCodeAt(pos) !== 91) {
@@ -2255,7 +2280,7 @@ function reference(state, startLine, _endLine, silent) {
     return true;
   }
   if (typeof state.env.references === "undefined") {
-    state.env.references = {};
+    state.env.references = Object.defineProperty({}, 4294967294, { value: void 0, writable: true });
   }
   if (typeof state.env.references[label] === "undefined") {
     state.env.references[label] = { title, href };
@@ -2340,9 +2365,10 @@ var unquoted = "[^\"'=<>`\\x00-\\x20]+";
 var single_quoted = "'[^']*'";
 var double_quoted = '"[^"]*"';
 var attr_value = `(?:${unquoted}|${single_quoted}|${double_quoted})`;
-var attribute = `(?:\\s+${attr_name}(?:\\s*=\\s*${attr_value})?)`;
-var open_tag = `<[A-Za-z][A-Za-z0-9\\-]*${attribute}*\\s*\\/?>`;
-var close_tag = "<\\/[A-Za-z][A-Za-z0-9\\-]*\\s*>";
+var ws = "[ \\t\\n\\r]";
+var attribute = `(?:${ws}+${attr_name}(?:${ws}*=${ws}*${attr_value})?)`;
+var open_tag = `<[A-Za-z][A-Za-z0-9\\-]*${attribute}*${ws}*\\/?>`;
+var close_tag = `<\\/[A-Za-z][A-Za-z0-9\\-]*${ws}*>`;
 var comment = "<!---?>|<!--(?:[^-]|-[^-]|--[^>])*-->";
 var processing = "<[?][\\s\\S]*?[?]>";
 var declaration = "<![A-Za-z][^>]*>";
@@ -2353,15 +2379,18 @@ var HTML_TAG_RE = new RegExp(
 var HTML_OPEN_CLOSE_TAG_RE = new RegExp(`^(?:${open_tag}|${close_tag})`);
 
 var HTML_SEQUENCES = [
-  [/^<(script|pre|style|textarea)(?=(\s|>|$))/i, /<\/(script|pre|style|textarea)>/i, true],
+  [/^<(script|pre|style|textarea)(?=([ \t]|>|$))/i, /<\/(script|pre|style|textarea)>/i, true],
   [/^<!--/, /-->/, true],
   [/^<\?/, /\?>/, true],
   [/^<![A-Za-z]/, />/, true],
   [/^<!\[CDATA\[/, /\]\]>/, true],
-  [new RegExp(`^</?(${html_blocks_default.join("|")})(?=(\\s|/?>|$))`, "i"), /^$/, true],
-  [new RegExp(`${HTML_OPEN_CLOSE_TAG_RE.source}\\s*$`), /^$/, false]
+  [new RegExp(`^</?(${html_blocks_default.join("|")})(?=([ \\t]|/?>|$))`, "i"), /^$/, true],
+  [new RegExp(`${HTML_OPEN_CLOSE_TAG_RE.source}[ \\t]*$`), /^$/, false]
 ];
 function html_block(state, startLine, endLine, silent) {
+  if (state.afterReference && !silent) {
+    return false;
+  }
   let pos = state.bMarks[startLine] + state.tShift[startLine];
   let max = state.eMarks[startLine];
   if (state.sCount[startLine] - state.blkIndent >= 4) {
@@ -2414,6 +2443,9 @@ function html_block(state, startLine, endLine, silent) {
 }
 
 function heading(state, startLine, endLine, silent) {
+  if (state.afterReference && !silent) {
+    return false;
+  }
   let pos = state.bMarks[startLine] + state.tShift[startLine];
   let max = state.eMarks[startLine];
   if (state.sCount[startLine] - state.blkIndent >= 4) {
@@ -2453,34 +2485,37 @@ function heading(state, startLine, endLine, silent) {
   return true;
 }
 
-function lheading(state, startLine, endLine) {
-  const terminatorRules = state.md.block.ruler.getRules("paragraph");
-  if (state.sCount[startLine] - state.blkIndent >= 4) {
+function getSetextMarkerCode(state, line) {
+  if (state.sCount[line] < state.blkIndent) {
+    return 0;
+  }
+  const pos = state.bMarks[line] + state.tShift[line];
+  const marker = state.src.charCodeAt(pos);
+  if (marker !== 45 && marker !== 61) {
+    return 0;
+  }
+  const end = state.skipSpaces(state.skipChars(pos, marker));
+  return end >= state.eMarks[line] ? marker : 0;
+}
+function lheading(state, startLine, endLine, silent) {
+  if (silent) {
+    return getSetextMarkerCode(state, startLine) !== 0;
+  }
+  if (state.sCount[startLine] - state.blkIndent >= 4 && !state.afterReference) {
     return false;
   }
+  const terminatorRules = state.md.block.ruler.getRules("paragraph");
   const oldParentType = state.parentType;
   state.parentType = "paragraph";
-  let level = 0;
-  let marker;
+  let marker = 0;
   let nextLine = startLine + 1;
   for (; nextLine < endLine && !state.isEmpty(nextLine); nextLine++) {
     if (state.sCount[nextLine] - state.blkIndent > 3) {
       continue;
     }
-    if (state.sCount[nextLine] >= state.blkIndent) {
-      let pos = state.bMarks[nextLine] + state.tShift[nextLine];
-      const max = state.eMarks[nextLine];
-      if (pos < max) {
-        marker = state.src.charCodeAt(pos);
-        if (marker === 45 || marker === 61) {
-          pos = state.skipChars(pos, marker);
-          pos = state.skipSpaces(pos);
-          if (pos >= max) {
-            level = marker === 61 ? 1 : 2;
-            break;
-          }
-        }
-      }
+    marker = getSetextMarkerCode(state, nextLine);
+    if (marker) {
+      break;
     }
     if (state.sCount[nextLine] < 0) {
       continue;
@@ -2496,10 +2531,11 @@ function lheading(state, startLine, endLine) {
       break;
     }
   }
-  if (!level) {
+  if (!marker) {
     state.parentType = oldParentType;
     return false;
   }
+  const level = marker === 61 ? 1 : 2;
   const content = asciiTrim(state.getLines(startLine, nextLine, state.blkIndent, false));
   state.line = nextLine + 1;
   const token_o = state.push("heading_open", `h${level}`, 1);
@@ -2510,7 +2546,7 @@ function lheading(state, startLine, endLine) {
   token_i.map = [startLine, state.line - 1];
   token_i.children = [];
   const token_c = state.push("heading_close", `h${level}`, -1);
-  token_c.markup = String.fromCharCode(marker);
+  token_c.markup = token_o.markup;
   state.parentType = oldParentType;
   return true;
 }
@@ -2561,7 +2597,7 @@ var _rules2 = [
   ["reference", reference],
   ["html_block", html_block, ["paragraph", "reference", "blockquote"]],
   ["heading", heading, ["paragraph", "reference", "blockquote"]],
-  ["lheading", lheading],
+  ["lheading", lheading, ["reference"]],
   ["paragraph", paragraph]
 ];
 var ParserBlock = class {
@@ -2576,6 +2612,8 @@ var ParserBlock = class {
     const rules = this.ruler.getRules("");
     const len = rules.length;
     const maxNesting = state.md.options.maxNesting;
+    const oldAfterReference = state.afterReference;
+    state.afterReference = false;
     let line = startLine;
     let hasEmptyLines = false;
     while (line < endLine) {
@@ -2583,7 +2621,19 @@ var ParserBlock = class {
       if (line >= endLine) {
         break;
       }
-      if (state.sCount[line] < state.blkIndent) {
+      if (state.afterReference && state.sCount[line] >= 0 && state.sCount[line] - state.blkIndent < 4) {
+        const terminatorRules = this.ruler.getRules("paragraph");
+        const oldParentType = state.parentType;
+        state.parentType = "paragraph";
+        for (let i = 0; i < terminatorRules.length; i++) {
+          if (terminatorRules[i](state, line, endLine, true)) {
+            state.afterReference = false;
+            break;
+          }
+        }
+        state.parentType = oldParentType;
+      }
+      if (state.sCount[line] < state.blkIndent && !state.afterReference) {
         break;
       }
       if (state.level >= maxNesting) {
@@ -2598,6 +2648,7 @@ var ParserBlock = class {
           if (prevLine >= state.line) {
             throw new Error("block rule didn't increment state.line");
           }
+          state.afterReference = rules[i] === reference && state.line < endLine && !state.isEmpty(state.line);
           break;
         }
       }
@@ -2613,6 +2664,7 @@ var ParserBlock = class {
         state.line = line;
       }
     }
+    state.afterReference = oldAfterReference;
   }
   parse(src, md, env, outTokens) {
     if (!src) {
@@ -2629,10 +2681,11 @@ var StateInline = class {
   level = 0;
   pending = "";
   pendingLevel = 0;
-  cache = {};
+  cache = /* @__PURE__ */ new Map();
+  linkLabelEnds;
+  imageLabelEnds;
   backticks = {};
   backticksScanned = false;
-  skipHtmlSpecial = false;
   linkLevel = 0;
   delimiters = [];
   _prev_delimiters = [];
@@ -2643,7 +2696,11 @@ var StateInline = class {
     this.md = md;
     this.tokens = outTokens;
     this.tokens_meta = Array(outTokens.length);
-    this.posMax = this.src.length;
+    this.posMax = src.length;
+    this.htmlCommentEnd = src.length;
+    this.htmlCdataEnd = src.length;
+    this.htmlPiEnd = src.length;
+    this.htmlDeclarationEnd = src.length;
   }
   pushPending() {
     const token = new token_default("text", "", 0);
@@ -2707,8 +2764,8 @@ var StateInline = class {
     } else if ((nextChar & 64512) === 56320) {
       nextChar = 65533;
     }
-    const isLastPunctChar = isMdAsciiPunct(lastChar) || isPunctCharCode(lastChar);
-    const isNextPunctChar = isMdAsciiPunct(nextChar) || isPunctCharCode(nextChar);
+    const isLastPunctChar = isPunctCharCode(lastChar);
+    const isNextPunctChar = isPunctCharCode(nextChar);
     const isLastWhiteSpace = isWhiteSpace(lastChar);
     const isNextWhiteSpace = isWhiteSpace(nextChar);
     const left_flanking = !isNextWhiteSpace && (!isNextPunctChar || isLastWhiteSpace || isLastPunctChar);
@@ -2772,6 +2829,7 @@ function isSchemeChar(code2) {
   return code2 >= 65 && code2 <= 90 || code2 >= 97 && code2 <= 122 || code2 >= 48 && code2 <= 57 || code2 === 43 || code2 === 45 || code2 === 46;
 }
 function linkify2(state, silent) {
+  if (silent) return false;
   if (!state.md.options.linkify) return false;
   if (state.linkLevel > 0) return false;
   const pos = state.pos;
@@ -2787,7 +2845,7 @@ function linkify2(state, silent) {
   }
   if (protoStart === pos || !isAsciiAlpha(state.src.charCodeAt(protoStart))) return false;
   const protoLength = pos - protoStart;
-  const link2 = state.md.linkify.matchAtStart(state.src.slice(protoStart));
+  const link2 = state.md.linkify.matchAtStart(state.src.slice(protoStart, max));
   if (!link2) return false;
   let url = link2.url;
   if (url.length <= protoLength) return false;
@@ -2800,18 +2858,16 @@ function linkify2(state, silent) {
   }
   const fullUrl = state.md.normalizeLink(url);
   if (!state.md.validateLink(fullUrl)) return false;
-  if (!silent) {
-    state.pending = state.pending.slice(0, -protoLength);
-    const token_o = state.push("link_open", "a", 1);
-    token_o.attrs = [["href", fullUrl]];
-    token_o.markup = "linkify";
-    token_o.info = "auto";
-    const token_t = state.push("text", "", 0);
-    token_t.content = state.md.normalizeLinkText(url);
-    const token_c = state.push("link_close", "a", -1);
-    token_c.markup = "linkify";
-    token_c.info = "auto";
-  }
+  state.pending = state.pending.slice(0, -protoLength);
+  const token_o = state.push("link_open", "a", 1);
+  token_o.attrs = [["href", fullUrl]];
+  token_o.markup = "linkify";
+  token_o.info = "auto";
+  const token_t = state.push("text", "", 0);
+  token_t.content = state.md.normalizeLinkText(url);
+  const token_c = state.push("link_close", "a", -1);
+  token_c.markup = "linkify";
+  token_c.info = "auto";
   state.pos += url.length - protoLength;
   return true;
 }
@@ -2826,9 +2882,9 @@ function newline(state, silent) {
   if (!silent) {
     if (pmax >= 0 && state.pending.charCodeAt(pmax) === 32) {
       if (pmax >= 1 && state.pending.charCodeAt(pmax - 1) === 32) {
-        let ws = pmax - 1;
-        while (ws >= 1 && state.pending.charCodeAt(ws - 1) === 32) ws--;
-        state.pending = state.pending.slice(0, ws);
+        let ws2 = pmax - 1;
+        while (ws2 >= 1 && state.pending.charCodeAt(ws2 - 1) === 32) ws2--;
+        state.pending = state.pending.slice(0, ws2);
         state.push("hardbreak", "br", 0);
       } else {
         state.pending = state.pending.slice(0, -1);
@@ -3150,16 +3206,12 @@ function link(state, silent) {
   }
   let pos = labelEnd + 1;
   if (pos < max && state.src.charCodeAt(pos) === 40) {
-    parseReference = false;
     pos++;
     for (; pos < max; pos++) {
       code2 = state.src.charCodeAt(pos);
       if (!isSpace(code2) && code2 !== 10) {
         break;
       }
-    }
-    if (pos >= max) {
-      return false;
     }
     start = pos;
     res = state.md.helpers.parseLinkDestination(state.src, pos, state.posMax);
@@ -3189,27 +3241,55 @@ function link(state, silent) {
         }
       }
     }
-    if (pos >= max || state.src.charCodeAt(pos) !== 41) {
-      parseReference = true;
+    if (pos < max && state.src.charCodeAt(pos) === 41) {
+      pos++;
+      parseReference = false;
+    } else {
+      pos = labelEnd + 1;
     }
-    pos++;
   }
   if (parseReference) {
     if (typeof state.env.references === "undefined") {
       return false;
     }
     if (pos < max && state.src.charCodeAt(pos) === 91) {
-      start = pos + 1;
-      pos = state.md.helpers.parseLinkLabel(state, pos);
-      if (pos >= 0) {
-        label = state.src.slice(start, pos++);
-      } else {
-        pos = labelEnd + 1;
+      let end = pos + 1;
+      let escaped = false;
+      for (let length = 0; end < max && length <= 999; length++) {
+        code2 = state.src.charCodeAt(end);
+        if (!escaped && code2 === 91) {
+          break;
+        }
+        if (!escaped && code2 === 93) {
+          label = state.src.slice(pos + 1, end);
+          pos = end + 1;
+          break;
+        }
+        escaped = !escaped && code2 === 92;
+        end++;
+        if (code2 >= 55296 && code2 <= 56319 && end < max) {
+          const low = state.src.charCodeAt(end);
+          if (low >= 56320 && low <= 57343) {
+            end++;
+          }
+        }
       }
-    } else {
-      pos = labelEnd + 1;
     }
     if (!label) {
+      if (labelEnd - labelStart > 999 * 2) {
+        return false;
+      }
+      if (labelEnd - labelStart > 999) {
+        let length = 0;
+        for (let i = labelStart; i < labelEnd; i++) {
+          if (++length > 999) {
+            return false;
+          }
+          if (state.src.codePointAt(i) > 65535) {
+            i++;
+          }
+        }
+      }
       label = state.src.slice(labelStart, labelEnd);
     }
     label = normalizeReference(label);
@@ -3220,6 +3300,16 @@ function link(state, silent) {
     }
     href = ref.href;
     title = ref.title;
+    if (state.env.referenceBudget !== void 0) {
+      const cost = href.length + (title?.length ?? 0);
+      if (cost > state.env.referenceBudget) {
+        state.pos = oldPos;
+        return false;
+      }
+      if (!silent) {
+        state.env.referenceBudget -= cost;
+      }
+    }
   }
   if (!silent) {
     state.pos = labelStart;
@@ -3246,22 +3336,25 @@ function link(state, silent) {
 }
 
 function image(state, silent) {
-  let code2, content, label, pos, ref, res, title, start;
+  let code2, label, res, ref;
   let href = "";
-  const oldPos = state.pos;
-  const max = state.posMax;
+  let title = "";
+  let start = state.pos;
+  let parseReference = true;
   if (state.src.charCodeAt(state.pos) !== 33) {
     return false;
   }
   if (state.src.charCodeAt(state.pos + 1) !== 91) {
     return false;
   }
+  const oldPos = state.pos;
+  const max = state.posMax;
   const labelStart = state.pos + 2;
   const labelEnd = state.md.helpers.parseLinkLabel(state, state.pos + 1, false);
   if (labelEnd < 0) {
     return false;
   }
-  pos = labelEnd + 1;
+  let pos = labelEnd + 1;
   if (pos < max && state.src.charCodeAt(pos) === 40) {
     pos++;
     for (; pos < max; pos++) {
@@ -3269,9 +3362,6 @@ function image(state, silent) {
       if (!isSpace(code2) && code2 !== 10) {
         break;
       }
-    }
-    if (pos >= max) {
-      return false;
     }
     start = pos;
     res = state.md.helpers.parseLinkDestination(state.src, pos, state.posMax);
@@ -3282,48 +3372,74 @@ function image(state, silent) {
       } else {
         href = "";
       }
-    }
-    start = pos;
-    for (; pos < max; pos++) {
-      code2 = state.src.charCodeAt(pos);
-      if (!isSpace(code2) && code2 !== 10) {
-        break;
-      }
-    }
-    res = state.md.helpers.parseLinkTitle(state.src, pos, state.posMax);
-    if (pos < max && start !== pos && res.ok) {
-      title = res.str;
-      pos = res.pos;
+      start = pos;
       for (; pos < max; pos++) {
         code2 = state.src.charCodeAt(pos);
         if (!isSpace(code2) && code2 !== 10) {
           break;
         }
       }
+      res = state.md.helpers.parseLinkTitle(state.src, pos, state.posMax);
+      if (pos < max && start !== pos && res.ok) {
+        title = res.str;
+        pos = res.pos;
+        for (; pos < max; pos++) {
+          code2 = state.src.charCodeAt(pos);
+          if (!isSpace(code2) && code2 !== 10) {
+            break;
+          }
+        }
+      }
+    }
+    if (pos < max && state.src.charCodeAt(pos) === 41) {
+      pos++;
+      parseReference = false;
     } else {
-      title = "";
+      pos = labelEnd + 1;
     }
-    if (pos >= max || state.src.charCodeAt(pos) !== 41) {
-      state.pos = oldPos;
-      return false;
-    }
-    pos++;
-  } else {
+  }
+  if (parseReference) {
     if (typeof state.env.references === "undefined") {
       return false;
     }
     if (pos < max && state.src.charCodeAt(pos) === 91) {
-      start = pos + 1;
-      pos = state.md.helpers.parseLinkLabel(state, pos);
-      if (pos >= 0) {
-        label = state.src.slice(start, pos++);
-      } else {
-        pos = labelEnd + 1;
+      let end = pos + 1;
+      let escaped = false;
+      for (let length = 0; end < max && length <= 999; length++) {
+        code2 = state.src.charCodeAt(end);
+        if (!escaped && code2 === 91) {
+          break;
+        }
+        if (!escaped && code2 === 93) {
+          label = state.src.slice(pos + 1, end);
+          pos = end + 1;
+          break;
+        }
+        escaped = !escaped && code2 === 92;
+        end++;
+        if (code2 >= 55296 && code2 <= 56319 && end < max) {
+          const low = state.src.charCodeAt(end);
+          if (low >= 56320 && low <= 57343) {
+            end++;
+          }
+        }
       }
-    } else {
-      pos = labelEnd + 1;
     }
     if (!label) {
+      if (labelEnd - labelStart > 999 * 2) {
+        return false;
+      }
+      if (labelEnd - labelStart > 999) {
+        let length = 0;
+        for (let i = labelStart; i < labelEnd; i++) {
+          if (++length > 999) {
+            return false;
+          }
+          if (state.src.codePointAt(i) > 65535) {
+            i++;
+          }
+        }
+      }
       label = state.src.slice(labelStart, labelEnd);
     }
     label = normalizeReference(label);
@@ -3334,21 +3450,44 @@ function image(state, silent) {
     }
     href = ref.href;
     title = ref.title;
+    if (state.env.referenceBudget !== void 0) {
+      const cost = href.length + (title?.length ?? 0);
+      if (cost > state.env.referenceBudget) {
+        state.pos = oldPos;
+        return false;
+      }
+      if (!silent) {
+        state.env.referenceBudget -= cost;
+      }
+    }
   }
   if (!silent) {
-    content = state.src.slice(labelStart, labelEnd);
-    const tokens = [];
-    state.md.inline.parse(
-      content,
-      state.md,
-      state.env,
-      tokens
-    );
     const token = state.push("image", "img", 0);
     const attrs = [["src", href], ["alt", ""]];
     token.attrs = attrs;
-    token.children = tokens;
-    token.content = content;
+    token.children = [];
+    token.content = state.src.slice(labelStart, labelEnd);
+    if (labelStart < labelEnd) {
+      const { tokens, tokens_meta, delimiters, _prev_delimiters, level, linkLevel } = state;
+      state.pos = labelStart;
+      state.posMax = labelEnd;
+      state.tokens = token.children;
+      state.tokens_meta = [];
+      state.delimiters = [];
+      state._prev_delimiters = [];
+      state.level = state.pendingLevel = 0;
+      state.linkLevel = 0;
+      state.md.inline.tokenize(state);
+      for (const rule of state.md.inline.ruler2.getRules("")) {
+        rule(state);
+      }
+      state.tokens = tokens;
+      state.tokens_meta = tokens_meta;
+      state.delimiters = delimiters;
+      state._prev_delimiters = _prev_delimiters;
+      state.level = state.pendingLevel = level;
+      state.linkLevel = linkLevel;
+    }
     if (title) {
       attrs.push(["title", title]);
     }
@@ -3432,38 +3571,54 @@ function isLetter(ch) {
 }
 function scanSpecial(state, pos) {
   const src = state.src;
-  let start;
-  let terminator;
   if (src.startsWith("<!--", pos)) {
-    if (src.startsWith(">", pos + 4)) {
-      return pos + 5;
+    const start = pos + 4;
+    if (src.startsWith(">", start)) {
+      return start + 1;
     }
-    if (src.startsWith("->", pos + 4)) {
-      return pos + 6;
+    if (src.startsWith("->", start)) {
+      return start + 2;
     }
-    start = pos + 4;
-    terminator = "-->";
+    if (start > state.htmlCommentEnd) {
+      return -1;
+    }
+    const end = src.indexOf("-->", start);
+    if (end >= 0) {
+      return end + 3;
+    }
+    state.htmlCommentEnd = src.lastIndexOf("-->", start - 1);
   } else if (src.startsWith("<![CDATA[", pos)) {
-    start = pos + 9;
-    terminator = "]]>";
+    const start = pos + 9;
+    if (start > state.htmlCdataEnd) {
+      return -1;
+    }
+    const end = src.indexOf("]]>", start);
+    if (end >= 0) {
+      return end + 3;
+    }
+    state.htmlCdataEnd = src.lastIndexOf("]]>", start - 1);
   } else if (src.charCodeAt(pos + 1) === 63) {
-    start = pos + 2;
-    terminator = "?>";
+    const start = pos + 2;
+    if (start > state.htmlPiEnd) {
+      return -1;
+    }
+    const end = src.indexOf("?>", start);
+    if (end >= 0) {
+      return end + 2;
+    }
+    state.htmlPiEnd = src.lastIndexOf("?>", start - 1);
   } else if (isLetter(src.charCodeAt(pos + 2))) {
-    start = pos + 3;
-    terminator = ">";
-  } else {
-    return -1;
+    const start = pos + 3;
+    if (start > state.htmlDeclarationEnd) {
+      return -1;
+    }
+    const end = src.indexOf(">", start);
+    if (end >= 0) {
+      return end + 1;
+    }
+    state.htmlDeclarationEnd = src.lastIndexOf(">", start - 1);
   }
-  if (state.skipHtmlSpecial) {
-    return -1;
-  }
-  const end = src.indexOf(terminator, start);
-  if (end < 0) {
-    state.skipHtmlSpecial = true;
-    return -1;
-  }
-  return end + terminator.length;
+  return -1;
 }
 function html_inline(state, silent) {
   if (!state.md.options.html) {
@@ -3663,8 +3818,9 @@ var ParserInline = class {
     const len = rules.length;
     const maxNesting = state.md.options.maxNesting;
     const cache = state.cache;
-    if (typeof cache[pos] !== "undefined") {
-      state.pos = cache[pos];
+    const cached = cache.get(pos);
+    if (cached !== void 0) {
+      state.pos = cached;
       return;
     }
     let ok = false;
@@ -3686,7 +3842,7 @@ var ParserInline = class {
     if (!ok) {
       state.pos++;
     }
-    cache[pos] = state.pos;
+    cache.set(pos, state.pos);
   }
   tokenize(state) {
     const rules = this.ruler.getRules("");
@@ -3720,6 +3876,9 @@ var ParserInline = class {
     }
   }
   parse(str, md, env, outTokens) {
+    if (!str) {
+      return;
+    }
     const state = new this.State(str, md, env, outTokens);
     this.tokenize(state);
     const rules = this.ruler2.getRules("");

@@ -26,7 +26,7 @@
     "api": "node:module.stripTypeScriptTypes",
     "mode": "strip",
     "sourceMap": false,
-    "importParser": "Acorn 8.19.0",
+    "importParser": "Acorn 8.19.2",
     "toolSha256": "53f6030b37a0a2a29e0957ffc93706cabbfc14de689f79b53ec056160d2082e8"
   },
   "changes": "Node TypeScript erasure and attribution header; rich-inline.js and prepare.js additionally carry rapier-paragraph-segments-v2 (direct legal source facts and explicit projected hyphen-minus). This local runtime extension is not byte-exact upstream. Source hashes, unchanged-upstream output hash and patched output hash are recorded. Default wrapping and the single measurement graph are preserved.",

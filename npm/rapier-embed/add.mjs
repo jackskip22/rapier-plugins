@@ -3,7 +3,7 @@ import {createHash, randomBytes} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {constants, existsSync, readFileSync} from 'node:fs';
 import {mkdir, lstat, open, readdir, readFile, realpath, rename, rm, rmdir, writeFile} from 'node:fs/promises';
-import {dirname, join, resolve} from 'node:path';
+import {dirname, join, relative, resolve} from 'node:path';
 
 const PLACES = ['html', 'npm', 'react', 'vue', 'svelte', 'astro', 'next', 'agents'];
 const NOFOLLOW = constants.O_NOFOLLOW || 0;
@@ -35,7 +35,7 @@ async function pruneEmptyParents(root, rel) {
   }
 }
 
-export function library({name, version, root, component, starter, page, starters, usage = '', commands = {}}) {
+export function library({name, version, root, component, starter, page, starters, usage = '', commands = {}, use}) {
   const kind = name.replace('rapier-', '').toUpperCase();
   const fault = (code, message, hint) => Object.assign(new Error(message), {code: kind + '_' + code, ...(hint ? {hint} : {})});
   const help = `usage: ${name} add [place] [--path <dir>] [--from <spec>] [--json]\n       ${name} remove [place] [--path <dir>] [--json]${usage}`;
@@ -149,9 +149,13 @@ export function library({name, version, root, component, starter, page, starters
       throw fault('SETUP', 'No package.json in ' + directory + ' for place `' + place + '`', 'Run `npm init -y` first, or omit `' + place + '` for plain HTML.');
     const installed = plain ? 'static' : await installDependency(directory, options.from);
     const done = {written: [], kept: [], preserved: []};
-    for (const {rel, bytes} of plannedFiles(directory, place, project)) done[await writeManaged(directory, rel, bytes)].push(rel);
-    if (options.json) console.log(JSON.stringify({type: 'add', package: name, version: version(), place, directory, installed, ...done}));
-    else console.log(`${name}: configured ${place} in ${directory}` + (done.written.length ? ` (wrote ${done.written.join(', ')})` : '') + (done.preserved.length ? ` (preserved ${done.preserved.join(', ')})` : ''));
+    const planned = plannedFiles(directory, place, project), own = planned.find(item => item.removeCandidates);
+    for (const {rel, bytes} of planned) done[await writeManaged(directory, rel, bytes)].push(rel);
+    const file = own?.rel, folder = relative(process.cwd(), directory), line = file && use ? use(place, file, directory) : '';
+    const next = !file ? null : place === 'html' ? `Start a web server in ${folder || 'this folder'} to see the page.` + (line ? '\n' + line : ` Double-clicking ${file} shows an empty page.`)
+      : line || `${place === 'npm' ? 'Load' : 'Use'} ${file} where you want it.`;
+    if (options.json) console.log(JSON.stringify({type: 'add', package: name, version: version(), place, directory, installed, ...done, next}));
+    else console.log(`${name}: configured ${place} in ${directory}` + (done.written.length ? ` (wrote ${done.written.join(', ')})` : '') + (done.preserved.length ? ` (preserved ${done.preserved.join(', ')})` : '') + (next ? '\n' + next : ''));
   }
 
   async function remove(argv) {

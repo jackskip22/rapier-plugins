@@ -1,10 +1,10 @@
 {
   "package": "rapier-html",
-  "version": "1.3.28",
+  "version": "1.4.2",
   "path": "dist/rapier.html",
-  "bytes": 8790044,
-  "sha256": "d8beca7fb63dab38549437111eb068ca3f04819c4926d7a4abd6e4c802f1bcda",
-  "builtAt": "2026-12-31T16:26:20.636Z",
+  "bytes": 8928710,
+  "sha256": "dc8be1bb03ed3d32f12486561c3947ff8386494c7aff4add98fca79171139701",
+  "builtAt": "2027-01-02T08:46:09.543Z",
   "node": "v22.23.4",
   "canonical": true,
   "packing": "zopfli",
@@ -14,15 +14,15 @@
       "delivery": "built-in",
       "kind": "script",
       "element": "rapier-plugin-math",
-      "bytes": 722622,
-      "packedBytes": 446901,
+      "bytes": 722623,
+      "packedBytes": 446943,
       "files": [
         {
           "id": "rapier-math",
           "name": "rapier-math-3.1.1.js",
           "version": "3.1.1",
-          "bytes": 722622,
-          "sri": "fOZFS2mrkbXkDoFGRNq5McaAqQmHqlpWjmpct5elvxfLhZR5Q0GmstcnRkyCN6Ev"
+          "bytes": 722623,
+          "sri": "V/UeXdjOdZrv9pLFSvdHLtrPAhEmWsPxhGLznXukmXwos15N+UOYBnazI0iw4mop"
         }
       ]
     },

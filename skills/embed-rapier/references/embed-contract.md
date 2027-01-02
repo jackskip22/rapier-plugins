@@ -47,7 +47,7 @@ With `close` granted, the frame's Close control sends `close-request`, the host 
 `agent` opens the shared tool catalog: inspected edits, deliberate comparisons, drawing, painting and Notes
 operations when their providers are available. Edits obey exact currentness, the person's Will and active
 composition. Every source write returns its act from the same document history. `undo` reverses an
-identified act or turn while keeping later work. Section 2.3 covers preferences and device actions. The page exposes the same six-tool catalog and guide resources.
+identified act or turn while keeping later work. Section 2.3 covers preferences and device actions. The page exposes the same seven-tool catalog and guide resources.
 
 There is no generic `invoke` postMessage method. Cross-origin WebMCP discovery needs browser support and
 Permissions Policy and uses exact `exposedTo`. Agent access adds no arbitrary network, shell, JavaScript,
@@ -177,7 +177,7 @@ cancellation still cannot make the helper start unbounded parallel writes. See t
 
 ## 2.3 Editor preferences and device actions
 
-The `agent` grant admits `show` requests for view, preferences, read aloud and file opening, and `export` requests for copying through the six-tool door. They
+The `agent` grant admits `show` requests for view, preferences, read aloud and file opening, and `export` requests for copying through the seven-tool door. They
 add no port command and cannot change the host's capabilities, accepted settings, document identity or revision.
 A file picker can use the host exchange below.
 An absent, disconnected or unready editor returns `editor_unavailable` with a hint to open the editor.

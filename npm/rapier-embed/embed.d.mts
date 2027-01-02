@@ -26,6 +26,7 @@ export interface MountOptions {
   load?: LoadRecord | (() => Promise<LoadRecord>);
   save?(request: SaveRequest): {revision: Revision} | Promise<{revision: Revision}>;
   onState?(state: DocumentState): void;
+  keepUnsaved?: boolean;
   compare?: boolean;
   onClose?(state: {dirty: boolean}): CloseAnswer | Promise<CloseAnswer>;
   agent?: boolean;

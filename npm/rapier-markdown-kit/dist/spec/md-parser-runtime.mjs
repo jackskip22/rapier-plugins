@@ -7,7 +7,7 @@ import {configuredMarkdownParser, configureParser, installMarkdownImages} from '
 import {splitOpeningFrontmatter} from './frontmatter.mjs';
 
 let owned = null;
-const parserMath = Object.freeze({ceil: Math.ceil, random() {
+const parserMath = Object.freeze({ceil: Math.ceil, max: Math.max, random() {
   throw new Error('Markdown task labels need a rendering context.');
 }});
 export function ensureMarkdownParser() {

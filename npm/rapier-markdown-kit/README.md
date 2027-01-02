@@ -2,11 +2,6 @@
 
 Read, render and write Self-contained Markdown: one `.md` file with its pictures, drawings and layout.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jackskip22/rapier-plugins/main/assets/diagram-390-dark.png">
-  <img src="https://raw.githubusercontent.com/jackskip22/rapier-plugins/main/assets/diagram-390-light.png" alt="A Rapier document on a phone with an editable diagram of connected boxes" width="320">
-</picture>
-
 Try it: open a `.md` file at [rapier.website](https://rapier.website).
 Install: `npm install rapier-markdown-kit`.
 
@@ -136,7 +131,7 @@ tests also check the exported HTTP response through a browser DOM.
 
 ### A complete prose host
 
-For a small browser integration, save the following as `prose-host.mjs` and bundle it with your application. Install its explicit host dependencies with `npm install markdown-it@15.0.3 dompurify@3.5.2`. This host handles prose, headings, lists, tables and fenced code. It refuses front matter, media and diagram providers that it does not supply. The factories’ larger host contracts remain available in their declarations.
+For a small browser integration, save the following as `prose-host.mjs` and bundle it with your application. Install its explicit host dependencies with `npm install markdown-it@15.3.0 dompurify@3.5.3`. This host handles prose, headings, lists, tables and fenced code. It refuses front matter, media and diagram providers that it does not supply. The factories’ larger host contracts remain available in their declarations.
 
 <details>
 <summary>Browser host source</summary>

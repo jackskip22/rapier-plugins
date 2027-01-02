@@ -67,6 +67,9 @@ Text is paragraphs and headings. A heading ignores `first`.
 2. Wrapped: `wrap=around`, `beside` or `box`, with `width`, `x`, `y`.
 3. Out of flow: `wrap=behind` or `front`, with `width`, `x`, `y`. Text lays out as if the picture were absent.
 
+A text box is a top-level paragraph with `wrap=box`, `beside` or `around`. The words after it run beside it. `width` is 40% when it
+isn't given, `x` places it. On the last paragraph of a top-level quote or callout, the comment places the whole block.
+
 - `align` excludes `wrap` and `x`.
 - `rotate` and `opacity` combine with any mode, and never change the flow.
 - Normal-flow `x` reserves no space and keeps source order.
@@ -476,20 +479,19 @@ Grammar: `spec/md-marks.mjs`. Geometry: `spec/ink.mjs`. HTML: `span.rapier-ink-m
 opener's body, read by `inkOpenBody` and `parseInkBody`. Word: `under` and `strike` become underline and strikethrough. Other kinds keep only the words. Ink never colors
 words, and a Word underline never imports as ink.
 
-## Table captions
+## Captions
 
-A paragraph right after a table starting `Table: ` or `: `, or right after a picture starting `Figure: `, is its
-caption:
+A paragraph right after a picture, drawing, HTML block, table, code block or formula that starts with `: ` is its caption. It can
+have links, marks and several lines, each ended with two spaces. `Table: ` and `Figure: ` start one too, and show the word.
 
 ```md
-| Region | Q3 |
-| --- | --- |
-| North | 412 |
+![The mill](mill.jpg)
 
-Table: quarterly figures, by region.
+: The old mill.  
+[More pictures](https://example.com/mill)
 ```
 
-After an ordinary paragraph, `: ` starts a definition.
+An element beside words takes its caption along. After words, `: ` starts a definition.
 
 ## Document-wide settings
 
@@ -633,7 +635,7 @@ The first block of the page, and of a quote, item, cell or callout, has no top m
 | Lists | `ul`, `ol`, `li`. Start 5: `start="5"`. From 100 on: `data-rapier-list-wide` on the `li` |
 | Tasks | `li.task-list-item > input[type="checkbox"]`, `checked` when done |
 | Table | `table`, `thead`, `tbody`, `tr`, `th`, `td`, `text-align`. Optional `.table-scroll-wrap` |
-| Table caption | Next `p.rapier-table-caption`, named in the table's `aria-describedby` |
+| Caption | `p[data-md-caption]`, its sign in `span[data-md-caption-sign]`, hidden. A table names its caption in `aria-describedby` |
 | Quote, callout | `blockquote`. A callout adds `.callout` and `.callout-note`, `.callout-tip`, `.callout-important`, `.callout-warning`, `.callout-caution`, `.callout-danger` or `.callout-info`, from `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`, `[!DANGER]`, `[!INFO]` (any case). Danger takes the caution color, info the note color. Label in `.callout__label` |
 | Highlight | `mark`. `mark[data-rapier-highlight]` `green`, `red`, `blue`, `yellow`, `purple`, written `<mark style="background-color:#35c57a">` (`#35c57a`, `#f05a62`, `#4f91f7`, `#e6b91e`, `#9b6dea`) in exactly that spelling. Bear's leading 🟢, 🔴, 🔵, 🟡, 🟣 in `==…==` picks the swatch and is hidden. Alone, it is text |
 | Text color | `span[data-md-color="#rrggbb"]`, `style="--md-color:#rrggbb"`. Optional `--md-color-dark` |
@@ -645,8 +647,7 @@ The first block of the page, and of a quote, item, cell or callout, has no top m
 | Picture | `img` with `src`, `alt`, `title`, in its own `p` when laid out |
 | Diagram | `svg.rapier-diagram`, optionally `.diagram-block > .diagram-cache`. `data-diagram-state="ready"` hides `.diagram-source` |
 | Mathematics | Inline in place. Display in `.math-display-wrap` |
-| Jump list | `ul.rapier-jump-list`: a top-level `ul` of 2+ items, each exactly one `a[href^="#"]` and no nested list. `p.rapier-jump-label` for a `Jump to` or `Jump to:` paragraph before it |
-| Figure caption | `p.rapier-figure-caption` |
+| Jump list | `ul.rapier-jump-list`: a top-level `ul` of 2+ items, each exactly one `a[href^="#"]` and no nested list. `p.rapier-jump-label` for a paragraph before it that says `Contents`, `Table of contents` or `Jump to`, with or without a colon. Shown with numbers |
 | Numbering across headings | An `ol[start]` continuing a top-level list across headings: `data-rapier-list-continues` on the earlier list, `data-rapier-list-through` on each heading between |
 
 ### Picture layout and the renderer

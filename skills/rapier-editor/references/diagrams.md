@@ -1,7 +1,7 @@
 # Rapier reference
 
 Read `rapier://guide/draw` when the host supports MCP resources. Otherwise use the
-[agent guide](https://rapier.website/agents) and the connected six-tool schemas.
+[agent guide](https://rapier.website/agents) and the connected tool schemas.
 Read the current drawing block, then use `edit` with its revision to change exact
 fenced text. Retain stable figure ids, unrelated fields and opaque raster markers.
 The person's canvas and source share the same Draw owner and Undo history.

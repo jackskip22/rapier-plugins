@@ -11,7 +11,7 @@ export async function writePage(text, name = 'document.md', {include, ...options
 	const carries = include ?? [...(options.view === 'draw' || options.drawing != null ? ['drawing'] : []), ...portableNeeds(String(text), {base: options.base})];
 	return wrap(carry(await carriedPage(), carries), text, name, options);
 }
-const USAGE = 'usage: rapier-html <document.md> [out.html] [--include draw,layout,math,mermaid] [--view draw] [--drawing sketch.svg] [--compare original.md [--by <your name>]] [--return <url> --return-expires-at <timestamp>] [--editor <page.html>]\n' +
+const USAGE = 'usage: rapier-html <document.md> [out.html] [--include draw,layout,math,mermaid] [--view draw] [--drawing sketch.svg] [--compare original.md [--by <your name>]] [--return <url> --return-expires-at <timestamp>] [--editor <page.html>] [--json]\n' +
 	'  writes <document>.rapier.html beside the file: Rapier with the document inside it, one file, offline.\n' +
 	'  It never overwrites: an output that already exists, the document itself included, is refused.\n' +
 	'  --include   what the file carries beyond the base editor: draw (drawing and painting), layout (a template page), math,\n' +
@@ -25,17 +25,19 @@ const USAGE = 'usage: rapier-html <document.md> [out.html] [--include draw,layou
 	'  --return-expires-at  carries the same mint\'s expiry. Export offers Save once the return expires\n' +
 	'  --editor    the editor page to use: any Rapier .html page, such as one export {format:"html"} delivered; the\n' +
 	'              page this package carries by default\n' +
+	'  --json      one JSON object: {type, output, documentBytes, bytes, carries}, or {type: "error", message} and exit code 1\n' +
 	'  --          everything after it is a filename, even one that starts with a dash\n' +
 	'  --help      this text';
 const text = async path => { try { return new TextDecoder('utf-8', {fatal: true, ignoreBOM: true}).decode(await readFile(path)); } catch (error) { throw error.code === 'ERR_ENCODING_INVALID_ENCODED_DATA' ? new Error(path + ' is not valid UTF-8') : error; } };
 
 export async function main(argv, pagesDir, {log = console.log} = {}) {
 	const names = [];
-	let editorPath = null, drawingPath = null, basePath = null, by = null, view = null, address = null, expiry = null, include = null, onlyNames = false;
+	let editorPath = null, drawingPath = null, basePath = null, by = null, view = null, address = null, expiry = null, include = null, onlyNames = false, json = false;
 	for (let i = 0; i < argv.length; i++) {
 		const arg = argv[i];
 		if (onlyNames || !arg.startsWith('-')) names.push(arg);
 		else if (arg === '--') onlyNames = true;
+		else if (arg === '--json') json = true;
 		else if (arg === '--help') { log(USAGE); return null; }
 		else if (arg === '--view') {
 			if (view !== null || argv[i + 1] !== 'draw') throw new Error('--view takes draw');
@@ -91,6 +93,7 @@ export async function main(argv, pagesDir, {log = console.log} = {}) {
 	const html = wrap(carry(page, carries), source, name, wrapOptions);
 	try { await writeFile(out, html, {flag: 'wx'}); }
 	catch (error) { throw error.code === 'EEXIST' ? new Error(out + ' already exists, and rapier-html never overwrites a file: name a new one') : error; }
+	if (json) { log(JSON.stringify({type: 'page', output: out, documentBytes: Buffer.byteLength(source), bytes: Buffer.byteLength(html), carries: [...new Set(carries)]})); return out; }
 	const labels = {drawing: 'Draw', math: 'Math', mermaid: 'Mermaid'};
 	log(out + ' (' + name + ', ' + Buffer.byteLength(source) + ' bytes of document, ' + Buffer.byteLength(html) + ' bytes in all, the base editor' +
 		[...new Set(carries)].map(id => ' + ' + labels[id]).join('') + (view ? ', opens on Draw' : '') + (drawingPath ? ', ' + basename(drawingPath) + ' drawing' : '') + (basePath ? ', its diff from ' + basename(basePath) : '') + ')');

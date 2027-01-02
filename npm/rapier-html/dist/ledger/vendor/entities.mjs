@@ -1,4 +1,4 @@
-/*! The HTML entity names markdown-it 15.0.3 decodes, read from entities 8.1.0 @license BSD-2-Clause */
+/*! The HTML entity names markdown-it 15.3.0 decodes, read from entities 8.1.0 @license BSD-2-Clause */
 import {replaceCodePoint} from './entities/decode-codepoint.mjs';
 
 const entityNames = new Map([

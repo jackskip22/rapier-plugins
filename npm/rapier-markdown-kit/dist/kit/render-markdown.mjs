@@ -4,10 +4,9 @@ import {finish, finishAsync, cloneTree, cleanTree, serializeTree, htmlParts, adm
 import {parseMarkdownWork} from './parse-work.mjs';
 import {installWikiParser, wikiAddress} from './wiki.mjs';
 const RAPIER_PORTABLE_HIGHLIGHT_HEX = HIGHLIGHT_HEX;
-const RAPIER_TABLE_CAPTION_PREFIX_RE = /^(?:Table:|:) /;
 const _RAPIER_RTL_SCRIPT = /[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Samaritan}\p{Script=Mandaic}\p{Script=Adlam}\p{Script=Phoenician}\p{Script=Imperial_Aramaic}\p{Script=Palmyrene}\p{Script=Nabataean}\p{Script=Hatran}\p{Script=Old_South_Arabian}\p{Script=Old_North_Arabian}\p{Script=Mende_Kikakui}\p{Script=Old_Hungarian}\p{Script=Old_Sogdian}\p{Script=Sogdian}\p{Script=Elymaic}\p{Script=Chorasmian}\p{Script=Yezidi}\p{Script=Old_Uyghur}\p{Script=Hanifi_Rohingya}]/u;
 function createMarkdownRenderer(runtime) {
-  const {Node, _rapierPrefixPortableAnchors, RAPIER_HIGHLIGHT_COLOR_BY_MARKER, RAPIER_MARKDOWN_SPEC, RAPIER_RENDERED_HEADING_SELECTOR, _rapierApplyMarkdownSpec, _rapierChromeOwnsId, _rapierCodeHtml, _rapierCodePartsHtml, _rapierDeriveDarkColor, _rapierDormantHeadings, _rapierEmbedAssetSource, _rapierHeadingSlugBase, _rapierNextHeadingSlug, _rapierHighlightAdmitted, _rapierInstallMarkdownMath, _rapierMarkdownPreview, _rapierPlainLayout, _rapierProviders, _rapierRemoteContent, _rapierRemoteImagePlaceholder, _rapierRemoteSubresourceOrigin, _rapierRenderedAnchorOriginalIds, _rapierSourceCharEscaped, _rapierSplitOpeningFrontmatter, _rapierUiDiagram, _rapierUiMath, document, escapeRapierHtmlText, globalThis, sanitizeRapierHtml, window} = runtime;
+  const {Node, _rapierPrefixPortableAnchors, RAPIER_HIGHLIGHT_COLOR_BY_MARKER, RAPIER_MARKDOWN_SPEC, RAPIER_RENDERED_HEADING_SELECTOR, _rapierApplyMarkdownSpec, _rapierChromeOwnsClass, _rapierChromeOwnsId, _rapierCodeHtml, _rapierCodePartsHtml, _rapierDeriveDarkColor, _rapierDormantHeadings, _rapierEmbedAssetSource, _rapierHeadingSlugBase, _rapierNextHeadingSlug, _rapierHighlightAdmitted, _rapierInstallMarkdownMath, _rapierMarkdownPreview, _rapierPlainLayout, _rapierProviders, _rapierRemoteContent, _rapierRemoteImagePlaceholder, _rapierRemoteSubresourceOrigin, _rapierRenderedAnchorOriginalIds, _rapierSourceCharEscaped, _rapierSplitOpeningFrontmatter, _rapierUiDiagram, _rapierUiMath, document, escapeRapierHtmlText, globalThis, sanitizeRapierHtml, window} = runtime;
   let md = runtime.md;
   let wikiTimer = null, wikiAttempt = 0;
   const wikiBusy = new WeakSet();
@@ -135,8 +134,9 @@ function initMarkdownIt() {
 		encodeURIComponent(source) + '" data-rapier-visible="' + encodeURIComponent(visible) + '">' + md.utils.escapeHtml(visible) + '</span>';
 	installWikiParser(md, (token, env) => {
 		const {target, label, hasAlias, embed} = token.meta, href = wikiAddress(target), esc = md.utils.escapeHtml;
-		if (env.rapierWikiLinks === 'label') return esc(label);
-		if (embed && /\.(?:png|jpe?g|gif|webp|jxl|svg|avif)(?:#.*)?$/i.test(target)) {
+		const picture = embed && /\.(?:png|jpe?g|gif|webp|jxl|svg|avif)(?:#.*)?$/i.test(target);
+		if (env.rapierWikiLinks === 'label' || env.rapierWikiLinks === 'card' && !picture) return esc(label);
+		if (picture) {
 			const sizeMatch = hasAlias && /^(.*?)(?:^|\|)(\d+)(?:x\d+)?$/.exec(label.trim());
 			const size = sizeMatch ? {alt: sizeMatch[1].trim(), width: Number(sizeMatch[2])} : null;
 			const alt = size ? (size.alt || target) : label;
@@ -157,6 +157,7 @@ function initMarkdownIt() {
 		const source = token.markup ? ':' + token.markup + ':' : token.content;
 		return sourceToken(source, token.content, 'rapier-source-token--emoji');
 	};
+	md.renderer.rapierCalloutSource = true;
 	md.renderer.rules.softbreak = () =>
 		sourceToken('\n', '\u2060', 'rapier-source-token--softbreak');
 	md.core.ruler.before('text_join', 'rapier_escape_token', state => {
@@ -243,6 +244,14 @@ function initMarkdownIt() {
 		return '<img ' + attrs.join(' ') + _rapierImageSizeAttributes(size, layout, geometry || {}) + '>';
 	};
 
+	md.renderer.rules.md_linked_picture = (tokens, idx, opts, env) => {
+		const src = tokens[idx].content;
+		if (env.rapierPage || env.rapierImagePresentation === false) return '';
+		return _rapierRemoteContent.allowed || globalThis.RapierAskedPictures?.has(src) || !_rapierRemoteSubresourceOrigin(src)
+			? '<img data-md-linked="" src="' + md.utils.escapeHtml(src) + '" alt="" loading="lazy" decoding="async">'
+			: _rapierRemoteImagePlaceholder(src, decodeURIComponent(src.slice(src.lastIndexOf('/') + 1).split(/[?#]/)[0]), '', null).replace('<span ', '<span data-md-linked="" ');
+	};
+
 	md.renderer.rules.hr = function (tokens, idx) {
 		const m = (tokens[idx].markup || '---').charAt(0);
 		const style = m === '*' ? 'stars' : (m === '_' ? 'underscore' : 'dash');
@@ -266,17 +275,22 @@ function initMarkdownIt() {
 		});
 	if (inPage) {
 		_rapierChromeOwnsId('');
-		const cleanTag = tag => /^<[A-Za-z]/.test(tag) ? tag.replace(rawAttribute, (whole, name, value) => {
+		const cleaned = names => tag => /^<[A-Za-z]/.test(tag) ? tag.replace(rawAttribute, (whole, name, value) => {
 			const key = name.toLowerCase();
 			if (key === 'style' && /^<span(?=[\s>])/i.test(tag)) {
 				const typed = globalThis.RapierMarkdownSpec.typography;
 				const css = typed.style(typed.parseStyle(md.utils.unescapeAll(String(value || '').replace(/^["']|["']$/g, '').replace(/\\/g, '\\\\'))));
 				return css ? ' style="' + md.utils.escapeHtml(css) + '"' : '';
 			}
+			if (key === 'class' && typeof _rapierChromeOwnsClass === 'function') {
+				const all = attributeText(value).split(/[\t\n\f\r ]+/).filter(Boolean), own = all.filter(one => !_rapierChromeOwnsClass(one));
+				return own.length === all.length ? whole : (names ? ' data-rapier-class="' + md.utils.escapeHtml(attributeText(value)) + '"' : '') + (own.length ? ' class="' + md.utils.escapeHtml(own.join(' ')) + '"' : '');
+			}
 			return key.startsWith('data-') || key === 'for' || key === 'id' && _rapierChromeOwnsId(attributeText(value)) ? '' : whole;
 		}) : tag[1] === '/' ? tag : '';
+		const cleanTag = cleaned(false), cleanTable = cleaned(true);
 		md.renderer.rules.html_inline = (tokens, idx) => cleanTag(tokens[idx].content);
-		md.renderer.rules.html_block = (tokens, idx) => _rapierRawHtmlFragment(tokens[idx].content, cleanTag, md);
+		md.renderer.rules.html_block = (tokens, idx) => _rapierRawHtmlFragment(tokens[idx].content, /^ {0,3}<table[\s>]/i.test(tokens[idx].content) ? cleanTable : cleanTag, md);
 	}
 	const inlineHtml = md.renderer.rules.html_inline || ((tokens, idx) => tokens[idx].content);
 	md.renderer.rules.html_inline = (tokens, idx, ...rest) => {
@@ -353,7 +367,7 @@ function initMarkdownIt() {
 		if (state.src.search(DEVICE_LETTERS) < 0) return;
 		state.tokens.forEach((token, at) => {
 			if (token.type !== 'inline') return;
-			let depth = /^(?:heading|th|dt)_open$/.test(state.tokens[at - 1]?.type) ? 1 : 0;
+			let depth = /^(?:th|dt)_open$/.test(state.tokens[at - 1]?.type) ? 1 : 0;
 			for (const child of token.children || []) {
 				if (child.type === 'strong_open') depth++;
 				else if (child.type === 'strong_close') depth--;
@@ -361,9 +375,28 @@ function initMarkdownIt() {
 			}
 		});
 	});
+	const CAPTION = /^(?:Table:|Figure:|:) /, definitions = md.block.ruler.__rules__?.find(rule => rule.name === 'deflist'), PICTURE_LINE = /^\[?!\[[^\]]*\](?:\([^)]*\)|\[[^\]]*\])?(?:\]\([^)]*\))?[ \t]*(?:<!--md-layout:v1 [^>]*-->)?[ \t]*$/;
+	if (definitions) {
+		const read = definitions.fn;
+		md.block.ruler.at('deflist', (state, start, end, silent) => !silent && PICTURE_LINE.test(state.getLines(start, start + 1, state.blkIndent, false).trim()) ? false : read(state, start, end, silent), {alt: ['paragraph', 'reference', 'blockquote']});
+	}
+	md.core.ruler.push('rapier_caption', function (state) {
+		let place = null;
+		state.tokens.forEach((token, at) => {
+			if (token.level || token.nesting < 0 || token.type === 'inline') return;
+			const inline = token.type === 'paragraph_open' ? state.tokens[at + 1] : null, picture = !!inline && token.attrGet('data-md-picture') != null;
+			if (inline && !picture && CAPTION.test(inline.content) && inline.children?.[0]?.type === 'text') {
+				token.attrSet('data-md-caption', '');
+				inline.children[0].meta = {...inline.children[0].meta, caption: true};
+				if (place && token.attrGet('data-md-box') == null) token.attrSet('data-md-box', place);
+			}
+			place = (inline || token).meta?.mdLayout?.caption || null;
+		});
+	});
 	const _textDefault = md.renderer.rules.text;
 	md.renderer.rules.text = function (tokens, idx, opts, env, self) {
-		const html = _textDefault(tokens, idx, opts, env, self);
+		let html = _textDefault(tokens, idx, opts, env, self);
+		if (tokens[idx].meta?.caption) html = html.replace(/^: /, '<span data-md-caption-sign>: </span>');
 		return tokens[idx].meta?.deviceBold ? html.replace(DEVICE_LETTERS, '<span data-md-bold>$&</span>') : html;
 	};
 
@@ -408,12 +441,12 @@ function initMarkdownIt() {
 			const mathProvider = env.rapierProviders === false ? null : _rapierProviders.math;
 			const mathNeeded = provider?.requiresMath?.(src) === true;
 			const mathReady = !mathNeeded || mathProvider?.status === 'ready';
-			if (!mathReady && !env.rapierPassive && !mathProvider?.request?.() && env.rapierProviders !== false && !_mathPromptedOnce) {
+			if (!mathReady && !env.rapierPassive && !mathProvider?.request?.() && env.rapierProviders !== false && !env.rapierUnasked && !_mathPromptedOnce) {
 				_mathPromptedOnce = true;
 				try { _rapierUiMath.request(); } catch (_) {}
 			}
 			const ready = diagramReady && mathReady;
-			if (!diagramReady && !env.rapierPassive && !provider?.request?.() && env.rapierProviders !== false && !_diagramPromptedOnce) {
+			if (!diagramReady && !env.rapierPassive && !provider?.request?.() && env.rapierProviders !== false && !env.rapierUnasked && !_diagramPromptedOnce) {
 				_diagramPromptedOnce = true;
 				try { _rapierUiDiagram.request(); } catch (_) {}
 			}
@@ -456,7 +489,7 @@ function initMarkdownIt() {
 			if (env.rapierPage) return sourceHtml;
 			const mathProvider = env.rapierProviders === false ? null : _rapierProviders.math;
 			if (!mathProvider || mathProvider.status !== 'ready' || typeof mathProvider.renderToString !== 'function') {
-				if (!env.rapierPassive && !mathProvider?.request?.() && env.rapierProviders !== false && !_mathPromptedOnce) {
+				if (!env.rapierPassive && !mathProvider?.request?.() && env.rapierProviders !== false && !env.rapierUnasked && !_mathPromptedOnce) {
 					_mathPromptedOnce = true;
 					try { _rapierUiMath.request(); } catch (_) {}
 				}
@@ -854,7 +887,7 @@ function* _rapierRenderSemanticChunks(canonical, metadata, options = {}) {
 	}
 
 	let patches = null;
-	if (units.length > 1 && units.some(unit => /\bid\s*=|rapier-table-caption-\d+/i.test(unit.html))) {
+	if (units.length > 1 && units.some(unit => /\bid\s*=|data-md-caption/i.test(unit.html))) {
 		patches = new Map();
 		const selected = new Set();
 		for (let at = 0; at < units.length; at++) {
@@ -876,10 +909,10 @@ function* _rapierRenderSemanticChunks(canonical, metadata, options = {}) {
 			for (const [at, nodes] of unitNodes) {
 				const unitPatch = new Map();
 				_rapierWalkElements(nodes, (el, idx) => {
-					const id = el.getAttribute('id'), caption = el.classList?.contains('rapier-table-caption') || false;
+					const id = el.getAttribute('id');
 					const describedBy = el.getAttribute('aria-describedby');
 					const href = (el.classList?.contains('footnote-backref') || el.parentElement?.classList?.contains('footnote-ref')) ? el.getAttribute('href') : null;
-					if (id != null || caption || describedBy != null || href != null) unitPatch.set(idx, {id, caption, describedBy, href});
+					if (id != null || describedBy != null || href != null) unitPatch.set(idx, {id, describedBy, href});
 				});
 				if (unitPatch.size) patches.set(at, unitPatch);
 			}
@@ -897,7 +930,7 @@ function* _rapierRenderSemanticChunks(canonical, metadata, options = {}) {
 			if (!split && (chars >= PART_CHARS || count >= 96 || units[at - 1].tableSlice)) {
 				const prevHtml = units[at - 1].html, prevTag = _rapierLeadingBlockTag(prevHtml);
 				if (tag && prevTag
-					&& !(tag === 'p' && /<(?:table|img)[\s>]/i.test(prevHtml))
+					&& !(tag === 'p' && /<(?:table|img|pre|figure)[\s>]/i.test(prevHtml))
 					&& !(tag === 'ul' && prevTag === 'p')
 					&& !(orderedChain && (/^h[1-6]$/.test(tag) || tag === 'ol'))) split = true;
 			}
@@ -925,7 +958,6 @@ function* _rapierRenderSemanticChunks(canonical, metadata, options = {}) {
 				const hit = unitPatch.get(idx);
 				if (!hit) return;
 				if (hit.id != null) el.id = hit.id;
-				if (hit.caption) el.classList.add('rapier-table-caption');
 				if (hit.describedBy != null) el.setAttribute('aria-describedby', hit.describedBy);
 				if (hit.href != null) el.setAttribute('href', hit.href);
 			});
@@ -1121,7 +1153,6 @@ function* _rapierSemanticDecorations(root, carry = null, options = {}, patched =
 	const codeBlocks = root.querySelectorAll('pre > code'); yield;
 	for (const code of codeBlocks) { _rapierNormalizeCodeElement(code); yield; }
 	if (!patched) { yield* _rapierMarkTableCaptionsSteps(root, carry); yield; }
-	yield* _rapierMarkFigureCaptionsSteps(root); yield;
 	yield* _rapierMarkListContinuationsSteps(_rapierChildElements(root)); yield;
 	yield* _rapierDecorateJumpListsSteps(root, jumpCarry);
 }
@@ -1638,22 +1669,6 @@ function* _rapierDecorateJumpListsSteps(root, carry = null) {
 	}
 }
 
-function _rapierMarkFigureCaptions(root) { return finish(_rapierMarkFigureCaptionsSteps(root)); }
-
-function* _rapierMarkFigureCaptionsSteps(root) {
-	const figureCaption = /^Figure: /;
-	const paragraphs = root.querySelectorAll('p');
-	yield;
-	for (const paragraph of paragraphs) { yield;
-		if (!figureCaption.test(paragraph.textContent || '')) continue;
-		const previous = paragraph.previousElementSibling;
-		if (!previous || previous.tagName !== 'P') continue;
-		const images = previous.querySelectorAll('img');
-		if (images.length !== 1 || previous.textContent.trim()) continue;
-		paragraph.classList.add('rapier-figure-caption');
-	}
-}
-
 function _rapierMarkListContinuations(blocks, mark) { return finish(_rapierMarkListContinuationsSteps(blocks, mark)); }
 
 function* _rapierChildElements(root) {
@@ -1692,10 +1707,9 @@ function* _rapierMarkTableCaptionsSteps(root, carry = null) {
 	for (const table of tables) { yield;
 		const sibling = table.nextElementSibling;
 		if (!sibling || sibling.tagName !== 'P') continue;
-		if (!RAPIER_TABLE_CAPTION_PREFIX_RE.test(sibling.textContent || '')) continue;
-		sibling.classList.add('rapier-table-caption');
+		if (!sibling.hasAttribute('data-md-caption')) continue;
 		let id;
-		do { id = 'rapier-table-caption-' + (++ordinal); } while (used.has(id));
+		do { id = 'rapier-caption-' + (++ordinal); } while (used.has(id));
 		used.add(id);
 		sibling.id = id;
 		const existing = (table.getAttribute('aria-describedby') || '').trim();
@@ -1755,7 +1769,7 @@ function _rapierCalloutInfo(blockquote) {
 	const existing = first.querySelector('.callout__label');
 	if (existing) {
 		const type = String(existing.textContent || '').trim().toUpperCase();
-		return /^(NOTE|TIP|IMPORTANT|WARNING|CAUTION|DANGER|INFO)$/.test(type) ? { first, type, existing } : null;
+		return /^[A-Z][\w-]*$/.test(type) ? { first, type, existing } : null;
 	}
 	const match = /^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION|DANGER|INFO)\]/i.exec(first.textContent || '');
 	return match ? { first, type: match[1].toUpperCase(), existing: null } : null;
@@ -1915,6 +1929,7 @@ function* _rapierProjectPortableNodesSteps(semanticRoot, options) {
 	for (const item of root.querySelectorAll('.table-scroll-wrap,.math-display-wrap')) { yield; _rapierUnwrapElement(item); }
 	if (keepLayoutData) for (const item of root.querySelectorAll('[data-md-bold]')) { yield; const words = item.parentNode; _rapierUnwrapElement(item); words.normalize(); }
 
+	for (const sign of root.querySelectorAll('[data-md-caption-sign]')) { yield; const words = sign.parentNode; if (keepLayoutData) _rapierUnwrapElement(sign); else sign.remove(); words.normalize(); }
 	if (!keepLayoutData) for (const item of root.querySelectorAll('pre > code')) { yield; _rapierNormalizeCodeElement(item); }
 
 	for (const svg of root.querySelectorAll('svg')) { yield;
@@ -1935,8 +1950,6 @@ function* _rapierProjectPortableNodesSteps(semanticRoot, options) {
 		if (nativeElements.has(element)) continue;
 		const lang = element.tagName === 'CODE' ? _rapierLanguageClass(element) : '';
 		const footnoteRole = keepLayoutData ? ['footnote-backref', 'footnotes-sep']
-			.filter(name => element.classList.contains(name)).join(' ') : '';
-		const captionRole = keepLayoutData ? ['rapier-table-caption', 'rapier-figure-caption']
 			.filter(name => element.classList.contains(name)).join(' ') : '';
 		const columnAlignment = /^(TH|TD)$/.test(element.tagName) && /^(left|center|right)$/.test(element.style.textAlign)
 			? element.style.textAlign : '';
@@ -1961,7 +1974,7 @@ function* _rapierProjectPortableNodesSteps(semanticRoot, options) {
 			? (element.style.backgroundColor || RAPIER_PORTABLE_HIGHLIGHT_HEX[String(element.getAttribute('data-rapier-highlight') || '').toLowerCase()] || RAPIER_PORTABLE_HIGHLIGHT_HEX.yellow)
 			: null;
 
-		const isTableCaption = element.tagName === 'P' && (element.classList.contains('rapier-table-caption') || element.classList.contains('rapier-figure-caption'));
+		const isCaption = element.hasAttribute('data-md-caption');
 
 		const isPageBreak = element.hasAttribute('data-md-break');
 		for (const attribute of Array.from(element.attributes)) { yield;
@@ -1971,7 +1984,7 @@ function* _rapierProjectPortableNodesSteps(semanticRoot, options) {
 			if (keepLayoutData && (name === 'data-rapier-image-layout' || name === 'data-md-layout' || name === 'data-md-align' || name === 'data-rapier-ink'
 					|| name === 'data-md-first-line-end' || name === 'data-md-initial-font' || name === 'data-md-initial-size'
 					|| name === 'data-md-picture-cap-height' || name === 'data-md-picture-cap-top' || name === 'data-rapier-highlight' || name === 'data-rapier-animation'
-					|| name === 'data-rapier-list-ordinal' || name === 'data-rapier-list-delimiter' || name === 'data-md-layout-tight')) continue;
+					|| name === 'data-rapier-list-ordinal' || name === 'data-rapier-list-delimiter' || name === 'data-md-layout-tight' || name === 'data-md-box' || name === 'data-md-caption' || name === 'data-md-film' || name === 'data-md-linked-picture')) continue;
 			if (name === 'data-md-bold') continue;
 			if (name === 'class' || name === 'style' || name.startsWith('data-')
 					|| name === 'contenteditable' || name === 'spellcheck'
@@ -1980,7 +1993,6 @@ function* _rapierProjectPortableNodesSteps(semanticRoot, options) {
 			}
 		}
 		if (footnoteRole) element.className = footnoteRole;
-		if (captionRole) element.className = captionRole;
 		if (lang) element.className = 'language-' + lang;
 		for (const [property, value] of measurements) if (value) element.style.setProperty(property, value);
 		for (const [property, value] of runTypography) if (value) element.style.setProperty(property, value);
@@ -2008,7 +2020,7 @@ function* _rapierProjectPortableNodesSteps(semanticRoot, options) {
 			if (pictureStyle) element.style.cssText = pictureStyle;
 		}
 		if (highlightHex) element.style.backgroundColor = highlightHex;
-		if (isTableCaption) { element.style.fontStyle = 'italic'; element.style.color = '#555555'; }
+		if (isCaption) element.style.fontSize = '10.5pt';
 		const css = typed.style(typography);
 		if (css) element.setAttribute('style', (element.getAttribute('style') ? element.getAttribute('style') + ';' : '') + css);
 
@@ -2396,8 +2408,8 @@ function renderWithMathML(source, metadata = {}) {
 	return {html, equations};
 }
 
-  return {_rapierAssembleWorkerBlocks, _rapierRenderSemanticChunks, _rapierReadPartDecorations, _rapierReadPartDecorationsAsync, _rapierParseMarkdownAsync, renderWithMathML, _rapierClipboardPayloadAsync, _rapierPlainTextFileAsync, _rapierCloneRootAsync, _rapierPortablePlainTextAsync, _rapierHeldPicturesAsWordsAsync, _rapierRenderSemanticRootAsync, _rapierProjectPortableRootAsync, _rapierPortableHtmlAsync, _rapierCalloutInfo, _rapierRemoveCalloutMarker, _rapierMathSource, _rapierFlattenPortableDetails, _rapierProjectPortableRoot, _rapierPortableHtml, _rapierNormalizeInlineText, _rapierPortableInlineText, _rapierPortableListText, _rapierPortableTableText, _rapierPortablePlainText, _rapierPlainTextFile, _rapierHeldPicturesAsWords, _rapierSourceTokenValue, _rapierResolveSoftBreakTokens, _rapierInertParse, _rapierUnwrapElement, _rapierBidiStrong, _rapierSealBlockHtml, _rapierMergeForeignBlocks, render: (source, metadata = {}) => { if (!md) initMarkdownIt(); return _rapierRenderSemanticRoot(source, metadata).innerHTML; }, initMarkdownIt, _rapierRenderSemanticRoot, _rapierInstallSemanticProbe, _rapierApplyImageGeometry, _rapierImageAltSize, _rapierImageAltSourceParts, _rapierImageAltText, _rapierImageSizeAttributes, _rapierRawHtmlFragment, _rapierApplyBlockDirection, _rapierFirstStrongDir, _rapierAssignHeadingSlugs, _rapierDisambiguateRenderedAnchors, _rapierDecodeHash, _rapierDecorateJumpLists, _rapierMarkFigureCaptions, _rapierMarkListContinuations, _rapierMarkTableCaptions, _rapierNormalizeCodeElement, _rapierLanguageClass, _relabelFootnoteHtml, _footnoteIdFromLabel, wrapDisplayMath, parser: () => md};
+  return {_rapierAssembleWorkerBlocks, _rapierRenderSemanticChunks, _rapierReadPartDecorations, _rapierReadPartDecorationsAsync, _rapierParseMarkdownAsync, renderWithMathML, _rapierClipboardPayloadAsync, _rapierPlainTextFileAsync, _rapierCloneRootAsync, _rapierPortablePlainTextAsync, _rapierHeldPicturesAsWordsAsync, _rapierRenderSemanticRootAsync, _rapierProjectPortableRootAsync, _rapierPortableHtmlAsync, _rapierCalloutInfo, _rapierRemoveCalloutMarker, _rapierMathSource, _rapierFlattenPortableDetails, _rapierProjectPortableRoot, _rapierPortableHtml, _rapierNormalizeInlineText, _rapierPortableInlineText, _rapierPortableListText, _rapierPortableTableText, _rapierPortablePlainText, _rapierPlainTextFile, _rapierHeldPicturesAsWords, _rapierSourceTokenValue, _rapierResolveSoftBreakTokens, _rapierInertParse, _rapierUnwrapElement, _rapierBidiStrong, _rapierSealBlockHtml, _rapierMergeForeignBlocks, render: (source, metadata = {}) => { if (!md) initMarkdownIt(); return _rapierRenderSemanticRoot(source, metadata).innerHTML; }, initMarkdownIt, _rapierRenderSemanticRoot, _rapierInstallSemanticProbe, _rapierApplyImageGeometry, _rapierImageAltSize, _rapierImageAltSourceParts, _rapierImageAltText, _rapierImageSizeAttributes, _rapierRawHtmlFragment, _rapierApplyBlockDirection, _rapierFirstStrongDir, _rapierAssignHeadingSlugs, _rapierDisambiguateRenderedAnchors, _rapierDecodeHash, _rapierDecorateJumpLists, _rapierMarkListContinuations, _rapierMarkTableCaptions, _rapierNormalizeCodeElement, _rapierLanguageClass, _relabelFootnoteHtml, _footnoteIdFromLabel, wrapDisplayMath, parser: () => md};
 }
-export {RAPIER_TABLE_CAPTION_PREFIX_RE as tableCaptionPrefix, RAPIER_PORTABLE_HIGHLIGHT_HEX as portableHighlightHex, _RAPIER_RTL_SCRIPT as rtlScripts, createMarkdownRenderer};
+export {RAPIER_PORTABLE_HIGHLIGHT_HEX as portableHighlightHex, _RAPIER_RTL_SCRIPT as rtlScripts, createMarkdownRenderer};
 
 export {mountHtmlBlocks, materializeObjects, objectPosterLabel, htmlImageRecord, htmlLayoutEdit, htmlModeEdit, mergeHtmlObjectBlocks, _rapierHtmlCodePaint};
